@@ -114,6 +114,11 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
         renderer,
         viewport: egui::ViewportBuilder::default()
             .with_title("diskscope")
+            .with_app_id("diskscope")
+            .with_icon(std::sync::Arc::new(
+                eframe::icon_data::from_png_bytes(include_bytes!("../../../packaging/diskscope-256.png"))
+                    .expect("bundled icon is a valid PNG"),
+            ))
             .with_inner_size([960.0, 640.0])
             .with_min_inner_size([640.0, 400.0]),
         ..Default::default()

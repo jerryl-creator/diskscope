@@ -10,3 +10,6 @@ eframe = { version = "0.38.0", features = ["glow"] }
 
 [target."cfg(windows)".dependencies]
 windows-sys = { version = "0.101", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation"] }
+
+[build-dependencies]
+embed-resource = "3.0.12"
