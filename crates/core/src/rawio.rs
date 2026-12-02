@@ -252,3 +252,83 @@ pub fn uuid_be(b: &[u8]) -> Option<String> {
     }
     Some(uuid::Uuid::from_bytes(b).hyphenated().to_string())
 }
+
+/// Creates a new file (never replacing one) for write tests, bypassing
+/// the OS cache when the filesystem allows it. Returns whether the cache
+/// is bypassed; buffers must then be [`AlignedBuf`]s with lengths a
+/// multiple of 4 KiB.
+pub fn create_uncached(path: &std::path::Path) -> io::Result<(File, bool)> {
+    let mut o = OpenOptions::new();
+    o.read(true).write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut d = o.clone();
+        d.custom_flags(libc::O_DIRECT);
+        match d.open(path) {
+            Ok(f) => return Ok((f, true)),
+            // tmpfs and some FUSE filesystems refuse O_DIRECT.
+            Err(e) if e.raw_os_error() == Some(libc::EINVAL) => {}
+            Err(e) => return Err(e),
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_FLAG_NO_BUFFERING: u32 = 0x2000_0000;
+        const FILE_FLAG_WRITE_THROUGH: u32 = 0x8000_0000;
+        let mut d = o.clone();
+        d.custom_flags(FILE_FLAG_NO_BUFFERING | FILE_FLAG_WRITE_THROUGH);
+        if let Ok(f) = d.open(path) {
+            return Ok((f, true));
+        }
+    }
+    o.open(path).map(|f| (f, false))
+}
+
+/// Opens an existing file for reading, bypassing the cache when possible.
+pub fn open_uncached(path: &std::path::Path) -> io::Result<(File, bool)> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        if let Ok(f) = OpenOptions::new().read(true).custom_flags(libc::O_DIRECT).open(path) {
+            return Ok((f, true));
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        if let Ok(f) = OpenOptions::new().read(true).share_mode(SHARE_READ_WRITE).custom_flags(0x2000_0000).open(path) {
+            return Ok((f, true));
+        }
+    }
+    let f = File::open(path)?;
+    drop_cache(&f);
+    Ok((f, false))
+}
+
+/// Asks the OS to forget cached pages of `f` (Linux), so the next read
+/// comes from the drive.
+pub fn drop_cache(f: &File) {
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::fd::AsRawFd;
+        let _ = f.sync_data();
+        unsafe { libc::posix_fadvise(f.as_raw_fd(), 0, 0, libc::POSIX_FADV_DONTNEED) };
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = f;
+}
+
+/// Fast non-repeating test data: SplitMix64 of `seed` and the absolute
+/// byte offset, so every 8-byte word is unique to its position. A drive
+/// that maps two addresses to the same place (fake capacity) is caught.
+pub fn pattern(buf: &mut [u8], abs_off: u64, seed: u64) {
+    for (i, w) in buf.as_chunks_mut::<8>().0.iter_mut().enumerate() {
+        let mut z = seed ^ (abs_off + 8 * i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^= z >> 31;
+        w.copy_from_slice(&z.to_le_bytes());
+    }
+}

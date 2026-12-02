@@ -29,6 +29,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         Tab::Usage => draw_usage(f, body, app),
         Tab::Drives => draw_drives(f, body, app),
         Tab::Health => draw_health(f, body, app),
+        Tab::Surface if app.checks.mode != crate::checks::Mode::Surface => app.checks.draw(f, body, &app.disks),
         Tab::Surface => draw_surface(f, body, app),
         Tab::Partitions => draw_partitions(f, body, app),
         Tab::Recovery => app.rescue.borrow_mut().draw(f, body, &app.disks, app.disk_sel, &app.health),
@@ -77,7 +78,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App) {
         Tab::Usage => &[("↑↓", "move"), ("→", "open"), ("←", "up"), ("d", "trash"), ("p", "prealloc"), ("n", "sort"), ("r", "rescan")],
         Tab::Drives => &[("↑↓", "disk"), ("⏎", "health"), ("s", "surface"), ("p", "prealloc"), ("r", "refresh")],
         Tab::Health => &[("←→", "disk"), ("r", "re-read")],
-        Tab::Surface => &[("←→", "disk"), ("⏎", "start"), ("x", "stop")],
+        Tab::Surface => app.checks.hints(),
         Tab::Partitions => &[("n", "new"), ("d", "del"), ("g", "grow"), ("t", "type"), ("e", "name"), ("T", "table"), ("u", "undo"), ("w", "write"), ("o", "image"), ("R", "restore")],
         Tab::Recovery => app.rescue.borrow().hints(),
     };
@@ -553,7 +554,8 @@ Usage         ↑↓ jk  move      → ⏎ l  open folder     ← h  up
 
 Drives        ↑↓  select disk  ⏎  health   s  surface scan   r  refresh
 Health        ←→  other disk   r  read SMART again
-Surface       ←→  other disk   ⏎  start read-only scan   x  stop
+Tests         s surface scan (read-only)  b speed test  v fill & verify
+              ←→ disk / ↑↓ drive   ⏎ check, then ⏎ again to start   x stop
 
 p (anywhere)  preallocate a file — shows a dry run before creating it
 

@@ -2,6 +2,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod checks;
 mod details;
 mod files_view;
 mod icons;
@@ -43,7 +44,7 @@ struct Startup {
 fn main() {
     report::install_panic_hook();
     // diskscope-gui [PATH] [--tab usage|health|drive-info|storage-map|surface|partitions|
-    //                       recovery|image|lost|files|report]
+    //                       tests|speed|verify|recovery|image|lost|files|report]
     //               [--image FILE] [--renderer wgpu|glow]
     //               [--theme midnight|graphite|frost|paper]
     let mut root = None;
@@ -65,6 +66,7 @@ fn main() {
             page = v.clone();
             tab = Some(match v.as_deref() {
                 Some("drive-info" | "storage-map") => Tab::Health,
+                Some("speed" | "verify" | "tests") => Tab::Surface,
                 Some("image" | "lost" | "files" | "report" | "assistant") => Tab::Recovery,
                 Some("usage") => Tab::Usage,
                 Some("health") => Tab::Health,
@@ -191,6 +193,8 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
             match s.page.as_deref() {
                 Some("drive-info") => app.health_page = HealthPage::Info,
                 Some("storage-map") => app.health_page = HealthPage::Map,
+                Some("speed") => app.test_page = TestPage::Speed,
+                Some("verify") => app.test_page = TestPage::Verify,
                 Some("image") => app.recovery.page = recovery::Page::Image,
                 Some("lost") => app.recovery.page = recovery::Page::Lost,
                 Some("files") => app.recovery.page = recovery::Page::Files,
@@ -215,6 +219,13 @@ enum Tab {
     Surface,
     Partitions,
     Recovery,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TestPage {
+    Surface,
+    Speed,
+    Verify,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -247,7 +258,7 @@ const NAV: [(Tab, &str, &str); 6] = [
     (Tab::Overview, icons::HOUSE, "Overview"),
     (Tab::Usage, icons::CHART_PIE_SLICE, "Usage"),
     (Tab::Health, icons::HEARTBEAT, "Health"),
-    (Tab::Surface, icons::GRID_FOUR, "Surface scan"),
+    (Tab::Surface, icons::GAUGE, "Tests"),
     (Tab::Partitions, icons::SQUARES_FOUR, "Partitions"),
     (Tab::Recovery, icons::LIFEBUOY, "Recovery"),
 ];
@@ -311,6 +322,8 @@ struct App {
     health_page: HealthPage,
     info: info::InfoCache,
     recovery: recovery::RecoveryUi,
+    test_page: TestPage,
+    checks: checks::ChecksUi,
 }
 
 impl App {
@@ -355,6 +368,8 @@ impl App {
             health_page: HealthPage::Smart,
             info: Default::default(),
             recovery: Default::default(),
+            test_page: TestPage::Surface,
+            checks: Default::default(),
         };
         app.path_input.clear();
         app.reload_disks();
@@ -607,7 +622,8 @@ impl eframe::App for App {
             || self.health_pending > 0
             || self.surface.as_ref().is_some_and(|s| !s.is_finished())
             || self.info.busy()
-            || self.recovery.busy();
+            || self.recovery.busy()
+            || self.checks.busy();
         if busy {
             ui.ctx().request_repaint_after(Duration::from_millis(150));
         }
@@ -648,7 +664,28 @@ impl eframe::App for App {
                 Tab::Overview => self.overview(ui),
                 Tab::Usage => self.usage(ui),
                 Tab::Health => self.health_view(ui),
-                Tab::Surface => self.surface_view(ui),
+                Tab::Surface => {
+                    theme::page_title(ui, icons::GAUGE, "Tests", "Check how a drive reads, writes and performs.");
+                    widgets::segmented(
+                        ui,
+                        &mut self.test_page,
+                        &[
+                            (TestPage::Surface, icons::GRID_FOUR, "Surface scan (read-only)"),
+                            (TestPage::Speed, icons::LIGHTNING, "Speed"),
+                            (TestPage::Verify, icons::SHIELD_CHECK, "Fill & verify"),
+                        ],
+                    );
+                    ui.add_space(10.0);
+                    match self.test_page {
+                        TestPage::Surface => self.surface_view(ui),
+                        TestPage::Speed => {
+                            egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| self.checks.speed(ui, &self.disks));
+                        }
+                        TestPage::Verify => {
+                            egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| self.checks.verify(ui, &self.disks, &self.health));
+                        }
+                    }
+                }
                 Tab::Partitions => {
                     egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
                         self.parts.show(ui, &self.disks, &mut self.disk_sel)
@@ -656,7 +693,8 @@ impl eframe::App for App {
                 }
                 Tab::Recovery => {
                     let trim = self.disk().and_then(|d| self.info.trim(&d.name));
-                    let extras = self.surface_extras();
+                    let mut extras = self.surface_extras();
+                    extras.extend(self.checks.extras());
                     let out = self.recovery.show(ui, &self.disks, &mut self.disk_sel, &self.health, trim, &extras);
                     if let Some(o) = out {
                         self.recovery_out(o);
@@ -696,6 +734,7 @@ impl eframe::App for App {
             s.stop();
         }
         self.recovery.stop_all();
+        self.checks.stop_all();
     }
 }
 
@@ -1760,7 +1799,10 @@ impl App {
                     self.health_page = HealthPage::Map;
                     self.select_tab(Tab::Health);
                 }
-                Tool::Surface => self.select_tab(Tab::Surface),
+                Tool::Surface => {
+                    self.test_page = TestPage::Surface;
+                    self.select_tab(Tab::Surface);
+                }
                 Tool::Overview => self.select_tab(Tab::Overview),
                 Tool::Image => self.recovery.page = recovery::Page::Image,
                 Tool::LostPartitions => self.recovery.open_lost_for_disk(),
@@ -1773,12 +1815,8 @@ impl App {
     fn surface_view(&mut self, ui: &mut egui::Ui) {
         let p = pal(ui);
         let running = self.surface.as_ref().is_some_and(|s| !s.is_finished());
-        theme::page_title(
-            ui,
-            icons::GRID_FOUR,
-            "Surface scan",
-            "Read-only: every 1 MiB block is read and timed; failed blocks are re-read per sector. Nothing is written.",
-        );
+        ui.label(RichText::new("Read-only: every 1 MiB block of the whole disk is read and timed; failed blocks are re-read per sector. Nothing is written.").color(p.weak));
+        ui.add_space(8.0);
         ui.horizontal(|ui| {
             if self.disk_picker(ui, !running) {
                 self.surface = None;

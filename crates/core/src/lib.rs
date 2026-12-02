@@ -16,6 +16,7 @@
 //! * [`assistant`] – guided recovery steps
 
 pub mod assistant;
+pub mod bench;
 pub mod category;
 pub mod cleanup;
 pub mod drives;
@@ -36,6 +37,7 @@ pub mod surface;
 pub mod task;
 pub mod trash;
 pub mod units;
+pub mod verify;
 
 #[cfg(windows)]
 mod win;

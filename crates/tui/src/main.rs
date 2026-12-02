@@ -1,4 +1,5 @@
 mod app;
+mod checks;
 mod parts;
 mod rescue;
 mod ui;
@@ -118,6 +119,15 @@ mod tests {
             key(&mut app, KeyCode::Char(c));
             println!("{}\n", render(&app));
         }
+        // Tests tab: speed and fill & verify dry runs (nothing is started).
+        key(&mut app, KeyCode::Char('4'));
+        for c in ['b', 'v'] {
+            key(&mut app, KeyCode::Char(c));
+            key(&mut app, KeyCode::Enter);
+            println!("{}\n", render(&app));
+        }
+        key(&mut app, KeyCode::Char('x'));
+        key(&mut app, KeyCode::Char('s'));
     }
 
     /// Drives the Partitions tab with keystrokes against an image file.

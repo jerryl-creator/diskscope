@@ -31,8 +31,17 @@ One core library, two front ends:
   logical/physical sector size, bus (NVMe/SATA/USB), system-disk tag.
 - **Health** – native SMART: NVMe health log and ATA attributes and thresholds.
   No smartctl needed.
-- **Surface** – read-only scan of a whole disk. Each 1 MiB block is read
-  uncached and timed, and failed blocks are re-read per sector to list bad LBAs.
+- **Tests** tab:
+  - **Surface scan** – read-only scan of a whole disk. Each 1 MiB block is
+    read uncached and timed, and failed blocks are re-read per sector to
+    list bad LBAs.
+  - **Speed** – sequential 1 MiB and random 4 KiB read/write (1 and 8
+    threads) on a temporary test file, bypassing the OS cache, with a
+    write-speed curve that shows when an SSD's fast cache runs out.
+  - **Fill & verify** – fills free space with position-dependent test data,
+    reads it all back and checks every byte. Catches fake-capacity USB
+    sticks and SD cards, bad areas and data that changes after writing.
+    Existing files are never touched; the test files are deleted afterwards.
 - **Preallocate** – reserve blocks for a new file (`fallocate` /
   `FileAllocationInfo`).
 - **Partitions** (v2) – edit GPT and MBR tables on a disk or a disk-image
@@ -81,6 +90,10 @@ Every operation that writes is a two-step **dry run → confirm**:
   your home folder, and items can be restored from the trash.
 - *Preallocate* shows the free space before and after. It never overwrites
   an existing file and always leaves max(1 %, 256 MiB) free.
+- *Speed* and *Fill & verify* only create their own files in a new folder
+  and delete them at the end, also when stopped. Boot / EFI partitions and
+  drives SMART reports as failing are refused; a safety margin of free
+  space is always kept.
 - *Surface scan*, *SMART*, *drive info*, *storage map*, *imaging*, the
   *lost-partition scan* and *file recovery* only read the source disk.
   Images and recovered files must go to a different drive; this is checked
@@ -152,7 +165,8 @@ the mingw-w64 toolchain.
 
 `1-6`/`Tab` switch view · `?` help · `q` quit ·
 Usage: `↑↓ → ←`, `d` trash, `n` sort, `r` rescan ·
-Drives: `⏎` health, `s` surface · Surface: `⏎` start, `x` stop ·
+Drives: `⏎` health, `s` surface · Tests: `s` surface, `b` speed,
+`v` fill & verify, `⏎` dry run then `⏎` start, `x` stop ·
 `p` preallocate (anywhere) ·
 Partitions: `n` new (on free space), `d` delete, `g` grow, `t` type,
 `e` name, `b` boot flag, `T` new table, `u` undo, `c` clear, `w` write…,
@@ -160,7 +174,7 @@ Partitions: `n` new (on free space), `d` delete, `g` grow, `t` type,
 Recovery: `a` assistant, `i` drive info, `m` storage map, `d` image disk,
 `l` lost partitions, `f` recover files, `r` report.
 
-GUI shortcuts: `--tab drive-info|storage-map|recovery|image|lost|files|report`.
+GUI shortcuts: `--tab speed|verify|drive-info|storage-map|recovery|image|lost|files|report`.
 
 ### Practise on an image first
 
@@ -174,7 +188,7 @@ truncate -s 2G practice.img          # sparse, uses no space
 ```
 crates/core   scan, drives, smart, surface, prealloc, trash, units (+ win.rs FFI)
               identity, fsprobe, layout, imaging, lost, recover, report,
-              assistant, rawio (shared raw reads), task (background jobs)
+              assistant, bench, verify, rawio (shared raw I/O), task
               partition/  mod.rs (model, ops, editor), io.rs (read/write,
                           backup, restore), safety.rs (blockers), tests.rs
 crates/tui    app.rs (state/keys), parts.rs (partitions tab), rescue.rs

@@ -9,7 +9,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 /// Space that must stay free after allocating: max(1% of the fs, 256 MiB).
-fn reserve(total: u64) -> u64 {
+pub(crate) fn reserve(total: u64) -> u64 {
     (total / 100).max(256 << 20)
 }
 

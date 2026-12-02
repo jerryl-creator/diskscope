@@ -25,7 +25,7 @@ impl Tab {
             Tab::Usage => "Usage",
             Tab::Drives => "Drives",
             Tab::Health => "Health",
-            Tab::Surface => "Surface",
+            Tab::Surface => "Tests",
             Tab::Partitions => "Partitions",
             Tab::Recovery => "Recovery",
         }
@@ -81,6 +81,8 @@ pub struct App {
     pub parts: crate::parts::Parts,
     /// Recovery tab (caches what it reads while drawing).
     pub rescue: std::cell::RefCell<crate::rescue::Rescue>,
+    /// Speed test and fill & verify (Tests tab).
+    pub checks: crate::checks::Checks,
 }
 
 impl App {
@@ -105,6 +107,7 @@ impl App {
             surface: None,
             parts: Default::default(),
             rescue: Default::default(),
+            checks: Default::default(),
         };
         app.reload_disks();
         app.start_scan();
@@ -296,6 +299,10 @@ impl App {
             self.modal_key(k);
             return;
         }
+        if self.tab == Tab::Surface && self.checks.typing {
+            self.checks.key(k, &self.disks, &self.health);
+            return;
+        }
         // Typed paths on the Recovery tab take every key.
         if self.tab == Tab::Recovery && self.rescue.get_mut().input.is_some() {
             self.recovery_key(k);
@@ -363,6 +370,15 @@ impl App {
                 KeyCode::Char('r') => self.load_health(true),
                 _ => {}
             },
+            Tab::Surface if matches!(k.code, KeyCode::Char('b' | 'v' | 's')) && !self.surface_running() => {
+                use crate::checks::Mode;
+                self.checks.mode = match k.code {
+                    KeyCode::Char('b') => Mode::Speed,
+                    KeyCode::Char('v') => Mode::Verify,
+                    _ => Mode::Surface,
+                };
+            }
+            Tab::Surface if self.checks.mode != crate::checks::Mode::Surface => self.checks.key(k, &self.disks, &self.health),
             Tab::Surface => match k.code {
                 KeyCode::Left | KeyCode::Char('h') if !self.surface_running() => {
                     self.move_disk(-1);
@@ -409,7 +425,8 @@ impl App {
     }
 
     fn recovery_key(&mut self, k: KeyEvent) {
-        let extras = self.surface_extras();
+        let mut extras = self.surface_extras();
+        extras.extend(self.checks.extras());
         let out = self.rescue.get_mut().key(k, &self.disks, &mut self.disk_sel, &self.health, &extras);
         if let Some(crate::rescue::Out::Restore { image, ops }) = out {
             let disk = self.disk().cloned();
@@ -542,5 +559,6 @@ impl App {
             s.stop();
         }
         self.rescue.borrow().stop_all();
+        self.checks.stop_all();
     }
 }
