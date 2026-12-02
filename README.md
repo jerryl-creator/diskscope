@@ -1,0 +1,111 @@
+# diskscope
+
+Minimal disk analyzer for **Linux and Windows**, written in Rust.
+One core library, two front ends:
+
+| binary          | what                                    |
+|-----------------|-----------------------------------------|
+| `diskscope`     | terminal UI (ratatui), keyboard-driven  |
+| `diskscope-gui` | desktop app (egui): Overview home, treemap of usage, 4 themes |
+
+## Features
+
+- **Usage** – parallel folder-size scan shown as a treemap (tiles sized by
+  space, coloured by file type, click to zoom) or a sorted list; drill down,
+  move to trash. Counts on-disk blocks, never follows symlinks, counts
+  hard links once, stays on one filesystem.
+- **Drives** – disks, partitions, filesystem, mount, free space,
+  logical/physical sector size, bus (NVMe/SATA/USB), system-disk tag.
+- **Health** – native SMART: NVMe health log and ATA attributes and thresholds.
+  No smartctl needed.
+- **Surface** – read-only scan of a whole disk. Each 1 MiB block is read
+  uncached and timed, and failed blocks are re-read per sector to list bad LBAs.
+- **Preallocate** – reserve blocks for a new file (`fallocate` /
+  `FileAllocationInfo`).
+- **Partitions** (v2) – edit GPT and MBR tables on a disk or a disk-image
+  file: new table, create, delete, grow, change type, rename, boot flag.
+  You can restore any earlier table from its backup.
+
+## Safety
+
+Every operation that writes is a two-step **dry run → confirm**:
+
+- *Trash* shows path, size and file count. It refuses filesystem roots and
+  your home folder, and items can be restored from the trash.
+- *Preallocate* shows the free space before and after. It never overwrites
+  an existing file and always leaves max(1 %, 256 MiB) free.
+- *Surface scan* and *SMART* only read.
+- *Partitions*: edits are queued and shown as a list. Nothing is written
+  until you review the plan and confirm it. Before writing, diskscope checks:
+  - **Blocked:** the system disk, any mounted partition (swap and drive
+    letters included), and partitions used by LVM, LUKS or RAID. On Linux
+    the device is also opened with `O_EXCL`, so the kernel refuses if
+    anything holds it.
+  - **Refused:** writing if the table on disk changed since you read it,
+    shrinking (it would cut off data), and overwriting sector 0 when it
+    holds unknown data.
+  - **Backup:** the first and last MiB of the disk (MBR plus both GPT
+    copies) are saved to a `.ptbak` file before every write and every
+    restore. Backups are kept in `~/.local/share/diskscope/backups` or
+    `%LOCALAPPDATA%\diskscope\backups`.
+  - **Verify:** the new table is checked in memory, written, re-read by
+    the OS, then read back from disk and compared.
+  - **Scope:** only the table changes. Partitions are never moved and
+    filesystems are never created or resized, so after growing a
+    partition you still have to grow its filesystem.
+
+## Build & run
+
+```bash
+cargo build --release
+./target/release/diskscope [PATH]
+./target/release/diskscope-gui [PATH] [--tab overview|usage|health|surface|partitions]
+                              [--image FILE] [--theme midnight|graphite|frost|paper] [--renderer glow|wgpu]
+```
+
+Install for your user on Linux (binaries in `~/.local/bin`, icon and menu
+entries for KDE/GNOME; no sudo):
+
+```bash
+sh packaging/install-linux.sh              # or --uninstall
+```
+
+SMART and the surface scan need raw disk access:
+`sudo ./target/release/diskscope` on Linux, *Run as administrator* on Windows.
+
+Windows cross-build from Linux: `rustup target add x86_64-pc-windows-gnu`
+and then `cargo build --release --target x86_64-pc-windows-gnu`. This needs
+the mingw-w64 toolchain.
+
+## TUI keys
+
+`1-4`/`Tab` switch view · `?` help · `q` quit ·
+Usage: `↑↓ → ←`, `d` trash, `n` sort, `r` rescan ·
+Drives: `⏎` health, `s` surface · Surface: `⏎` start, `x` stop ·
+`p` preallocate (anywhere) ·
+Partitions: `n` new (on free space), `d` delete, `g` grow, `t` type,
+`e` name, `b` boot flag, `T` new table, `u` undo, `c` clear, `w` write…,
+`o` open image, `O` back to disks, `R` restore backup.
+
+### Practise on an image first
+
+```bash
+truncate -s 2G practice.img          # sparse, uses no space
+./target/release/diskscope-gui --tab partitions --image practice.img
+```
+
+## Layout
+
+```
+crates/core   scan, drives, smart, surface, prealloc, trash, units (+ win.rs FFI)
+              partition/  mod.rs (model, ops, editor), io.rs (read/write,
+                          backup, restore), safety.rs (blockers), tests.rs
+crates/tui    app.rs (state/keys), parts.rs (partitions tab), ui.rs (drawing)
+crates/gui    main.rs, parts.rs (partitions view), theme.rs (palette, fonts),
+              widgets.rs (layout bar, ring), icons.rs + assets/ (Phosphor, MIT)
+```
+
+## Roadmap
+
+- Bad-sector remapping (write to weak sectors so the drive remaps them).
+- Filesystem-aware grow (resize2fs / NTFS extend) after growing a partition.

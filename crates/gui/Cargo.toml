@@ -1,0 +1,12 @@
+[package]
+name = "diskscope-gui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+diskscope-core = { version = "0.1.0", path = "../core" }
+eframe = { version = "0.38.0", features = ["glow"] }
+
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.101", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation"] }

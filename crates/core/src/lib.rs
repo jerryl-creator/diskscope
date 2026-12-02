@@ -1,0 +1,42 @@
+//! diskscope-core: the platform layer shared by the TUI and the GUI.
+//!
+//! * [`scan`]     – parallel directory-size scanner
+//! * [`drives`]   – disks, partitions, sector sizes, free space
+//! * [`smart`]    – native SMART / NVMe health log reader
+//! * [`surface`]  – read-only surface (bad-sector) scan of a whole disk
+//! * [`prealloc`] – reserve blocks for a new file (dry-run first)
+//! * [`trash`]    – move scanned entries to the OS trash (dry-run first)
+//! * [`partition`] – GPT / MBR table editing with backup (dry-run first)
+
+pub mod category;
+pub mod drives;
+pub mod partition;
+pub mod prealloc;
+pub mod scan;
+pub mod smart;
+pub mod surface;
+pub mod trash;
+pub mod units;
+
+#[cfg(windows)]
+mod win;
+
+/// True when running as root (Unix) or, on Windows, always `None`
+/// because elevation is only discovered when an open fails.
+pub fn is_elevated() -> Option<bool> {
+    #[cfg(unix)]
+    {
+        Some(unsafe { libc::geteuid() } == 0)
+    }
+    #[cfg(not(unix))]
+    {
+        None
+    }
+}
+
+/// Hint shown next to "permission denied" errors.
+pub const ELEVATE_HINT: &str = if cfg!(windows) {
+    "run as Administrator"
+} else {
+    "run with sudo"
+};

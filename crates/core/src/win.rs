@@ -1,0 +1,158 @@
+//! Thin Win32 helpers. Structures returned by IOCTLs are parsed from raw
+//! byte buffers at documented offsets, which keeps this independent of
+//! `windows-sys` struct layout changes between versions.
+
+use std::io;
+use std::ptr::null_mut;
+use windows_sys::Win32::Foundation::{
+    CloseHandle, GENERIC_READ, GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE,
+};
+use windows_sys::Win32::Storage::FileSystem::{
+    CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives,
+    GetVolumeInformationW, OPEN_EXISTING,
+};
+use windows_sys::Win32::System::IO::DeviceIoControl;
+
+pub const IOCTL_STORAGE_QUERY_PROPERTY: u32 = 0x002D_1400;
+
+pub fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+pub struct Handle(pub HANDLE);
+
+impl Handle {
+    fn open(path: &str, access: u32) -> io::Result<Self> {
+        let w = wide(path);
+        let h = unsafe {
+            CreateFileW(
+                w.as_ptr(),
+                access,
+                FILE_SHARE_READ | FILE_SHARE_WRITE,
+                null_mut(),
+                OPEN_EXISTING,
+                0,
+                null_mut(),
+            )
+        };
+        if h == INVALID_HANDLE_VALUE {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(Handle(h))
+        }
+    }
+    /// Metadata-only access; works without Administrator.
+    pub fn open_query(path: &str) -> io::Result<Self> {
+        Self::open(path, 0)
+    }
+    /// Read/write access, needed for SMART pass-through. Requires Administrator.
+    pub fn open_rw(path: &str) -> io::Result<Self> {
+        Self::open(path, GENERIC_READ | GENERIC_WRITE)
+    }
+
+    pub fn ioctl(&self, code: u32, input: &[u8], out_len: usize) -> io::Result<Vec<u8>> {
+        ioctl_raw(self.0, code, input, out_len)
+    }
+}
+
+/// DeviceIoControl on a handle owned elsewhere (e.g. a `std::fs::File`).
+pub fn ioctl_raw(handle: HANDLE, code: u32, input: &[u8], out_len: usize) -> io::Result<Vec<u8>> {
+    {
+        let mut out = vec![0u8; out_len];
+        let mut returned = 0u32;
+        let ok = unsafe {
+            DeviceIoControl(
+                handle,
+                code,
+                if input.is_empty() { null_mut() } else { input.as_ptr() as *mut _ },
+                input.len() as u32,
+                out.as_mut_ptr() as *mut _,
+                out.len() as u32,
+                &mut returned,
+                null_mut(),
+            )
+        };
+        if ok == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        out.truncate(returned as usize);
+        Ok(out)
+    }
+}
+
+impl Drop for Handle {
+    fn drop(&mut self) {
+        unsafe { CloseHandle(self.0) };
+    }
+}
+
+/// IOCTL_STORAGE_QUERY_PROPERTY with `PropertyStandardQuery`.
+pub fn storage_property(h: &Handle, property_id: u32) -> io::Result<Vec<u8>> {
+    let mut q = [0u8; 12];
+    q[0..4].copy_from_slice(&property_id.to_le_bytes());
+    h.ioctl(IOCTL_STORAGE_QUERY_PROPERTY, &q, 1024)
+}
+
+pub fn u32_at(b: &[u8], off: usize) -> u32 {
+    b.get(off..off + 4)
+        .map(|s| u32::from_le_bytes(s.try_into().unwrap()))
+        .unwrap_or(0)
+}
+pub fn u64_at(b: &[u8], off: usize) -> u64 {
+    b.get(off..off + 8)
+        .map(|s| u64::from_le_bytes(s.try_into().unwrap()))
+        .unwrap_or(0)
+}
+/// NUL-terminated ASCII string at `off` (0 = absent).
+pub fn cstr_at(b: &[u8], off: usize) -> Option<String> {
+    if off == 0 || off >= b.len() {
+        return None;
+    }
+    let end = b[off..].iter().position(|&c| c == 0).map_or(b.len(), |p| off + p);
+    let s = String::from_utf8_lossy(&b[off..end]).trim().to_string();
+    (!s.is_empty()).then_some(s)
+}
+
+pub fn logical_drives() -> u32 {
+    unsafe { GetLogicalDrives() }
+}
+
+pub fn disk_free(root: &str) -> io::Result<(u64, u64)> {
+    let w = wide(root);
+    let (mut avail, mut total, mut free) = (0u64, 0u64, 0u64);
+    if unsafe { GetDiskFreeSpaceExW(w.as_ptr(), &mut avail, &mut total, &mut free) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok((total, avail))
+}
+
+pub fn fs_name(root: &str) -> Option<String> {
+    let w = wide(root);
+    let mut name = [0u16; 64];
+    let ok = unsafe {
+        GetVolumeInformationW(
+            w.as_ptr(),
+            null_mut(),
+            0,
+            null_mut(),
+            null_mut(),
+            null_mut(),
+            name.as_mut_ptr(),
+            name.len() as u32,
+        )
+    };
+    if ok == 0 {
+        return None;
+    }
+    let end = name.iter().position(|&c| c == 0).unwrap_or(name.len());
+    Some(String::from_utf16_lossy(&name[..end]))
+}
+
+/// True for fixed and removable drives. Network, optical and RAM drives
+/// are skipped: opening them can block for a long time.
+pub fn is_local_drive(root: &str) -> bool {
+    const DRIVE_REMOVABLE: u32 = 2;
+    const DRIVE_FIXED: u32 = 3;
+    let w = wide(root);
+    matches!(unsafe { GetDriveTypeW(w.as_ptr()) }, DRIVE_REMOVABLE | DRIVE_FIXED)
+}
