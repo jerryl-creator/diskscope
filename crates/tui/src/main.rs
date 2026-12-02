@@ -30,7 +30,9 @@ fn main() -> anyhow::Result<()> {
         }
     }
     let root = match root {
-        Some(p) => std::fs::canonicalize(&p).map_err(|e| anyhow::anyhow!("{}: {e}", p.display()))?,
+        Some(p) => diskscope_core::scan::clean_path(
+            std::fs::canonicalize(&p).map_err(|e| anyhow::anyhow!("{}: {e}", p.display()))?,
+        ),
         None => std::env::current_dir()?,
     };
 

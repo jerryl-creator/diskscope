@@ -21,14 +21,17 @@ pub mod units;
 #[cfg(windows)]
 mod win;
 
-/// True when running as root (Unix) or, on Windows, always `None`
-/// because elevation is only discovered when an open fails.
+/// True when running as root (Unix) or as Administrator (Windows).
 pub fn is_elevated() -> Option<bool> {
     #[cfg(unix)]
     {
         Some(unsafe { libc::geteuid() } == 0)
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        Some(win::is_elevated())
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         None
     }

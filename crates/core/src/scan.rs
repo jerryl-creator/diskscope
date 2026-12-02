@@ -283,6 +283,16 @@ fn is_duplicate_hardlink(meta: &fs::Metadata, ctx: &Ctx) -> bool {
     }
 }
 
+/// Strips the `\\?\` prefix Windows adds to canonical paths
+/// (`\\?\D:\Games` → `D:\Games`), keeping UNC paths as they are.
+pub fn clean_path(p: PathBuf) -> PathBuf {
+    let s = p.to_string_lossy();
+    match s.strip_prefix(r"\\?\") {
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') => PathBuf::from(rest),
+        _ => p,
+    }
+}
+
 /// Builds the absolute path of the node at `idx_path` below `root`.
 pub fn path_of(root_path: &Path, root: &Node, idx_path: &[usize]) -> PathBuf {
     let mut p = root_path.to_path_buf();
@@ -297,6 +307,13 @@ pub fn path_of(root_path: &Path, root: &Node, idx_path: &[usize]) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cleans_verbatim_paths() {
+        assert_eq!(clean_path(PathBuf::from(r"\\?\D:\Games")), PathBuf::from(r"D:\Games"));
+        assert_eq!(clean_path(PathBuf::from(r"\\?\UNC\srv\x")), PathBuf::from(r"\\?\UNC\srv\x"));
+        assert_eq!(clean_path(PathBuf::from("/home")), PathBuf::from("/home"));
+    }
 
     #[test]
     fn scans_and_removes() {

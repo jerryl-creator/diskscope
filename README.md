@@ -70,6 +70,16 @@ entries for KDE/GNOME; no sudo):
 sh packaging/install-linux.sh              # or --uninstall
 ```
 
+Windows package (zip with a per-user installer: Start menu shortcuts and an
+entry in Installed apps, no admin needed), built from Linux:
+
+```bash
+sh packaging/make-windows-zip.sh           # -> target/dist/diskscope-<ver>-windows-x64.zip
+```
+
+Settings (theme, Usage view mode, last folder) are saved as soon as they
+change in `~/.config/diskscope/settings` or `%APPDATA%\diskscope\settings`.
+
 SMART and the surface scan need raw disk access:
 `sudo ./target/release/diskscope` on Linux, *Run as administrator* on Windows.
 

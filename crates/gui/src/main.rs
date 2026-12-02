@@ -219,13 +219,15 @@ struct App {
     disk_sel: usize,
     health: HashMap<String, Result<smart::Health, String>>,
     health_rx: Option<Receiver<(String, Result<smart::Health, String>)>>,
+    /// Disks whose SMART read is still running in the background.
+    health_pending: usize,
     surface: Option<Arc<surface::Scan>>,
     parts: parts::PartsUi,
 }
 
 impl App {
     fn new(root: Option<PathBuf>) -> Self {
-        let root = root.map(|r| std::fs::canonicalize(&r).unwrap_or(r));
+        let root = root.map(|r| diskscope_core::scan::clean_path(std::fs::canonicalize(&r).unwrap_or(r)));
         let start_scan = root.is_some();
         let root = root.unwrap_or_default();
         let mut app = App {
@@ -246,6 +248,7 @@ impl App {
             disk_sel: 0,
             health: HashMap::new(),
             health_rx: None,
+            health_pending: 0,
             surface: None,
             parts: Default::default(),
         };
@@ -262,6 +265,7 @@ impl App {
     /// Reads SMART for every disk on a background thread (Overview cards).
     fn load_all_health(&mut self) {
         let disks = self.disks.clone();
+        self.health_pending = disks.len();
         let (tx, rx) = channel();
         std::thread::spawn(move || {
             for d in disks {
@@ -335,6 +339,7 @@ impl App {
         if let Some(rx) = &self.health_rx {
             while let Ok((name, r)) = rx.try_recv() {
                 self.health.insert(name, r);
+                self.health_pending = self.health_pending.saturating_sub(1);
             }
         }
         if self.toast.as_ref().is_some_and(|(_, t)| t.elapsed() > Duration::from_secs(4)) {
@@ -416,7 +421,9 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.poll();
         self.persist();
-        let busy = self.running.is_some() || self.surface.as_ref().is_some_and(|s| !s.is_finished());
+        let busy = self.running.is_some()
+            || self.health_pending > 0
+            || self.surface.as_ref().is_some_and(|s| !s.is_finished());
         if busy {
             ui.ctx().request_repaint_after(Duration::from_millis(150));
         }
@@ -524,7 +531,8 @@ impl App {
                 self.scan_path(PathBuf::from(self.path_input.trim()));
             }
             if ui.add(theme::icon_button(icons::FILE_PLUS, "Preallocate…")).clicked() {
-                self.ask_prealloc(self.current_path());
+                let dir = if self.tree.is_some() { self.current_path() } else { home_dir() };
+                self.ask_prealloc(dir);
             }
         });
         ui.add_space(10.0);
@@ -612,8 +620,15 @@ impl App {
                 self.nav.truncate(d);
                 self.selected = None;
             }
-            if ui.input(|i| i.key_pressed(egui::Key::Backspace)) && self.modal.is_none() && !ui.ctx().egui_wants_keyboard_input() {
+            let keys = self.modal.is_none() && !ui.ctx().egui_wants_keyboard_input();
+            if keys && ui.input(|i| i.key_pressed(egui::Key::Backspace)) {
                 self.go_up();
+            }
+            if keys
+                && ui.input(|i| i.key_pressed(egui::Key::Delete))
+                && let Some(s) = self.selected
+            {
+                self.ask_trash(s);
             }
             match hit {
                 Some(treemap::Hit::Open(i)) => self.open(i),
@@ -626,19 +641,20 @@ impl App {
         }
 
         let total = node.size.max(1);
-        let rows: Vec<(String, u64, bool)> =
-            node.children.iter().map(|c| (c.name.clone(), c.size, c.is_dir)).collect();
+        let len = node.children.len();
+        let mut sel = self.selected;
         let mut action: Option<(&str, usize)> = None;
 
         let accent = pal(ui).accent;
-        egui::ScrollArea::vertical().auto_shrink(false).show_rows(ui, 30.0, rows.len(), |ui, range| {
+        egui::ScrollArea::vertical().auto_shrink(false).show_rows(ui, 30.0, len, |ui, range| {
             for i in range {
-                let (name, size, is_dir) = &rows[i];
+                let c = &node.children[i];
+                let (name, size, is_dir) = (&c.name, &c.size, &c.is_dir);
                 let frac = *size as f32 / total as f32;
                 let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
                 let p = ui.painter();
                 let vis = ui.visuals();
-                if self.selected == Some(i) {
+                if sel == Some(i) {
                     p.rect_filled(rect, 8.0, vis.selection.bg_fill);
                 } else if resp.hovered() {
                     p.rect_filled(rect, 8.0, vis.widgets.inactive.weak_bg_fill);
@@ -666,7 +682,7 @@ impl App {
                 p.text(egui::pos2(bar.right() + 70.0, rect.center().y), Align2::LEFT_CENTER, label, font, text);
 
                 if resp.clicked() {
-                    self.selected = Some(i);
+                    sel = Some(i);
                 }
                 if resp.double_clicked() {
                     action = Some(("open", i));
@@ -684,28 +700,30 @@ impl App {
 
         // Keyboard: ↑↓ select, Enter/→ open, Backspace/← up, Delete trash.
         if self.modal.is_none() && !ui.ctx().egui_wants_keyboard_input() {
-            let len = rows.len();
             ui.input(|inp| {
-                let sel = self.selected.unwrap_or(0);
+                let cur = sel.unwrap_or(0);
                 if inp.key_pressed(egui::Key::ArrowDown) && len > 0 {
-                    self.selected = Some(self.selected.map_or(0, |s| (s + 1).min(len - 1)));
+                    sel = Some(sel.map_or(0, |s| (s + 1).min(len - 1)));
                 }
                 if inp.key_pressed(egui::Key::ArrowUp) {
-                    self.selected = Some(sel.saturating_sub(1));
+                    sel = Some(cur.saturating_sub(1));
                 }
                 if (inp.key_pressed(egui::Key::Enter) || inp.key_pressed(egui::Key::ArrowRight))
-                    && let Some(s) = self.selected {
-                        action = Some(("open", s));
-                    }
+                    && let Some(s) = sel
+                {
+                    action = Some(("open", s));
+                }
                 if inp.key_pressed(egui::Key::Backspace) || inp.key_pressed(egui::Key::ArrowLeft) {
                     action = Some(("up", 0));
                 }
                 if inp.key_pressed(egui::Key::Delete)
-                    && let Some(s) = self.selected {
-                        action = Some(("trash", s));
-                    }
+                    && let Some(s) = sel
+                {
+                    action = Some(("trash", s));
+                }
             });
         }
+        self.selected = sel;
 
         if let Some(d) = jump {
             self.nav.truncate(d);
@@ -1256,4 +1274,10 @@ fn theme_picker(ui: &mut egui::Ui) -> Option<theme::ThemeName> {
         }
     });
     picked
+}
+
+fn home_dir() -> PathBuf {
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
 }

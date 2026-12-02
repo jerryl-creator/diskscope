@@ -90,20 +90,16 @@ fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
 }
 
 /// Entries of `node` to draw: (child index or None for "the rest", size).
+/// Children are sorted largest first by the scanner, so this only looks
+/// at the first `MAX_TILES` (cheap even for folders with 100k files).
 fn items(node: &Node) -> Vec<(Option<usize>, u64)> {
-    let mut v: Vec<(Option<usize>, u64)> = node
-        .children
-        .iter()
-        .enumerate()
-        .filter(|(_, c)| c.size > 0)
-        .map(|(i, c)| (Some(i), c.size))
-        .collect();
-    v.sort_by_key(|x| std::cmp::Reverse(x.1));
-    if v.len() > MAX_TILES {
-        let rest: u64 = v[MAX_TILES - 1..].iter().map(|x| x.1).sum();
-        v.truncate(MAX_TILES - 1);
-        v.push((None, rest));
+    let nonzero = node.children.partition_point(|c| c.size > 0);
+    if nonzero <= MAX_TILES {
+        return (0..nonzero).map(|i| (Some(i), node.children[i].size)).collect();
     }
+    let mut v: Vec<(Option<usize>, u64)> = (0..MAX_TILES - 1).map(|i| (Some(i), node.children[i].size)).collect();
+    let rest = node.size.saturating_sub(v.iter().map(|x| x.1).sum());
+    v.push((None, rest));
     v
 }
 
@@ -147,7 +143,7 @@ pub fn show(ui: &mut egui::Ui, node: &Node, selected: Option<usize>, height: f32
         let Some(i) = *idx else {
             // "N smaller items" tile.
             ui.painter().rect_filled(r, radius(r, 6.0), p.track);
-            let n = node.children.iter().filter(|c| c.size > 0).count() - (MAX_TILES - 1);
+            let n = node.children.partition_point(|c| c.size > 0) - (MAX_TILES - 1);
             label(ui.painter(), r, &format!("{n} smaller items"), &human(*size), p.weak);
             continue;
         };
