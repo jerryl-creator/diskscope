@@ -155,28 +155,6 @@ pub fn text_on(bg: Color32) -> Color32 {
     if l > 160.0 { rgb(0x1d, 0x1f, 0x23) } else { Color32::WHITE }
 }
 
-fn config_file() -> Option<std::path::PathBuf> {
-    #[cfg(windows)]
-    let base = std::env::var_os("APPDATA").map(std::path::PathBuf::from);
-    #[cfg(not(windows))]
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .map(std::path::PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")));
-    base.map(|b| b.join("diskscope").join("theme"))
-}
-
-/// Theme saved by an earlier run.
-pub fn saved() -> Option<ThemeName> {
-    ThemeName::parse(&std::fs::read_to_string(config_file()?).ok()?)
-}
-
-fn save(name: ThemeName) {
-    if let Some(f) = config_file() {
-        let _ = std::fs::create_dir_all(f.parent().unwrap());
-        let _ = std::fs::write(f, name.label());
-    }
-}
-
 /// The OS UI font, if one can be found: Segoe UI on Windows; Inter,
 /// Noto Sans or Cantarell on Linux. Falls back to egui's built-in font.
 fn system_font() -> Option<Vec<u8>> {
@@ -229,12 +207,9 @@ pub fn install(ctx: &egui::Context) {
     }
 }
 
-/// Switches to `name`, restyles egui and remembers the choice.
-pub fn apply(ctx: &egui::Context, name: ThemeName, remember: bool) {
+/// Switches to `name` and restyles egui.
+pub fn apply(ctx: &egui::Context, name: ThemeName) {
     *CURRENT.write().unwrap() = name;
-    if remember {
-        save(name);
-    }
     let p = name.palette();
     let theme = if p.dark { Theme::Dark } else { Theme::Light };
     ctx.style_mut_of(theme, |s| {

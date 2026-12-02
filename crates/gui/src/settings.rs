@@ -1,0 +1,68 @@
+//! Settings saved the moment they change, so a crash or power loss
+//! does not lose them. File: `%APPDATA%\diskscope\settings` on Windows,
+//! `~/.config/diskscope/settings` elsewhere. One `key=value` per line.
+//! (Window size and position are saved by eframe on a normal close.)
+
+use crate::theme::ThemeName;
+use std::path::PathBuf;
+
+#[derive(Default, Clone, PartialEq)]
+pub struct Settings {
+    pub theme: Option<ThemeName>,
+    /// "treemap" or "list".
+    pub usage_mode: Option<String>,
+    pub last_path: Option<String>,
+}
+
+fn dir() -> Option<PathBuf> {
+    #[cfg(windows)]
+    let base = std::env::var_os("APPDATA").map(PathBuf::from);
+    #[cfg(not(windows))]
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")));
+    base.map(|b| b.join("diskscope"))
+}
+
+impl Settings {
+    pub fn load() -> Settings {
+        let mut s = Settings::default();
+        let Some(dir) = dir() else { return s };
+        if let Ok(text) = std::fs::read_to_string(dir.join("settings")) {
+            for line in text.lines() {
+                let Some((k, v)) = line.split_once('=') else { continue };
+                let v = v.trim().to_string();
+                match k.trim() {
+                    "theme" => s.theme = ThemeName::parse(&v),
+                    "usage_mode" => s.usage_mode = Some(v),
+                    "last_path" if !v.is_empty() => s.last_path = Some(v),
+                    _ => {}
+                }
+            }
+        }
+        // Older versions kept only the theme, in its own file.
+        if s.theme.is_none() {
+            s.theme = std::fs::read_to_string(dir.join("theme")).ok().as_deref().and_then(ThemeName::parse);
+        }
+        s
+    }
+
+    pub fn save(&self) {
+        let Some(dir) = dir() else { return };
+        let mut out = String::new();
+        if let Some(t) = self.theme {
+            out.push_str(&format!("theme={}\n", t.label()));
+        }
+        if let Some(m) = &self.usage_mode {
+            out.push_str(&format!("usage_mode={m}\n"));
+        }
+        if let Some(p) = &self.last_path {
+            out.push_str(&format!("last_path={}\n", p.replace('\n', "")));
+        }
+        let _ = std::fs::create_dir_all(&dir);
+        let tmp = dir.join("settings.tmp");
+        if std::fs::write(&tmp, out).is_ok() {
+            let _ = std::fs::rename(tmp, dir.join("settings"));
+        }
+    }
+}

@@ -5,6 +5,7 @@
 mod icons;
 mod parts;
 mod report;
+mod settings;
 mod theme;
 mod treemap;
 mod widgets;
@@ -131,15 +132,31 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
             report::log(&format!("window created ({renderer:?})"));
             report::set_state(&format!("ok:{renderer:?}"));
             theme::install(&cc.egui_ctx);
-            let name = s.theme.or_else(theme::saved).unwrap_or(
+            let saved = settings::Settings::load();
+            let name = s.theme.or(saved.theme).unwrap_or(
                 if cc.egui_ctx.system_theme() == Some(egui::Theme::Light) {
                     theme::ThemeName::Paper
                 } else {
                     theme::ThemeName::Midnight
                 },
             );
-            theme::apply(&cc.egui_ctx, name, false);
+            theme::apply(&cc.egui_ctx, name);
             let mut app = App::new(s.root);
+            if saved.usage_mode.as_deref() == Some("list") {
+                app.usage_mode = UsageMode::List;
+            }
+            if app.path_input.is_empty()
+                && let Some(p) = &saved.last_path
+            {
+                app.path_input = p.clone();
+            }
+            // A scan started from the command line already set last_path.
+            let started = app.settings.last_path.take();
+            app.settings = saved;
+            if started.is_some() {
+                app.settings.last_path = started;
+                app.settings.save();
+            }
             app.tab = s.tab;
             if let Some(img) = s.image {
                 app.parts.set_image(img);
@@ -195,6 +212,7 @@ struct App {
     nav: Vec<usize>,
     selected: Option<usize>,
     usage_mode: UsageMode,
+    settings: settings::Settings,
 
     disks: Vec<drives::Disk>,
     disk_error: Option<String>,
@@ -222,6 +240,7 @@ impl App {
             nav: Vec::new(),
             selected: None,
             usage_mode: UsageMode::Treemap,
+            settings: settings::Settings::default(),
             disks: Vec::new(),
             disk_error: None,
             disk_sel: 0,
@@ -270,6 +289,19 @@ impl App {
         self.toast = Some((s.into(), Instant::now()));
     }
 
+    /// Writes settings to disk if they changed.
+    fn persist(&mut self) {
+        let mut next = self.settings.clone();
+        next.usage_mode = Some(match self.usage_mode {
+            UsageMode::List => "list".into(),
+            UsageMode::Treemap => "treemap".into(),
+        });
+        if next != self.settings {
+            next.save();
+            self.settings = next;
+        }
+    }
+
     fn start_scan(&mut self) {
         if let Some(r) = &self.running {
             r.progress.cancel();
@@ -281,6 +313,8 @@ impl App {
             let _ = tx.send(scan::scan(&path, &scan::ScanOptions::default(), &p));
         });
         self.running = Some(Running { progress, rx });
+        self.settings.last_path = Some(self.root_path.display().to_string());
+        self.settings.save();
         self.scan_error = None;
         self.path_input = self.root_path.display().to_string();
     }
@@ -381,6 +415,7 @@ impl App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.poll();
+        self.persist();
         let busy = self.running.is_some() || self.surface.as_ref().is_some_and(|s| !s.is_finished());
         if busy {
             ui.ctx().request_repaint_after(Duration::from_millis(150));
@@ -459,7 +494,10 @@ impl App {
                 }
             });
             ui.add_space(8.0);
-            theme_picker(ui);
+            if let Some(t) = theme_picker(ui) {
+                self.settings.theme = Some(t);
+                self.settings.save();
+            }
             ui.label(RichText::new(format!("Theme · {}", theme::current().label())).small().color(p.weak));
             if let Some((msg, _)) = &self.toast {
                 ui.add_space(6.0);
@@ -1193,9 +1231,10 @@ fn nav_item(ui: &mut egui::Ui, selected: bool, icon: &str, label: &str) -> egui:
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-/// Four round swatches; click to switch theme (saved for next time).
-fn theme_picker(ui: &mut egui::Ui) {
+/// Four round swatches; returns the theme the user clicked.
+fn theme_picker(ui: &mut egui::Ui) -> Option<theme::ThemeName> {
     let p = pal(ui);
+    let mut picked = None;
     ui.horizontal(|ui| {
         for t in theme::ThemeName::ALL {
             let tp = t.palette();
@@ -1211,8 +1250,10 @@ fn theme_picker(ui: &mut egui::Ui) {
             painter.circle_stroke(c, 10.0, egui::Stroke::new(1.0, p.border));
             painter.circle_filled(c, 4.5, tp.accent);
             if resp.on_hover_text(t.label()).clicked() {
-                theme::apply(ui.ctx(), t, true);
+                theme::apply(ui.ctx(), t);
+                picked = Some(t);
             }
         }
     });
+    picked
 }
