@@ -220,6 +220,10 @@ struct App {
     files: files_view::FilesView,
     /// Bumped whenever the tree changes (new scan, item trashed).
     tree_gen: u64,
+    /// The last scan read the NTFS master file table directly.
+    scan_fast: bool,
+    /// Why the fast scan was not used, if it was tried.
+    scan_note: Option<String>,
 
     disks: Vec<drives::Disk>,
     disk_error: Option<String>,
@@ -252,6 +256,8 @@ impl App {
             settings: settings::Settings::default(),
             files: Default::default(),
             tree_gen: 0,
+            scan_fast: false,
+            scan_note: None,
             disks: Vec::new(),
             disk_error: None,
             disk_sel: 0,
@@ -336,6 +342,8 @@ impl App {
     fn poll(&mut self) {
         if let Some(r) = &self.running
             && let Ok(res) = r.rx.try_recv() {
+                self.scan_fast = r.progress.fast.load(Relaxed);
+                self.scan_note = r.progress.note.lock().unwrap().clone();
                 self.running = None;
                 match res {
                     Ok(t) => {
@@ -614,6 +622,11 @@ impl App {
                 }
             }
             ui.label(RichText::new(format!("   {} · {} files", human(node.size), node.files)).weak());
+            if self.scan_fast {
+                theme::pill(ui, &format!("{} fast NTFS scan", icons::LIGHTNING), GREEN);
+            } else if let Some(n) = &self.scan_note {
+                ui.label(RichText::new(format!("{}  {n}", icons::WARNING)).small().weak()).on_hover_text(n);
+            }
             if node.partial {
                 ui.colored_label(YELLOW, "  · some folders unreadable");
             }
