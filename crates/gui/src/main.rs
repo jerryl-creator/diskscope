@@ -210,6 +210,11 @@ enum Sidebar {
     Top,
 }
 
+/// Collapsed and expanded width of the icon rail, and the hover delay.
+const RAIL_W: f32 = 64.0;
+const RAIL_OPEN_W: f32 = 210.0;
+const RAIL_DELAY: Duration = Duration::from_millis(150);
+
 const NAV: [(Tab, &str, &str); 5] = [
     (Tab::Overview, icons::HOUSE, "Overview"),
     (Tab::Usage, icons::CHART_PIE_SLICE, "Usage"),
@@ -256,6 +261,8 @@ struct App {
     cleanup_open: bool,
     cleanup_checked: BTreeSet<usize>,
     appearance_open: bool,
+    /// When the pointer started resting on the rail (for the open delay).
+    rail_hover_since: Option<Instant>,
     /// Bumped whenever the tree changes (new scan, item trashed).
     tree_gen: u64,
     /// The last scan read the NTFS master file table directly.
@@ -301,6 +308,7 @@ impl App {
             cleanup_open: false,
             cleanup_checked: BTreeSet::new(),
             appearance_open: false,
+            rail_hover_since: None,
             tree_gen: 0,
             scan_fast: false,
             scan_note: None,
@@ -570,11 +578,16 @@ impl eframe::App for App {
         let p = pal(ui);
         match self.sidebar {
             Sidebar::Rail => {
-                egui::Panel::left("nav")
+                // The panel only reserves the 64 px; the rail itself is an
+                // overlay that widens on hover without moving the page.
+                let rect = egui::Panel::left("nav")
                     .resizable(false)
-                    .exact_size(64.0)
-                    .frame(egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(8, 16)))
-                    .show(ui, |ui| self.nav_rail(ui));
+                    .exact_size(RAIL_W)
+                    .frame(egui::Frame::new().fill(p.sidebar))
+                    .show(ui, |_| {})
+                    .response
+                    .rect;
+                self.nav_rail(ui.ctx(), rect);
             }
             Sidebar::Full => {
                 egui::Panel::left("nav")
@@ -667,25 +680,101 @@ impl App {
         }
     }
 
-    /// Slim icon-only sidebar.
-    fn nav_rail(&mut self, ui: &mut egui::Ui) {
-        let p = pal(ui);
-        ui.vertical_centered(|ui| {
-            ui.label(RichText::new(icons::HARD_DRIVES).size(24.0).color(p.accent)).on_hover_text("diskscope");
-            ui.add_space(18.0);
-            for (t, icon, label) in NAV {
-                if rail_item(ui, self.tab == t, icon, label).clicked() {
-                    self.select_tab(t);
+    /// Icon rail that slides open over the page while hovered.
+    fn nav_rail(&mut self, ctx: &egui::Context, panel: egui::Rect) {
+        let p = theme::current().palette();
+        // Debug builds: DISKSCOPE_RAIL_OPEN=1 keeps it open (for screenshots).
+        let forced = cfg!(debug_assertions) && std::env::var_os("DISKSCOPE_RAIL_OPEN").is_some();
+        let open_target = forced || self.rail_hover_since.is_some_and(|t| t.elapsed() >= RAIL_DELAY);
+        let t = ctx.animate_bool_with_time(egui::Id::unique("rail-open"), open_target, 0.14);
+        let w = RAIL_W + t * (RAIL_OPEN_W - RAIL_W);
+        let area = egui::Rect::from_min_size(panel.min, vec2(w, panel.height()));
+
+        // Hover tracking with a short delay, so passing over it does not open it.
+        let modal_open = self.modal.is_some() || self.appearance_open || self.cleanup_open;
+        let over = !modal_open && ctx.pointer_hover_pos().is_some_and(|pos| area.contains(pos));
+        match (over, self.rail_hover_since) {
+            (true, None) => self.rail_hover_since = Some(Instant::now()),
+            (false, Some(_)) => self.rail_hover_since = None,
+            _ => {}
+        }
+        if over && !open_target {
+            ctx.request_repaint_after(RAIL_DELAY);
+        }
+
+        let mut clicked_tab = None;
+        let mut appearance = false;
+        egui::Area::new(egui::Id::unique("rail-area"))
+            .order(egui::Order::Middle)
+            .fixed_pos(panel.min)
+            .show(ctx, |ui| {
+                let painter = ui.painter().with_clip_rect(area.expand2(vec2(12.0, 0.0)));
+                // Soft shadow on the right edge while open.
+                if t > 0.0 {
+                    for k in 0..10 {
+                        let a = (t * 34.0 * (1.0 - k as f32 / 10.0)) as u8;
+                        let r = egui::Rect::from_min_size(egui::pos2(area.right() + k as f32, area.top()), vec2(1.0, area.height()));
+                        painter.rect_filled(r, 0.0, egui::Color32::from_black_alpha(a));
+                    }
                 }
-            }
-        });
-        ui.with_layout(egui::Layout::bottom_up(egui::Align::Center), |ui| {
-            self.admin_badge(ui, false);
-            ui.add_space(4.0);
-            if rail_item(ui, false, icons::PALETTE, "Appearance: theme and layout").clicked() {
-                self.appearance_open = true;
-            }
-        });
+                painter.rect_filled(area, 0.0, p.sidebar);
+                let label_color = |c: egui::Color32| c.gamma_multiply(t);
+                let cx = area.left() + RAIL_W / 2.0;
+                let tx = area.left() + RAIL_W - 4.0;
+
+                // Logo.
+                let logo_y = area.top() + 30.0;
+                painter.text(egui::pos2(cx, logo_y), Align2::CENTER_CENTER, icons::HARD_DRIVES, FontId::proportional(24.0), p.accent);
+                if t > 0.05 {
+                    painter.text(egui::pos2(tx, logo_y), Align2::LEFT_CENTER, "diskscope", FontId::proportional(18.0), label_color(p.text));
+                }
+
+                let item = |ui: &mut egui::Ui, y: f32, selected: bool, icon: &str, label: &str, id: &str| -> bool {
+                    let r = egui::Rect::from_min_size(egui::pos2(area.left() + 10.0, y), vec2(w - 20.0, 44.0));
+                    let resp = ui.interact(r, egui::Id::unique(("rail-item", id)), Sense::click());
+                    if selected {
+                        painter.rect_filled(r, 12.0, p.accent_soft);
+                    } else if resp.hovered() {
+                        painter.rect_filled(r, 12.0, p.track);
+                    }
+                    let fg = if selected { p.accent } else if t > 0.5 { p.text } else { p.weak };
+                    painter.text(egui::pos2(cx, r.center().y), Align2::CENTER_CENTER, icon, FontId::proportional(21.0), fg);
+                    if t > 0.05 {
+                        painter.text(egui::pos2(tx, r.center().y), Align2::LEFT_CENTER, label, FontId::proportional(14.5), label_color(fg));
+                    }
+                    resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
+                };
+
+                let mut y = area.top() + 72.0;
+                for (tab, icon, label) in NAV {
+                    if item(ui, y, self.tab == tab, icon, label, label) {
+                        clicked_tab = Some(tab);
+                    }
+                    y += 50.0;
+                }
+                let bottom = area.bottom() - 16.0;
+                if item(ui, bottom - 98.0, false, icons::PALETTE, "Appearance", "appearance") {
+                    appearance = true;
+                }
+                // Admin / user status.
+                let (icon, text, color) = match diskscope_core::is_elevated() {
+                    Some(true) => (icons::CROWN_SIMPLE, "Administrator", YELLOW),
+                    _ => (icons::USER_CIRCLE, "Normal user", p.weak),
+                };
+                let sy = bottom - 26.0;
+                painter.text(egui::pos2(cx, sy), Align2::CENTER_CENTER, icon, FontId::proportional(18.0), color);
+                if t > 0.05 {
+                    painter.text(egui::pos2(tx, sy), Align2::LEFT_CENTER, text, FontId::proportional(13.0), label_color(color));
+                }
+            });
+
+        if let Some(tab) = clicked_tab {
+            self.select_tab(tab);
+        }
+        if appearance {
+            self.appearance_open = true;
+            self.rail_hover_since = None;
+        }
     }
 
     /// Full sidebar with labels.
@@ -930,7 +1019,7 @@ impl App {
             egui::Grid::new("layoutopts").num_columns(2).spacing([16.0, 10.0]).show(ui, |ui| {
                 ui.label(RichText::new("Sidebar").strong());
                 ui.horizontal(|ui| {
-                    for (v, label) in [(Sidebar::Rail, "Icon rail"), (Sidebar::Full, "Full sidebar"), (Sidebar::Top, "Top tabs")] {
+                    for (v, label) in [(Sidebar::Rail, "Icon rail (opens on hover)"), (Sidebar::Full, "Full sidebar"), (Sidebar::Top, "Top tabs")] {
                         if ui.selectable_value(&mut self.sidebar, v, label).clicked() {
                             changed = true;
                         }
@@ -1869,21 +1958,6 @@ fn home_dir() -> PathBuf {
     std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."))
-}
-
-/// Icon-only sidebar button with a tooltip.
-fn rail_item(ui: &mut egui::Ui, selected: bool, icon: &str, label: &str) -> egui::Response {
-    let p = pal(ui);
-    let (rect, resp) = ui.allocate_exact_size(vec2(44.0, 44.0), Sense::click());
-    let painter = ui.painter();
-    if selected {
-        painter.rect_filled(rect, 12.0, p.accent_soft);
-    } else if resp.hovered() {
-        painter.rect_filled(rect, 12.0, p.track);
-    }
-    painter.text(rect.center(), Align2::CENTER_CENTER, icon, FontId::proportional(21.0), if selected { p.accent } else { p.weak });
-    ui.add_space(4.0);
-    resp.on_hover_text(label).on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 /// A small preview card of a theme for the Appearance dialog.
