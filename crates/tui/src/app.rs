@@ -15,10 +15,11 @@ pub enum Tab {
     Health,
     Surface,
     Partitions,
+    Recovery,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 5] = [Tab::Usage, Tab::Drives, Tab::Health, Tab::Surface, Tab::Partitions];
+    pub const ALL: [Tab; 6] = [Tab::Usage, Tab::Drives, Tab::Health, Tab::Surface, Tab::Partitions, Tab::Recovery];
     pub fn title(self) -> &'static str {
         match self {
             Tab::Usage => "Usage",
@@ -26,6 +27,7 @@ impl Tab {
             Tab::Health => "Health",
             Tab::Surface => "Surface",
             Tab::Partitions => "Partitions",
+            Tab::Recovery => "Recovery",
         }
     }
 }
@@ -77,6 +79,8 @@ pub struct App {
     pub health: HashMap<String, Result<smart::Health, String>>,
     pub surface: Option<Arc<surface::Scan>>,
     pub parts: crate::parts::Parts,
+    /// Recovery tab (caches what it reads while drawing).
+    pub rescue: std::cell::RefCell<crate::rescue::Rescue>,
 }
 
 impl App {
@@ -100,6 +104,7 @@ impl App {
             health: HashMap::new(),
             surface: None,
             parts: Default::default(),
+            rescue: Default::default(),
         };
         app.reload_disks();
         app.start_scan();
@@ -157,6 +162,7 @@ impl App {
                 Err(TryRecvError::Empty) => {}
             }
         }
+        self.rescue.get_mut().tick();
         if self.flash.as_ref().is_some_and(|(_, t)| t.elapsed().as_secs() > 4) {
             self.flash = None;
         }
@@ -290,6 +296,11 @@ impl App {
             self.modal_key(k);
             return;
         }
+        // Typed paths on the Recovery tab take every key.
+        if self.tab == Tab::Recovery && self.rescue.get_mut().input.is_some() {
+            self.recovery_key(k);
+            return;
+        }
         // Partition dialogs take every key (paths and names are typed there).
         if self.tab == Tab::Partitions && self.parts.dialog.is_some() {
             let disk = self.disks.get(self.disk_sel).cloned();
@@ -307,7 +318,7 @@ impl App {
                 self.modal = Some(Modal::Help);
                 return;
             }
-            KeyCode::Char(c @ '1'..='5') => {
+            KeyCode::Char(c @ '1'..='6') => {
                 self.set_tab(Tab::ALL[c as usize - '1' as usize]);
                 return;
             }
@@ -373,6 +384,7 @@ impl App {
                 }
                 _ => {}
             },
+            Tab::Recovery => self.recovery_key(k),
             Tab::Partitions => match k.code {
                 KeyCode::Left | KeyCode::Right | KeyCode::Char('h' | 'l') => {
                     if self.parts.image.is_some() {
@@ -394,6 +406,34 @@ impl App {
                 }
             },
         }
+    }
+
+    fn recovery_key(&mut self, k: KeyEvent) {
+        let extras = self.surface_extras();
+        let out = self.rescue.get_mut().key(k, &self.disks, &mut self.disk_sel, &self.health, &extras);
+        if let Some(crate::rescue::Out::Restore { image, ops }) = out {
+            let disk = self.disk().cloned();
+            let msg = self.parts.queue(disk.as_ref(), image, ops);
+            self.tab = Tab::Partitions;
+            self.flash(msg);
+        }
+    }
+
+    /// Surface-scan results for the diagnostics report.
+    fn surface_extras(&self) -> Vec<diskscope_core::report::Extra> {
+        let Some(s) = self.surface.as_ref().filter(|s| s.is_finished()) else { return Vec::new() };
+        let bad = s.bad.lock().unwrap();
+        let mut lines = vec![format!(
+            "{}: {} of {} read, {} block(s) with read errors",
+            s.disk_name,
+            units::human(s.done.load(std::sync::atomic::Ordering::Relaxed)),
+            units::human(s.total),
+            s.count(surface::Cell::Error)
+        )];
+        if !bad.is_empty() {
+            lines.push(format!("Unreadable LBAs ({}): {}", bad.len(), bad.iter().take(50).map(u64::to_string).collect::<Vec<_>>().join(", ")));
+        }
+        vec![diskscope_core::report::Extra { title: "Surface scan".into(), lines }]
     }
 
     fn set_tab(&mut self, t: Tab) {
@@ -501,5 +541,6 @@ impl App {
         if let Some(s) = &self.surface {
             s.stop();
         }
+        self.rescue.borrow().stop_all();
     }
 }

@@ -369,7 +369,7 @@ pub fn read(disk: &Disk, health: Option<&Health>) -> Identity {
                 .into(),
         );
     }
-    if !detailed && crate::is_elevated() == Some(false) {
+    if !detailed && crate::is_elevated() == Some(false) && !id.notes.iter().any(|n| n.contains(crate::ELEVATE_HINT)) {
         id.notes.push(format!("Some details need admin rights ({}).", crate::ELEVATE_HINT));
     }
     id

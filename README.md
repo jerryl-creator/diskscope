@@ -38,6 +38,40 @@ One core library, two front ends:
 - **Partitions** (v2) – edit GPT and MBR tables on a disk or a disk-image
   file: new table, create, delete, grow, change type, rename, boot flag.
   You can restore any earlier table from its backup.
+- **Drive info** (Health tab) – firmware, TRIM, write cache, link speed
+  (PCIe / SATA / USB, with a warning when the link runs slower than the
+  drive supports), NVMe namespaces, block formats and power states, ATA
+  rotation rate, NCQ and security state, and endurance: life used, data
+  written and a projection of the life left.
+- **Storage map** (Health tab) – the partition table, every partition's
+  filesystem (found from its first bytes), label, ID and alignment, the
+  layers above it (LUKS, LVM, RAID, BitLocker), unallocated gaps, and
+  warnings such as a filesystem larger than its partition.
+
+### Recovery tab
+
+- **Assistant** – pick what happened (deleted files, a partition
+  disappeared, a failing drive, a drive that does not show up, checking a
+  drive) and follow safe steps in the right order. The steps adapt to the
+  disk, for example an SSD with TRIM or a drive with SMART warnings.
+- **Image disk** – ddrescue-style copy of a disk or partition to an image
+  file: readable areas first, then failed blocks sector by sector, then
+  retries. Stop and resume at any time; the `.map` file uses GNU ddrescue's
+  format. Refuses to save onto the disk being copied.
+- **Lost partitions** – reads the backup GPT and looks for filesystem
+  headers (NTFS, FAT, exFAT, ext2/3/4, XFS, Btrfs, F2FS, swap, LUKS, LVM,
+  BitLocker, ReFS, HFS+, APFS) at every 1 MiB and at old cylinder
+  boundaries. It also finds an NTFS partition whose first sector is gone
+  from its backup boot sector. Restoring is queued in the Partitions view,
+  with the usual dry run and table backup. The original disk ID is kept so
+  Windows boot entries stay valid.
+- **Recover files** – NTFS: lists every file the master file table still
+  describes, deleted or not, and rates each deleted one by checking its
+  clusters against the volume bitmap (good, partly or fully overwritten).
+  Copies the chosen files to a folder on another drive, keeping folders and
+  dates. Works on disks and on images made with Image disk.
+- **Report** – one self-contained HTML file with every drive's health,
+  SMART attributes, details and storage map, plus this session's scans.
 
 ## Safety
 
@@ -47,7 +81,11 @@ Every operation that writes is a two-step **dry run → confirm**:
   your home folder, and items can be restored from the trash.
 - *Preallocate* shows the free space before and after. It never overwrites
   an existing file and always leaves max(1 %, 256 MiB) free.
-- *Surface scan* and *SMART* only read.
+- *Surface scan*, *SMART*, *drive info*, *storage map*, *imaging*, the
+  *lost-partition scan* and *file recovery* only read the source disk.
+  Images and recovered files must go to a different drive; this is checked
+  before starting. On an SSD with TRIM, deleted files are usually gone for
+  good, and diskscope says so.
 - *Partitions*: edits are queued and shown as a list. Nothing is written
   until you review the plan and confirm it. Before writing, diskscope checks:
   - **Blocked:** the system disk, any mounted partition (swap and drive
@@ -112,13 +150,17 @@ the mingw-w64 toolchain.
 
 ## TUI keys
 
-`1-4`/`Tab` switch view · `?` help · `q` quit ·
+`1-6`/`Tab` switch view · `?` help · `q` quit ·
 Usage: `↑↓ → ←`, `d` trash, `n` sort, `r` rescan ·
 Drives: `⏎` health, `s` surface · Surface: `⏎` start, `x` stop ·
 `p` preallocate (anywhere) ·
 Partitions: `n` new (on free space), `d` delete, `g` grow, `t` type,
 `e` name, `b` boot flag, `T` new table, `u` undo, `c` clear, `w` write…,
-`o` open image, `O` back to disks, `R` restore backup.
+`o` open image, `O` back to disks, `R` restore backup ·
+Recovery: `a` assistant, `i` drive info, `m` storage map, `d` image disk,
+`l` lost partitions, `f` recover files, `r` report.
+
+GUI shortcuts: `--tab drive-info|storage-map|recovery|image|lost|files|report`.
 
 ### Practise on an image first
 
@@ -131,14 +173,18 @@ truncate -s 2G practice.img          # sparse, uses no space
 
 ```
 crates/core   scan, drives, smart, surface, prealloc, trash, units (+ win.rs FFI)
+              identity, fsprobe, layout, imaging, lost, recover, report,
+              assistant, rawio (shared raw reads), task (background jobs)
               partition/  mod.rs (model, ops, editor), io.rs (read/write,
                           backup, restore), safety.rs (blockers), tests.rs
-crates/tui    app.rs (state/keys), parts.rs (partitions tab), ui.rs (drawing)
-crates/gui    main.rs, parts.rs (partitions view), theme.rs (palette, fonts),
+crates/tui    app.rs (state/keys), parts.rs (partitions tab), rescue.rs
+              (recovery tab), ui.rs (drawing)
+crates/gui    main.rs, parts.rs (partitions view), recovery.rs, info.rs, theme.rs (palette, fonts),
               widgets.rs (layout bar, ring), icons.rs + assets/ (Phosphor, MIT)
 ```
 
 ## Roadmap
 
 - Bad-sector remapping (write to weak sectors so the drive remaps them).
+- File recovery for FAT, exFAT and ext4 (NTFS only for now).
 - Filesystem-aware grow (resize2fs / NTFS extend) after growing a partition.

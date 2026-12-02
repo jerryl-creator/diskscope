@@ -97,7 +97,7 @@ pub fn segs_from_table(t: &Table, original: &Table) -> Vec<Seg> {
 }
 
 /// Adds free-space segments for gaps of at least `min` bytes.
-fn fill_gaps(segs: &mut Vec<Seg>, total: u64, min: u64) {
+pub fn fill_gaps(segs: &mut Vec<Seg>, total: u64, min: u64) {
     segs.sort_by_key(|s| s.start);
     let mut out = Vec::new();
     let mut cursor = 0u64;
@@ -226,4 +226,26 @@ pub fn fill_color(frac: f32, accent: Color32) -> Color32 {
     } else {
         accent
     }
+}
+
+/// A row of pill-shaped choices; returns true when the choice changed.
+pub fn segmented<T: PartialEq + Copy>(ui: &mut egui::Ui, current: &mut T, items: &[(T, &str, &str)]) -> bool {
+    let p = pal(ui);
+    let mut changed = false;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        for (value, icon, label) in items {
+            let selected = *current == *value;
+            let text = egui::RichText::new(format!("{icon}  {label}")).color(if selected { p.accent } else { p.text });
+            let b = egui::Button::new(text)
+                .fill(if selected { p.accent_soft } else { Color32::TRANSPARENT })
+                .stroke(Stroke::new(1.0, if selected { p.accent.gamma_multiply(0.5) } else { p.border }))
+                .corner_radius(16);
+            if ui.add(b).clicked() && !selected {
+                *current = *value;
+                changed = true;
+            }
+        }
+    });
+    changed
 }

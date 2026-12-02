@@ -31,6 +31,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         Tab::Health => draw_health(f, body, app),
         Tab::Surface => draw_surface(f, body, app),
         Tab::Partitions => draw_partitions(f, body, app),
+        Tab::Recovery => app.rescue.borrow_mut().draw(f, body, &app.disks, app.disk_sel, &app.health),
     }
     draw_footer(f, foot, app);
 
@@ -78,6 +79,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App) {
         Tab::Health => &[("←→", "disk"), ("r", "re-read")],
         Tab::Surface => &[("←→", "disk"), ("⏎", "start"), ("x", "stop")],
         Tab::Partitions => &[("n", "new"), ("d", "del"), ("g", "grow"), ("t", "type"), ("e", "name"), ("T", "table"), ("u", "undo"), ("w", "write"), ("o", "image"), ("R", "restore")],
+        Tab::Recovery => app.rescue.borrow().hints(),
     };
     let mut spans = vec![Span::raw(" ")];
     for (k, v) in keys.iter().chain(&[("?", "help"), ("q", "quit")]) {
@@ -542,7 +544,7 @@ fn draw_prealloc(f: &mut Frame, form: &crate::app::PreallocForm) {
 
 fn draw_help(f: &mut Frame) {
     let text = "\
-1-4 / Tab     switch view
+1-6 / Tab     switch view
 ?             this help        q  quit
 
 Usage         ↑↓ jk  move      → ⏎ l  open folder     ← h  up
@@ -558,6 +560,10 @@ p (anywhere)  preallocate a file — shows a dry run before creating it
 Partitions    n new (on free space)  d delete  g grow  t type  e name
               b boot flag (MBR)  T new table  u undo  c clear all
               w write… (dry run first)  o open image  O back  R restore backup
+
+Recovery      a assistant  i drive info  m storage map  d image disk
+              l lost partitions  f recover files (NTFS)  r report
+              Everything here only reads the disk being rescued.
 
 SMART and surface scans need root / Administrator.";
     dialog(f, "Keys", text, "any key to close", false);

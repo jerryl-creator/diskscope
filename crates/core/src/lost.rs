@@ -254,6 +254,19 @@ pub fn search(
         }
     }
     found.retain(|f| f.size > 0);
+    // Filesystems often end a little before their partition did (FAT
+    // rounds to clusters). A find on a 1 MiB boundary most likely had a
+    // whole number of MiB: round up, never into the next find.
+    for i in 0..found.len() {
+        let f = &found[i];
+        if f.start.is_multiple_of(MIB) && f.entry.is_none() && !f.size_guessed {
+            let limit = found.get(i + 1).map_or(last.min(total), |n| n.start);
+            let rounded = f.size.div_ceil(MIB) * MIB;
+            if f.start + rounded <= limit {
+                found[i].size = rounded;
+            }
+        }
+    }
     found
 }
 
@@ -360,6 +373,26 @@ pub fn propose(table: &Table, found: &[Found], chosen: &[usize], style: Style, m
         return Err("nothing to restore: every chosen partition is already in the table".into());
     }
     Ok(ops)
+}
+
+/// Operations to restore the chosen finds on the disk or image at
+/// `path`, after checking that a new table destroys nothing at sector 0.
+/// Keeps the old MBR disk signature when rebuilding MBR.
+pub fn restore_ops(path: &str, table: &Table, found: &[Found], chosen: &[usize], style: Style) -> Result<Vec<Op>, String> {
+    let f = crate::rawio::open_read(path).map_err(|e| e.to_string())?;
+    let rebuild = table.style != Some(style) || table.read_only.is_some();
+    if rebuild && table.style.is_none() && !sector0_free(&f) {
+        return Err("a filesystem starts at the very beginning of this disk; writing a partition table there would damage it".into());
+    }
+    let overlap = chosen.iter().enumerate().any(|(k, &a)| {
+        chosen[k + 1..].iter().any(|&b| found[a].start < found[b].end() && found[b].start < found[a].end())
+    });
+    if overlap {
+        return Err("the chosen partitions overlap: untick one of each overlapping pair".into());
+    }
+    let mut s0 = vec![0u8; 512];
+    crate::rawio::read_exact_at(&f, &mut s0, 0).map_err(|e| e.to_string())?;
+    propose(table, found, chosen, style, [s0[440], s0[441], s0[442], s0[443]])
 }
 
 /// True when nothing that looks like a filesystem starts at sector 0, so
@@ -514,5 +547,33 @@ mod tests {
         assert_eq!(ops.len(), 1, "only the missing one: {ops:?}");
         assert!(propose(&table, &found, &[0], Style::Gpt, [0; 4]).is_err());
         std::fs::remove_file(&p).unwrap();
+    }
+}
+
+/// Scans a real disk image: `DISKSCOPE_LOST_IMAGE=path cargo test -- --ignored real_image`.
+#[cfg(test)]
+#[test]
+#[ignore]
+fn real_image() {
+    let p = std::path::PathBuf::from(std::env::var("DISKSCOPE_LOST_IMAGE").expect("set DISKSCOPE_LOST_IMAGE"));
+    let t = Target::image(&p).unwrap();
+    let table = partition::io::read_table(&t).unwrap();
+    let f = std::fs::File::open(&p).unwrap();
+    let found = search(&f, t.size, &table, true, &AtomicU64::new(0), &AtomicBool::new(false), |_| {});
+    for x in &found {
+        eprintln!("{}", x.describe());
+    }
+    let chosen = default_selection(&found);
+    let ops = propose(&table, &found, &chosen, suggested_style(&table, &found, &chosen), [0; 4]).unwrap();
+    for op in &ops {
+        eprintln!("{}", op.describe(&table));
+    }
+    if std::env::var_os("DISKSCOPE_LOST_APPLY").is_some() {
+        let mut ed = partition::Editor::open(t).unwrap();
+        for op in ops {
+            ed.push(op).unwrap();
+        }
+        partition::io::apply(&ed.plan()).unwrap();
+        eprintln!("written");
     }
 }

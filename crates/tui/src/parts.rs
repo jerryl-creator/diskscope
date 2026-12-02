@@ -76,6 +76,21 @@ pub struct Parts {
 }
 
 impl Parts {
+    /// Loads a disk (or image) and queues `ops` as a dry run (restore
+    /// from the lost-partition scan). Returns a message for the status line.
+    pub fn queue(&mut self, disk: Option<&Disk>, image: Option<PathBuf>, ops: Vec<Op>) -> String {
+        self.image = image;
+        self.load(disk);
+        let Some(Ok(ed)) = &mut self.editor else { return "could not open the partition table".into() };
+        ed.clear();
+        let errors: Vec<String> = ops.into_iter().filter_map(|op| ed.push(op).err()).collect();
+        if errors.is_empty() {
+            "Restore queued: review it, then press w to write".into()
+        } else {
+            format!("✗ {}", errors.join("; "))
+        }
+    }
+
     pub fn target(&self, disk: Option<&Disk>) -> Result<Target, String> {
         match &self.image {
             Some(p) => Target::image(p).map_err(|e| format!("{}: {e}", p.display())),

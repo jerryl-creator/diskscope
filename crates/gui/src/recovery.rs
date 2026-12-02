@@ -1,0 +1,1022 @@
+//! Recovery tab: the assistant, disk imaging, the lost-partition scan,
+//! file recovery and the diagnostics report. Every tool here only reads
+//! the source disk; restoring partitions is handed to the Partitions
+//! view, with its dry run, safety checks and table backup.
+
+use crate::files_view::date;
+use crate::icons;
+use crate::platform;
+use crate::theme::{self, GREEN, RED, YELLOW, card, pal};
+use crate::widgets;
+use diskscope_core::assistant::{self, Situation, Tool};
+use diskscope_core::drives::Disk;
+use diskscope_core::imaging::{self, St};
+use diskscope_core::lost::{self, FoundBy};
+use diskscope_core::partition::{Op, Style, Target};
+use diskscope_core::recover::{self, Listing};
+use diskscope_core::report::{self, Extra};
+use diskscope_core::smart::Health;
+use diskscope_core::task::Task;
+use diskscope_core::units::human;
+use eframe::egui::{self, Color32, RichText, Sense, vec2};
+use std::collections::{BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::Ordering::Relaxed;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Page {
+    Assistant,
+    Image,
+    Lost,
+    Files,
+    Report,
+}
+
+pub enum Out {
+    Tool(Tool),
+    /// Queue these edits in the partition editor for a disk or an image.
+    Restore { image: Option<PathBuf>, ops: Vec<Op> },
+}
+
+pub struct RecoveryUi {
+    pub page: Page,
+    situation: Option<Situation>,
+
+    img_src: usize,
+    img_dest: String,
+    img_retries: u8,
+    img_plan: Option<imaging::Plan>,
+    img_job: Option<Arc<imaging::Job>>,
+
+    lost_use_image: bool,
+    lost_image: String,
+    lost_deep: bool,
+    lost_scan: Option<Arc<lost::Scan>>,
+    lost_chosen: BTreeSet<usize>,
+    lost_style: Option<Style>,
+    lost_error: Option<String>,
+    lost_seeded: bool,
+
+    rec_sources: Option<Vec<recover::Source>>,
+    rec_sel: usize,
+    rec_image: String,
+    rec_list: Option<(recover::Source, Arc<Task<Listing>>)>,
+    listing: Option<(recover::Source, Arc<Listing>)>,
+    list_error: Option<String>,
+    rec_filter: String,
+    rec_all: bool,
+    rec_hide_bad: bool,
+    rec_checked: BTreeSet<usize>,
+    rec_view: Vec<usize>,
+    rec_view_key: Option<(String, bool, bool, usize)>,
+    rec_dest: String,
+    rec_job: Option<Arc<Task<recover::Outcome>>>,
+    rec_result: Option<Result<recover::Outcome, String>>,
+    rec_problems: Vec<String>,
+
+    rep_path: String,
+    rep_job: Option<Arc<Task<PathBuf>>>,
+    rep_result: Option<Result<PathBuf, String>>,
+
+    /// Results of finished work this session, for the report.
+    done: Vec<Extra>,
+}
+
+impl Default for RecoveryUi {
+    fn default() -> Self {
+        RecoveryUi {
+            page: Page::Assistant,
+            situation: None,
+            img_src: 0,
+            img_dest: String::new(),
+            img_retries: 1,
+            img_plan: None,
+            img_job: None,
+            lost_use_image: false,
+            lost_image: String::new(),
+            lost_deep: false,
+            lost_scan: None,
+            lost_chosen: BTreeSet::new(),
+            lost_style: None,
+            lost_error: None,
+            lost_seeded: false,
+            rec_sources: None,
+            rec_sel: 0,
+            rec_image: String::new(),
+            rec_list: None,
+            listing: None,
+            list_error: None,
+            rec_filter: String::new(),
+            rec_all: false,
+            rec_hide_bad: false,
+            rec_checked: BTreeSet::new(),
+            rec_view: Vec::new(),
+            rec_view_key: None,
+            rec_dest: String::new(),
+            rec_job: None,
+            rec_result: None,
+            rec_problems: Vec::new(),
+            rep_path: String::new(),
+            rep_job: None,
+            rep_result: None,
+            done: Vec::new(),
+        }
+    }
+}
+
+/// A folder on a mounted drive other than `exclude`, with the most free space.
+fn suggest_dir(disks: &[Disk], exclude: Option<&str>) -> Option<(PathBuf, u64)> {
+    disks
+        .iter()
+        .filter(|d| Some(d.name.as_str()) != exclude)
+        .flat_map(|d| &d.partitions)
+        .filter(|p| p.mount.as_deref().is_some_and(|m| m != "[swap]" && !m.starts_with("/boot") && m != "/efi"))
+        .filter_map(|p| Some((PathBuf::from(p.mount.clone()?), p.fs_free?)))
+        .max_by_key(|x| x.1)
+}
+
+fn st_color(s: St, track: Color32) -> Color32 {
+    match s {
+        St::Finished => GREEN,
+        St::NonTried => track,
+        St::NonTrimmed | St::NonScraped => YELLOW,
+        St::Bad => RED,
+    }
+}
+
+fn fmt_dur(s: u64) -> String {
+    if s >= 3600 { format!("{}h{:02}m", s / 3600, s % 3600 / 60) } else { format!("{}m{:02}s", s / 60, s % 60) }
+}
+
+fn accent_button(ui: &mut egui::Ui, enabled: bool, icon: &str, text: &str) -> bool {
+    let p = pal(ui);
+    let b = egui::Button::new(RichText::new(format!("{icon}  {text}")).color(if enabled { Color32::WHITE } else { p.weak })).fill(if enabled { p.accent } else { p.track });
+    ui.add_enabled(enabled, b).clicked()
+}
+
+fn problems(ui: &mut egui::Ui, items: &[String]) {
+    for x in items {
+        ui.colored_label(RED, format!("✗ {x}"));
+    }
+}
+
+impl RecoveryUi {
+    pub fn busy(&self) -> bool {
+        self.img_job.as_ref().is_some_and(|j| !j.is_finished())
+            || self.lost_scan.as_ref().is_some_and(|s| !s.is_finished())
+            || self.rec_list.is_some()
+            || self.rec_job.is_some()
+            || self.rep_job.is_some()
+    }
+
+    pub fn stop_all(&self) {
+        if let Some(j) = &self.img_job {
+            j.stop();
+        }
+        if let Some(s) = &self.lost_scan {
+            s.stop();
+        }
+        if let Some((_, t)) = &self.rec_list {
+            t.stop();
+        }
+        if let Some(t) = &self.rec_job {
+            t.stop();
+        }
+    }
+
+    /// Opens the lost-partition scan for the selected disk.
+    pub fn open_lost_for_disk(&mut self) {
+        self.page = Page::Lost;
+        self.lost_use_image = false;
+    }
+
+    fn poll(&mut self) {
+        if let Some((src, t)) = &self.rec_list
+            && let Some(r) = t.take()
+        {
+            match r {
+                Ok(l) => {
+                    self.listing = Some((src.clone(), Arc::new(l)));
+                    self.list_error = None;
+                }
+                Err(e) => self.list_error = Some(e),
+            }
+            self.rec_list = None;
+            self.rec_checked.clear();
+            self.rec_view_key = None;
+        }
+        if let Some(t) = &self.rec_job
+            && let Some(r) = t.take()
+        {
+            if let Ok(o) = &r {
+                self.done.push(Extra { title: "File recovery".into(), lines: vec![o.summary()] });
+            }
+            self.rec_result = Some(r);
+            self.rec_job = None;
+        }
+        if let Some(t) = &self.rep_job
+            && let Some(r) = t.take()
+        {
+            self.rep_result = Some(r);
+            self.rep_job = None;
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn show(
+        &mut self,
+        ui: &mut egui::Ui,
+        disks: &[Disk],
+        disk_sel: &mut usize,
+        health: &HashMap<String, Result<Health, String>>,
+        trim: Option<bool>,
+        extras: &[Extra],
+    ) -> Option<Out> {
+        self.poll();
+        theme::page_title(ui, icons::LIFEBUOY, "Recovery", "Careful, read-only tools for getting data back. Nothing here writes to the disk you are rescuing.");
+        widgets::segmented(
+            ui,
+            &mut self.page,
+            &[
+                (Page::Assistant, icons::COMPASS, "Assistant"),
+                (Page::Image, icons::COPY, "Image disk"),
+                (Page::Lost, icons::MAGNIFYING_GLASS, "Lost partitions"),
+                (Page::Files, icons::ARROW_U_UP_LEFT, "Recover files"),
+                (Page::Report, icons::CLIPBOARD_TEXT, "Report"),
+            ],
+        );
+        ui.add_space(12.0);
+        match self.page {
+            Page::Assistant => self.assistant(ui, disks, disk_sel, health, trim),
+            Page::Image => {
+                self.image_page(ui, disks);
+                None
+            }
+            Page::Lost => self.lost_page(ui, disks, disk_sel),
+            Page::Files => self.files_page(ui, disks),
+            Page::Report => {
+                self.report_page(ui, disks, health, extras);
+                None
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ assistant
+
+    fn assistant(&mut self, ui: &mut egui::Ui, disks: &[Disk], disk_sel: &mut usize, health: &HashMap<String, Result<Health, String>>, trim: Option<bool>) -> Option<Out> {
+        let p = pal(ui);
+        let mut out = None;
+        let Some(sit) = self.situation else {
+            ui.label(RichText::new("What happened?").size(18.0).strong().color(p.text));
+            ui.add_space(8.0);
+            egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+                let cols = if ui.available_width() > 820.0 { 2 } else { 1 };
+                let w = (ui.available_width() - 16.0 * (cols as f32 - 1.0)) / cols as f32;
+                for row in Situation::ALL.chunks(cols) {
+                    ui.horizontal_top(|ui| {
+                        ui.spacing_mut().item_spacing.x = 16.0;
+                        for s in row {
+                            let resp = ui
+                                .allocate_ui_with_layout(vec2(w, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+                                    card(ui, |ui| {
+                                        ui.label(RichText::new(s.title()).strong().size(15.0).color(p.text));
+                                        ui.label(RichText::new(s.blurb()).color(p.weak));
+                                    })
+                                })
+                                .response
+                                .interact(Sense::click())
+                                .on_hover_cursor(egui::CursorIcon::PointingHand);
+                            if resp.hovered() {
+                                ui.painter().rect_stroke(resp.rect, 14.0, egui::Stroke::new(1.5, p.accent), egui::StrokeKind::Inside);
+                            }
+                            if resp.clicked() {
+                                self.situation = Some(*s);
+                            }
+                        }
+                    });
+                    ui.add_space(14.0);
+                }
+            });
+            return None;
+        };
+
+        ui.horizontal(|ui| {
+            if ui.button("← All situations").clicked() {
+                self.situation = None;
+            }
+            ui.label(RichText::new(sit.title()).size(18.0).strong().color(p.text));
+        });
+        ui.add_space(6.0);
+        if sit != Situation::NotDetected {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Drive:").color(p.weak));
+                disk_combo(ui, "asdisk", disks, disk_sel);
+            });
+        }
+        let disk = disks.get(*disk_sel).cloned();
+        let ctx = assistant::Context {
+            health: disk.as_ref().and_then(|d| health.get(&d.name)).and_then(|h| h.as_ref().ok()).map(|h| h.status),
+            trim,
+            disk: disk.filter(|_| sit != Situation::NotDetected),
+        };
+        ui.add_space(10.0);
+        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            let mut n = 0;
+            for st in assistant::steps(sit, &ctx) {
+                let color = if st.caution { YELLOW } else { p.text };
+                egui::Frame::new()
+                    .fill(if st.caution { YELLOW.gamma_multiply(0.08) } else { p.card })
+                    .stroke(egui::Stroke::new(1.0, if st.caution { YELLOW.gamma_multiply(0.5) } else { p.border }))
+                    .corner_radius(12)
+                    .inner_margin(14)
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.horizontal(|ui| {
+                            if st.caution {
+                                ui.label(RichText::new(icons::WARNING).size(20.0).color(YELLOW));
+                            } else {
+                                n += 1;
+                                ui.label(RichText::new(format!("{n}")).size(20.0).strong().color(p.accent));
+                            }
+                            ui.vertical(|ui| {
+                                ui.label(RichText::new(&st.title).strong().color(color));
+                                ui.add(egui::Label::new(RichText::new(&st.detail).color(p.weak)).wrap());
+                                if let Some(t) = st.tool {
+                                    ui.add_space(4.0);
+                                    if ui.add(theme::icon_button(icons::CARET_RIGHT, t.label())).clicked() {
+                                        out = Some(Out::Tool(t));
+                                    }
+                                }
+                            });
+                        });
+                    });
+                ui.add_space(8.0);
+            }
+        });
+        out
+    }
+
+    // ------------------------------------------------------------ imaging
+
+    fn image_page(&mut self, ui: &mut egui::Ui, disks: &[Disk]) {
+        let p = pal(ui);
+        let running = self.img_job.as_ref().is_some_and(|j| !j.is_finished());
+        let sources: Vec<imaging::Source> = disks
+            .iter()
+            .flat_map(|d| std::iter::once(imaging::Source::disk(d)).chain(d.partitions.iter().map(|x| imaging::Source::partition(d, x))))
+            .filter(imaging::Source::openable)
+            .collect();
+        card(ui, |ui| {
+            ui.label(
+                RichText::new("Copies a disk to an image file: readable areas first, then bad areas sector by sector. Stop at any time; starting again with the same file resumes. The map file works with GNU ddrescue too.")
+                    .color(p.weak),
+            );
+            ui.add_space(8.0);
+            ui.add_enabled_ui(!running, |ui| {
+                egui::Grid::new("imgform").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
+                    ui.label("Copy from");
+                    let label = sources.get(self.img_src).map_or("—".into(), |s| s.label.clone());
+                    egui::ComboBox::from_id_salt("imgsrc").width(440.0).selected_text(label).show_ui(ui, |ui| {
+                        for (i, s) in sources.iter().enumerate() {
+                            if ui.selectable_value(&mut self.img_src, i, &s.label).changed() {
+                                self.img_plan = None;
+                            }
+                        }
+                    });
+                    ui.end_row();
+                    ui.label("Save image as");
+                    ui.horizontal(|ui| {
+                        if ui.add(egui::TextEdit::singleline(&mut self.img_dest).hint_text("on a different drive, e.g. E:\\rescue\\disk.img").desired_width(380.0)).changed() {
+                            self.img_plan = None;
+                        }
+                        if ui.button("Suggest").clicked()
+                            && let Some(src) = sources.get(self.img_src)
+                        {
+                            match suggest_dir(disks, src.disk.as_deref()) {
+                                Some((dir, _)) => {
+                                    let name = Path::new(&src.path).file_name().map_or("disk".into(), |n| n.to_string_lossy().replace([':', '\\'], ""));
+                                    self.img_dest = dir.join(format!("{}-rescue.img", if name.is_empty() { "disk" } else { &name })).display().to_string();
+                                    self.img_plan = None;
+                                }
+                                None => self.img_plan = None,
+                            }
+                        }
+                    });
+                    ui.end_row();
+                    ui.label("Retries for bad sectors");
+                    if ui.add(egui::DragValue::new(&mut self.img_retries).range(0..=5)).changed() {
+                        self.img_plan = None;
+                    }
+                    ui.end_row();
+                });
+            });
+            ui.add_space(8.0);
+            if !running {
+                ui.horizontal(|ui| {
+                    if ui.button("Preview").clicked()
+                        && let Some(src) = sources.get(self.img_src)
+                    {
+                        self.img_plan = Some(imaging::plan(src, Path::new(self.img_dest.trim()), self.img_retries, disks));
+                    }
+                    let can = self.img_plan.as_ref().is_some_and(imaging::Plan::ok);
+                    if accent_button(ui, can, icons::PLAY, "Start imaging") {
+                        let plan = self.img_plan.take().unwrap();
+                        self.img_job = Some(imaging::start(plan));
+                    }
+                });
+                if let Some(plan) = &self.img_plan {
+                    ui.add_space(6.0);
+                    egui::Frame::group(ui.style()).show(ui, |ui| {
+                        for line in plan.describe().lines() {
+                            if line.starts_with('✗') {
+                                ui.colored_label(RED, line);
+                            } else if line.starts_with('!') {
+                                ui.colored_label(YELLOW, line);
+                            } else {
+                                ui.label(line);
+                            }
+                        }
+                    });
+                }
+                if suggest_dir(disks, sources.get(self.img_src).and_then(|s| s.disk.as_deref())).is_none() {
+                    ui.label(RichText::new("Connect another drive to save the image on: it must not be the disk being copied.").small().color(YELLOW));
+                }
+            }
+        });
+        ui.add_space(12.0);
+
+        let Some(job) = self.img_job.clone() else { return };
+        card(ui, |ui| {
+            if let Some(e) = job.error.lock().unwrap().clone() {
+                ui.colored_label(RED, format!("Imaging failed: {e}"));
+                return;
+            }
+            let finished = job.is_finished();
+            ui.horizontal(|ui| {
+                let (state, color) = if !finished {
+                    (job.phase().to_string(), p.text)
+                } else if job.bad() == 0 && job.fraction() >= 1.0 {
+                    ("Done: every sector copied".into(), GREEN)
+                } else if job.cancel.load(Relaxed) {
+                    ("Stopped: start again with the same file to resume".into(), YELLOW)
+                } else {
+                    ("Done, with unreadable areas".into(), YELLOW)
+                };
+                ui.label(RichText::new(state).strong().color(color));
+                ui.label(
+                    RichText::new(format!(
+                        "{} · {}/s · {} · {} read errors",
+                        job.summary(),
+                        human(job.speed() as u64),
+                        fmt_dur(job.elapsed().as_secs()),
+                        job.read_errors.load(Relaxed)
+                    ))
+                    .color(p.weak),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if !finished && ui.add(theme::icon_button(icons::STOP, "Stop")).clicked() {
+                        job.stop();
+                    }
+                });
+            });
+            ui.add(egui::ProgressBar::new(job.fraction() as f32).show_percentage().fill(p.accent).corner_radius(6));
+            ui.add_space(8.0);
+            // Map of the disk: worst state per square.
+            let map = job.map.lock().unwrap().clone();
+            let (cell, gap) = (10.0, 2.0);
+            let width = ui.available_width();
+            let cols = ((width + gap) / (cell + gap)).floor().max(1.0) as usize;
+            let rows = 16usize;
+            let n = cols * rows;
+            let per = map.size.div_ceil(n as u64).max(1);
+            let (rect, _) = ui.allocate_exact_size(vec2(width, rows as f32 * (cell + gap)), Sense::hover());
+            for k in 0..n {
+                let a = k as u64 * per;
+                if a >= map.size {
+                    break;
+                }
+                let min = rect.min + vec2((k % cols) as f32 * (cell + gap), (k / cols) as f32 * (cell + gap));
+                ui.painter().rect_filled(egui::Rect::from_min_size(min, vec2(cell, cell)), 2.0, st_color(map.worst(a, (a + per).min(map.size)), p.track));
+            }
+            ui.add_space(6.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(format!("1 square ≈ {}", human(per))).weak());
+                for s in [St::Finished, St::NonTried, St::NonTrimmed, St::Bad] {
+                    let (r, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
+                    ui.painter().rect_filled(r, 2.0, st_color(s, p.track));
+                    ui.label(format!("{} {}", s.label(), human(map.bytes(s))));
+                }
+            });
+            if finished {
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    let dest = job.plan.dest.display().to_string();
+                    if ui.add(theme::icon_button(icons::MAGNIFYING_GLASS, "Find lost partitions in the image")).clicked() {
+                        self.lost_use_image = true;
+                        self.lost_image = dest.clone();
+                        self.lost_scan = None;
+                        self.page = Page::Lost;
+                    }
+                    if ui.add(theme::icon_button(icons::ARROW_U_UP_LEFT, "Recover files from the image")).clicked() {
+                        self.rec_image = dest.clone();
+                        self.open_image_sources();
+                        self.page = Page::Files;
+                    }
+                    if ui.add(theme::icon_button(icons::ARROW_SQUARE_OUT, &format!("Show in {}", platform::file_manager_name()))).clicked() {
+                        let _ = platform::reveal(&job.plan.dest);
+                    }
+                });
+            }
+        });
+        if job.is_finished() && !self.done.iter().any(|e| e.lines.first().is_some_and(|l| l.contains(&job.plan.dest.display().to_string()))) {
+            self.done.push(Extra {
+                title: "Disk imaging".into(),
+                lines: vec![format!("{} → {}", job.plan.source.label, job.plan.dest.display()), job.summary()],
+            });
+        }
+    }
+
+    // ------------------------------------------------------------ lost partitions
+
+    fn lost_target(&self, disks: &[Disk], disk_sel: usize) -> Result<Target, String> {
+        if self.lost_use_image {
+            let p = PathBuf::from(self.lost_image.trim());
+            Target::image(&p).map_err(|e| format!("{}: {e}", p.display()))
+        } else {
+            disks.get(disk_sel).map(Target::disk).ok_or_else(|| "no disk selected".into())
+        }
+    }
+
+    fn lost_page(&mut self, ui: &mut egui::Ui, disks: &[Disk], disk_sel: &mut usize) -> Option<Out> {
+        let p = pal(ui);
+        let running = self.lost_scan.as_ref().is_some_and(|s| !s.is_finished());
+        let mut out = None;
+        card(ui, |ui| {
+            ui.label(
+                RichText::new("Looks for partitions missing from the table: the backup GPT, filesystem headers at every 1 MiB and old cylinder boundaries, and NTFS backup boot sectors. The scan only reads.")
+                    .color(p.weak),
+            );
+            ui.add_space(8.0);
+            ui.add_enabled_ui(!running, |ui| {
+                ui.horizontal(|ui| {
+                    ui.radio_value(&mut self.lost_use_image, false, "Disk");
+                    ui.add_enabled_ui(!self.lost_use_image, |ui| disk_combo(ui, "lostdisk", disks, disk_sel));
+                });
+                ui.horizontal(|ui| {
+                    ui.radio_value(&mut self.lost_use_image, true, "Disk image file");
+                    ui.add_enabled(self.lost_use_image, egui::TextEdit::singleline(&mut self.lost_image).hint_text("path to a .img made with Image disk").desired_width(380.0));
+                });
+                ui.checkbox(&mut self.lost_deep, "Deep scan: also look inside filesystems that were found (slower; finds partitions hidden by a stale header)");
+            });
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                if running {
+                    if ui.add(theme::icon_button(icons::STOP, "Stop")).clicked() {
+                        self.lost_scan.as_ref().unwrap().stop();
+                    }
+                } else if accent_button(ui, true, icons::PLAY, "Scan") {
+                    match self.lost_target(disks, *disk_sel) {
+                        Ok(t) => {
+                            self.lost_scan = Some(lost::start(t, !self.lost_deep));
+                            self.lost_chosen.clear();
+                            self.lost_seeded = false;
+                            self.lost_style = None;
+                            self.lost_error = None;
+                        }
+                        Err(e) => self.lost_error = Some(e),
+                    }
+                }
+            });
+            if let Some(e) = &self.lost_error {
+                ui.colored_label(RED, e);
+            }
+        });
+        ui.add_space(12.0);
+
+        let scan = self.lost_scan.clone()?;
+        if let Some(e) = scan.error.lock().unwrap().clone() {
+            ui.colored_label(RED, format!("Scan failed: {e}"));
+            return None;
+        }
+        let found = scan.found.lock().unwrap().clone();
+        let table = scan.table.lock().unwrap().clone();
+        if scan.is_finished() && !self.lost_seeded {
+            self.lost_chosen = lost::default_selection(&found).into_iter().collect();
+            self.lost_seeded = true;
+        }
+        card(ui, |ui| {
+            if !scan.is_finished() {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(format!("Scanning… {} of {} · {}", human(scan.done.load(Relaxed)), human(scan.total), fmt_dur(scan.elapsed_secs())));
+                });
+                ui.add(egui::ProgressBar::new(scan.fraction() as f32).fill(p.accent).corner_radius(6));
+            } else {
+                let missing = found.iter().filter(|f| !f.listed).count();
+                ui.label(
+                    RichText::new(if found.is_empty() {
+                        "Nothing found.".to_string()
+                    } else if missing == 0 {
+                        format!("{} partition(s) found, all already in the table.", found.len())
+                    } else {
+                        format!("{} partition(s) found, {missing} missing from the table.", found.len())
+                    })
+                    .strong()
+                    .color(if missing > 0 { YELLOW } else { p.text }),
+                );
+                if let Some(t) = &table
+                    && let Some(r) = &t.read_only
+                {
+                    ui.colored_label(YELLOW, format!("Current table: {r}"));
+                }
+            }
+            ui.add_space(6.0);
+            if !found.is_empty() {
+                egui::Grid::new("lostgrid").striped(true).num_columns(7).spacing([14.0, 6.0]).show(ui, |ui| {
+                    for h in ["", "Start", "Size", "Filesystem", "Label", "Found by", ""] {
+                        ui.label(RichText::new(h).color(p.weak));
+                    }
+                    ui.end_row();
+                    for (i, f) in found.iter().enumerate() {
+                        let mut on = self.lost_chosen.contains(&i);
+                        if ui.add_enabled(scan.is_finished(), egui::Checkbox::without_text(&mut on)).changed() {
+                            if on {
+                                self.lost_chosen.insert(i);
+                            } else {
+                                self.lost_chosen.remove(&i);
+                            }
+                        }
+                        ui.label(human(f.start));
+                        ui.label(format!("{}{}", if f.size_guessed { "≈ " } else { "" }, human(f.size)));
+                        let fs = f.probe.as_ref().map_or("unknown".into(), |x| x.fs.label().to_string());
+                        ui.label(RichText::new(&fs).color(theme::part_color(&fs)));
+                        ui.label(f.probe.as_ref().and_then(|x| x.label.clone()).or_else(|| f.entry.as_ref().map(|e| e.name.clone())).unwrap_or_default());
+                        ui.label(RichText::new(f.by.label()).color(p.weak));
+                        if f.listed {
+                            theme::pill(ui, "in table", GREEN);
+                        } else if f.by == FoundBy::BackupGpt {
+                            theme::pill(ui, "backup only", YELLOW);
+                        } else {
+                            theme::pill(ui, "missing", YELLOW);
+                        }
+                        ui.end_row();
+                    }
+                });
+            }
+        });
+
+        if !scan.is_finished() || found.is_empty() {
+            return None;
+        }
+        let table = table?;
+        let chosen: Vec<usize> = self.lost_chosen.iter().copied().filter(|&i| i < found.len()).collect();
+        let overlap = chosen.iter().enumerate().any(|(k, &a)| chosen[k + 1..].iter().any(|&b| found[a].start < found[b].end() && found[b].start < found[a].end()));
+        let style = self.lost_style.unwrap_or_else(|| lost::suggested_style(&table, &found, &chosen));
+        ui.add_space(12.0);
+        card(ui, |ui| {
+            ui.label(RichText::new("Restore").strong().color(p.text));
+            let rebuild = table.style != Some(style) || table.read_only.is_some();
+            ui.horizontal(|ui| {
+                ui.label("Partition table:");
+                let mut s = style;
+                egui::ComboBox::from_id_salt("loststyle").selected_text(s.label()).show_ui(ui, |ui| {
+                    ui.selectable_value(&mut s, Style::Gpt, "GPT");
+                    ui.selectable_value(&mut s, Style::Mbr, "MBR");
+                });
+                if s != style {
+                    self.lost_style = Some(s);
+                }
+                ui.label(
+                    RichText::new(if rebuild { "a new table is written that lists the chosen partitions" } else { "missing partitions are added to the current table" })
+                        .color(p.weak),
+                );
+            });
+            if overlap {
+                ui.colored_label(RED, "✗ The chosen partitions overlap: untick one of each overlapping pair.");
+            }
+            ui.add_space(6.0);
+            ui.label(
+                RichText::new("Next you see the change in the partition editor as a dry run. The current table area is backed up before anything is written, and can be restored from there.")
+                    .small()
+                    .color(p.weak),
+            );
+            ui.add_space(6.0);
+            if accent_button(ui, !overlap && !chosen.is_empty(), icons::ARROW_U_UP_LEFT, "Review restore in partition editor…") {
+                match lost::restore_ops(&scan.target.path, &table, &found, &chosen, style) {
+                    Ok(ops) => {
+                        out = Some(Out::Restore { image: self.lost_use_image.then(|| PathBuf::from(self.lost_image.trim())), ops });
+                        self.done.push(Extra {
+                            title: "Lost partition scan".into(),
+                            lines: chosen.iter().map(|&i| found[i].describe()).collect(),
+                        });
+                    }
+                    Err(e) => self.lost_error = Some(e),
+                }
+            }
+        });
+        out
+    }
+
+    // ------------------------------------------------------------ files
+
+    fn open_image_sources(&mut self) {
+        let path = PathBuf::from(self.rec_image.trim());
+        match recover::sources_in_image(&path) {
+            Ok(v) if v.is_empty() => self.list_error = Some(format!("No NTFS volume found in {}", path.display())),
+            Ok(v) => {
+                let list = self.rec_sources.get_or_insert_with(Vec::new);
+                for s in v {
+                    if !list.contains(&s) {
+                        list.push(s);
+                    }
+                }
+                self.rec_sel = list.len() - 1;
+                self.list_error = None;
+            }
+            Err(e) => self.list_error = Some(format!("{}: {e}", path.display())),
+        }
+    }
+
+    fn files_page(&mut self, ui: &mut egui::Ui, disks: &[Disk]) -> Option<Out> {
+        let p = pal(ui);
+        if self.rec_sources.is_none() {
+            self.rec_sources = Some(recover::sources(disks));
+        }
+        let sources = self.rec_sources.clone().unwrap_or_default();
+        let busy = self.rec_list.is_some() || self.rec_job.is_some();
+        card(ui, |ui| {
+            ui.label(
+                RichText::new("Lists the files an NTFS volume's master file table still describes, including deleted ones, and copies the ones you pick to another drive. The volume is only read.")
+                    .color(p.weak),
+            );
+            ui.add_space(8.0);
+            ui.add_enabled_ui(!busy, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label("Volume");
+                    let label = sources.get(self.rec_sel).map_or("no NTFS volume found".into(), |s| s.label.clone());
+                    egui::ComboBox::from_id_salt("recsrc").width(460.0).selected_text(label).show_ui(ui, |ui| {
+                        for (i, s) in sources.iter().enumerate() {
+                            ui.selectable_value(&mut self.rec_sel, i, &s.label);
+                        }
+                    });
+                    if ui.add(theme::icon_button(icons::ARROW_CLOCKWISE, "")).on_hover_text("Look for NTFS volumes again").clicked() {
+                        self.rec_sources = Some(recover::sources(disks));
+                    }
+                });
+                ui.horizontal(|ui| {
+                    ui.label("or an image file");
+                    ui.add(egui::TextEdit::singleline(&mut self.rec_image).hint_text("disk or partition image").desired_width(340.0));
+                    if ui.button("Add").clicked() {
+                        self.open_image_sources();
+                    }
+                });
+            });
+            if let Some(src) = sources.get(self.rec_sel)
+                && src.ssd
+            {
+                ui.add_space(4.0);
+                ui.colored_label(
+                    YELLOW,
+                    format!("{}  This volume is on an SSD. With TRIM, deleted files usually read back as zeros: check recovered files before relying on them.", icons::WARNING),
+                );
+            }
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                if let Some((_, t)) = &self.rec_list {
+                    ui.spinner();
+                    ui.label(format!("Reading the master file table… {} records", t.done.load(Relaxed)));
+                    ui.add(egui::ProgressBar::new(t.fraction()).desired_width(220.0).fill(p.accent));
+                    if ui.button("Stop").clicked() {
+                        t.stop();
+                    }
+                } else if accent_button(ui, !busy && sources.get(self.rec_sel).is_some(), icons::MAGNIFYING_GLASS, "Read file list") {
+                    let src = sources[self.rec_sel].clone();
+                    let s2 = src.clone();
+                    let task = Task::spawn(move |t| {
+                        recover::with_volume(&s2, |vol| {
+                            recover::list(vol, |d, total| {
+                                t.done.store(d, Relaxed);
+                                t.total.store(total, Relaxed);
+                                !t.cancelled()
+                            })
+                        })
+                        .map_err(|e| diskscope_core::rawio::denied(e).to_string())
+                    });
+                    self.rec_list = Some((src, task));
+                    self.rec_result = None;
+                }
+            });
+            if let Some(e) = &self.list_error {
+                ui.colored_label(RED, e);
+            }
+        });
+        ui.add_space(12.0);
+
+        let (src, listing) = self.listing.clone()?;
+        // Filtered, sorted view (recomputed when the filter changes).
+        let key = (self.rec_filter.to_lowercase(), self.rec_all, self.rec_hide_bad, Arc::as_ptr(&listing) as usize);
+        if self.rec_view_key.as_ref() != Some(&key) {
+            let mut v: Vec<usize> = listing
+                .items
+                .iter()
+                .enumerate()
+                .filter(|(_, it)| (key.1 || it.deleted) && (!key.2 || it.condition.recoverable()))
+                .filter(|(_, it)| key.0.is_empty() || it.name.to_lowercase().contains(&key.0) || it.folder.to_lowercase().contains(&key.0))
+                .map(|(i, _)| i)
+                .collect();
+            v.sort_by_key(|&i| {
+                let it = &listing.items[i];
+                (it.condition.rank(), std::cmp::Reverse(it.size))
+            });
+            self.rec_view = v;
+            self.rec_view_key = Some(key);
+        }
+        card(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(format!("{} files · {} deleted", listing.items.len(), listing.deleted)).strong().color(p.text));
+                ui.add(egui::TextEdit::singleline(&mut self.rec_filter).hint_text(format!("{}  Filter by name or folder", icons::MAGNIFYING_GLASS)).desired_width(220.0));
+                ui.checkbox(&mut self.rec_all, "Include existing files");
+                ui.checkbox(&mut self.rec_hide_bad, "Hide unrecoverable");
+                if ui.button("Select all shown").clicked() {
+                    self.rec_checked.extend(self.rec_view.iter().copied().filter(|&i| listing.items[i].condition.recoverable()));
+                }
+                if ui.button("Select none").clicked() {
+                    self.rec_checked.clear();
+                }
+            });
+            if let Some(n) = &listing.note {
+                ui.colored_label(YELLOW, n);
+            }
+            ui.add_space(4.0);
+            let row_h = 26.0;
+            let height = (ui.available_height() - 140.0).clamp(160.0, 520.0);
+            egui::ScrollArea::vertical().max_height(height).auto_shrink([false, true]).show_rows(ui, row_h, self.rec_view.len(), |ui, range| {
+                for k in range {
+                    let i = self.rec_view[k];
+                    let it = &listing.items[i];
+                    ui.horizontal(|ui| {
+                        ui.set_height(row_h);
+                        let mut on = self.rec_checked.contains(&i);
+                        if ui.add_enabled(it.condition.recoverable(), egui::Checkbox::without_text(&mut on)).changed() {
+                            if on {
+                                self.rec_checked.insert(i);
+                            } else {
+                                self.rec_checked.remove(&i);
+                            }
+                        }
+                        let c = match it.condition {
+                            recover::Condition::Good => GREEN,
+                            recover::Condition::Empty => p.weak,
+                            recover::Condition::Partial(_) => YELLOW,
+                            _ => RED,
+                        };
+                        let (r, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
+                        ui.painter().circle_filled(r.center(), 4.5, c);
+                        ui.add_sized([70.0, row_h], egui::Label::new(RichText::new(human(it.size)).color(p.text)));
+                        let name = if it.deleted { RichText::new(&it.name).color(p.text) } else { RichText::new(&it.name).color(p.weak) };
+                        ui.add(egui::Label::new(name).truncate())
+                            .on_hover_text(format!("{}\n{} · {}{}", it.path(), it.condition.label(), if it.deleted { "deleted" } else { "exists" }, if it.modified != 0 { format!(" · modified {}", date(it.modified)) } else { String::new() }));
+                        if !it.folder.is_empty() {
+                            ui.add(egui::Label::new(RichText::new(format!("{}  {}", icons::FOLDER_SIMPLE, it.folder.replace('/', std::path::MAIN_SEPARATOR_STR))).small().color(p.weak)).truncate());
+                        }
+                    });
+                }
+            });
+            if self.rec_view.is_empty() {
+                ui.label(RichText::new(if listing.deleted == 0 && !self.rec_all { "No deleted files are recorded on this volume." } else { "No files match." }).color(p.weak));
+            }
+        });
+        ui.add_space(12.0);
+
+        let picks: Vec<usize> = self.rec_checked.iter().copied().collect();
+        let bytes: u64 = picks.iter().map(|&i| listing.items[i].size).sum();
+        card(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Save to folder");
+                ui.add(egui::TextEdit::singleline(&mut self.rec_dest).hint_text("a folder on a different drive").desired_width(380.0));
+                if ui.button("Suggest").clicked()
+                    && let Some((dir, _)) = suggest_dir(disks, src.disk.as_deref())
+                {
+                    self.rec_dest = dir.join("Recovered files").display().to_string();
+                }
+            });
+            problems(ui, &self.rec_problems);
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                if let Some(t) = &self.rec_job {
+                    ui.spinner();
+                    ui.label(format!("Copying… {} of {}", human(t.done.load(Relaxed)), human(bytes)));
+                    if ui.button("Stop").clicked() {
+                        t.stop();
+                    }
+                } else if accent_button(ui, !picks.is_empty(), icons::ARROW_U_UP_LEFT, &format!("Recover {} file(s), {}", picks.len(), human(bytes))) {
+                    let dest = PathBuf::from(self.rec_dest.trim());
+                    self.rec_problems = recover::dest_problems(&dest, &src, bytes, disks);
+                    if self.rec_problems.is_empty() {
+                        let (l, s, picks) = (listing.clone(), src.clone(), picks.clone());
+                        self.rec_job = Some(Task::spawn(move |t| {
+                            recover::with_volume(&s, |vol| {
+                                recover::recover(vol, &l, &picks, &dest, |b| {
+                                    t.done.store(b, Relaxed);
+                                    !t.cancelled()
+                                })
+                            })
+                            .map_err(|e| e.to_string())
+                        }));
+                        self.rec_result = None;
+                    }
+                }
+            });
+            match &self.rec_result {
+                Some(Ok(o)) => {
+                    ui.add_space(6.0);
+                    ui.colored_label(if o.failed.is_empty() { GREEN } else { YELLOW }, o.summary());
+                    for f in o.failed.iter().take(5) {
+                        ui.colored_label(RED, format!("✗ {f}"));
+                    }
+                    if !o.partial.is_empty() {
+                        ui.label(RichText::new(format!("Damaged parts were filled with zeros in: {}", o.partial.iter().take(5).cloned().collect::<Vec<_>>().join(", "))).small().color(YELLOW));
+                    }
+                    if ui.add(theme::icon_button(icons::FOLDER_OPEN, &format!("Show in {}", platform::file_manager_name()))).clicked() {
+                        let _ = platform::reveal(&o.dest);
+                    }
+                }
+                Some(Err(e)) => {
+                    ui.colored_label(RED, format!("Recovery failed: {e}"));
+                }
+                None => {}
+            }
+        });
+        None
+    }
+
+    // ------------------------------------------------------------ report
+
+    fn report_page(&mut self, ui: &mut egui::Ui, disks: &[Disk], health: &HashMap<String, Result<Health, String>>, extras: &[Extra]) {
+        let p = pal(ui);
+        if self.rep_path.is_empty() {
+            self.rep_path = report::default_path().display().to_string();
+        }
+        card(ui, |ui| {
+            ui.label(
+                RichText::new("One HTML file with every drive's health, SMART attributes, details and storage map, plus the scans run in this session. It includes serial numbers; share it only with people you trust.")
+                    .color(p.weak),
+            );
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                ui.label("Save as");
+                ui.add(egui::TextEdit::singleline(&mut self.rep_path).desired_width(460.0));
+            });
+            ui.add_space(6.0);
+            let mut all: Vec<Extra> = extras.to_vec();
+            all.extend(self.done.iter().cloned());
+            if !all.is_empty() {
+                ui.label(RichText::new(format!("Also includes: {}", all.iter().map(|e| e.title.clone()).collect::<Vec<_>>().join(", "))).small().color(p.weak));
+            }
+            ui.horizontal(|ui| {
+                if self.rep_job.is_some() {
+                    ui.spinner();
+                    ui.label("Reading every drive…");
+                } else if accent_button(ui, true, icons::CLIPBOARD_TEXT, "Create report") {
+                    let (d, h, path) = (disks.to_vec(), health.clone(), PathBuf::from(self.rep_path.trim()));
+                    self.rep_result = None;
+                    self.rep_job = Some(Task::spawn(move |_| {
+                        let infos = report::gather(&d, &h);
+                        let html = report::html(&infos, &all);
+                        report::save(&path, &html).map_err(|e| format!("{}: {e}", path.display()))?;
+                        Ok(path)
+                    }));
+                }
+            });
+            match &self.rep_result {
+                Some(Ok(path)) => {
+                    ui.colored_label(GREEN, format!("Saved {}", path.display()));
+                    if ui.add(theme::icon_button(icons::ARROW_SQUARE_OUT, &format!("Show in {}", platform::file_manager_name()))).clicked() {
+                        let _ = platform::reveal(path);
+                    }
+                    // Next report gets a fresh name.
+                    if Path::new(&self.rep_path) == path.as_path() && path.exists() {
+                        self.rep_path = report::default_path().display().to_string();
+                        if Path::new(&self.rep_path).exists() {
+                            self.rep_path = self.rep_path.replace(".html", "-2.html");
+                        }
+                    }
+                }
+                Some(Err(e)) => {
+                    ui.colored_label(RED, e);
+                }
+                None => {}
+            }
+        });
+    }
+}
+
+fn disk_combo(ui: &mut egui::Ui, id: &str, disks: &[Disk], sel: &mut usize) {
+    let label = disks.get(*sel).map_or("—".into(), |d| format!("{}  {}  {}", d.name, d.model, human(d.size)));
+    egui::ComboBox::from_id_salt(id).width(360.0).selected_text(label).show_ui(ui, |ui| {
+        for (i, d) in disks.iter().enumerate() {
+            ui.selectable_value(sel, i, format!("{}  {}  {}{}", d.name, d.model, human(d.size), if d.is_system { "  (system)" } else { "" }));
+        }
+    });
+}

@@ -54,6 +54,30 @@ impl PartsUi {
         self.editor = None;
     }
 
+    /// Loads a disk (or an image) and queues `ops` as a dry run: used by
+    /// the lost-partition scan to hand over a restore for review.
+    pub fn queue(&mut self, disk: Option<&Disk>, image: Option<PathBuf>, ops: Vec<Op>) {
+        match image {
+            Some(p) => self.set_image(p),
+            None => self.image = None,
+        }
+        self.load(disk);
+        let mut errors = Vec::new();
+        if let Some(Ok(ed)) = &mut self.editor {
+            ed.clear();
+            for op in ops {
+                if let Err(e) = ed.push(op) {
+                    errors.push(e);
+                }
+            }
+        }
+        self.message = Some(if errors.is_empty() {
+            "Restore queued from the lost-partition scan. Review the result, then Write.".into()
+        } else {
+            format!("✗ {}", errors.join("; "))
+        });
+    }
+
     fn target(&self, disk: Option<&Disk>) -> Result<Target, String> {
         match &self.image {
             Some(p) => Target::image(p).map_err(|e| format!("{}: {e}", p.display())),

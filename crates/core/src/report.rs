@@ -69,8 +69,8 @@ pub fn default_path() -> PathBuf {
     let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
     let docs = home.join("Documents");
     let dir = if docs.is_dir() { docs } else { home };
-    let stamp = utc(now_unix()).replace([' ', ':'], "-");
-    dir.join(format!("diskscope-report-{stamp}.html"))
+    let stamp = utc(now_unix()).replace(' ', "-").replace(':', "");
+    dir.join(format!("diskscope-report-{stamp}UTC.html"))
 }
 
 fn os_line() -> String {
@@ -287,5 +287,16 @@ mod tests {
         assert!(h.starts_with("<!doctype html>"));
         assert!(h.contains("Imaging &lt;test&gt;"));
         assert!(h.ends_with("</html>\n"));
+    }
+
+    /// Writes a report of this machine: `DISKSCOPE_REPORT=out.html cargo test -- --ignored real_report`.
+    #[test]
+    #[ignore]
+    fn real_report() {
+        let out = std::env::var("DISKSCOPE_REPORT").expect("set DISKSCOPE_REPORT");
+        let disks = crate::drives::list().unwrap();
+        let infos = gather(&disks, &HashMap::new());
+        let _ = std::fs::remove_file(&out);
+        save(Path::new(&out), &html(&infos, &[Extra { title: "Surface scan".into(), lines: vec!["example line".into()] }])).unwrap();
     }
 }

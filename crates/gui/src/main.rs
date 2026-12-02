@@ -5,8 +5,10 @@
 mod details;
 mod files_view;
 mod icons;
+mod info;
 mod parts;
 mod platform;
+mod recovery;
 mod report;
 mod settings;
 mod theme;
@@ -34,17 +36,21 @@ struct Startup {
     tab: Tab,
     image: Option<PathBuf>,
     theme: Option<theme::ThemeName>,
+    /// Sub-page from `--tab` (drive-info, storage-map, image, lost, files, report).
+    page: Option<String>,
 }
 
 fn main() {
     report::install_panic_hook();
-    // diskscope-gui [PATH] [--tab usage|drives|health|surface|partitions]
+    // diskscope-gui [PATH] [--tab usage|health|drive-info|storage-map|surface|partitions|
+    //                       recovery|image|lost|files|report]
     //               [--image FILE] [--renderer wgpu|glow]
     //               [--theme midnight|graphite|frost|paper]
     let mut root = None;
     let mut tab = None;
     let mut image = None;
     let mut theme_pref = None;
+    let mut page = None;
     let mut renderer = std::env::var("DISKSCOPE_RENDERER").ok();
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -55,11 +61,16 @@ fn main() {
         } else if a == "--renderer" {
             renderer = args.next();
         } else if a == "--tab" {
-            tab = Some(match args.next().as_deref() {
+            let v = args.next();
+            page = v.clone();
+            tab = Some(match v.as_deref() {
+                Some("drive-info" | "storage-map") => Tab::Health,
+                Some("image" | "lost" | "files" | "report" | "assistant") => Tab::Recovery,
                 Some("usage") => Tab::Usage,
                 Some("health") => Tab::Health,
                 Some("surface") => Tab::Surface,
                 Some("partitions") => Tab::Partitions,
+                Some("recovery") => Tab::Recovery,
                 _ => Tab::Overview,
             });
         } else {
@@ -72,7 +83,7 @@ fn main() {
         Some("wgpu" | "dx12" | "vulkan") => Some(eframe::Renderer::Wgpu),
         _ => None,
     };
-    let s = Startup { root, tab, image, theme: theme_pref };
+    let s = Startup { root, tab, image, theme: theme_pref, page };
     report::log(&format!("start: version {} root {:?}", env!("CARGO_PKG_VERSION"), s.root));
 
     // Windows: OpenGL first (mature drivers, no shader compiler on the
@@ -177,6 +188,15 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
             if s.tab == Tab::Health {
                 app.load_health(false);
             }
+            match s.page.as_deref() {
+                Some("drive-info") => app.health_page = HealthPage::Info,
+                Some("storage-map") => app.health_page = HealthPage::Map,
+                Some("image") => app.recovery.page = recovery::Page::Image,
+                Some("lost") => app.recovery.page = recovery::Page::Lost,
+                Some("files") => app.recovery.page = recovery::Page::Files,
+                Some("report") => app.recovery.page = recovery::Page::Report,
+                _ => {}
+            }
             if s.tab == Tab::Partitions && app.disk_sel == 0 {
                 app.disk_sel = app.first_non_system();
             }
@@ -194,6 +214,14 @@ enum Tab {
     Health,
     Surface,
     Partitions,
+    Recovery,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HealthPage {
+    Smart,
+    Info,
+    Map,
 }
 
 enum Modal {
@@ -215,12 +243,13 @@ const RAIL_W: f32 = 64.0;
 const RAIL_OPEN_W: f32 = 210.0;
 const RAIL_DELAY: Duration = Duration::from_millis(150);
 
-const NAV: [(Tab, &str, &str); 5] = [
+const NAV: [(Tab, &str, &str); 6] = [
     (Tab::Overview, icons::HOUSE, "Overview"),
     (Tab::Usage, icons::CHART_PIE_SLICE, "Usage"),
     (Tab::Health, icons::HEARTBEAT, "Health"),
     (Tab::Surface, icons::GRID_FOUR, "Surface scan"),
     (Tab::Partitions, icons::SQUARES_FOUR, "Partitions"),
+    (Tab::Recovery, icons::LIFEBUOY, "Recovery"),
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -279,6 +308,9 @@ struct App {
     health_pending: usize,
     surface: Option<Arc<surface::Scan>>,
     parts: parts::PartsUi,
+    health_page: HealthPage,
+    info: info::InfoCache,
+    recovery: recovery::RecoveryUi,
 }
 
 impl App {
@@ -320,6 +352,9 @@ impl App {
             health_pending: 0,
             surface: None,
             parts: Default::default(),
+            health_page: HealthPage::Smart,
+            info: Default::default(),
+            recovery: Default::default(),
         };
         app.path_input.clear();
         app.reload_disks();
@@ -570,7 +605,9 @@ impl eframe::App for App {
         self.persist();
         let busy = self.running.is_some()
             || self.health_pending > 0
-            || self.surface.as_ref().is_some_and(|s| !s.is_finished());
+            || self.surface.as_ref().is_some_and(|s| !s.is_finished())
+            || self.info.busy()
+            || self.recovery.busy();
         if busy {
             ui.ctx().request_repaint_after(Duration::from_millis(150));
         }
@@ -617,6 +654,14 @@ impl eframe::App for App {
                         self.parts.show(ui, &self.disks, &mut self.disk_sel)
                     });
                 }
+                Tab::Recovery => {
+                    let trim = self.disk().and_then(|d| self.info.trim(&d.name));
+                    let extras = self.surface_extras();
+                    let out = self.recovery.show(ui, &self.disks, &mut self.disk_sel, &self.health, trim, &extras);
+                    if let Some(o) = out {
+                        self.recovery_out(o);
+                    }
+                }
             }
         });
 
@@ -650,6 +695,7 @@ impl eframe::App for App {
         if let Some(s) = &self.surface {
             s.stop();
         }
+        self.recovery.stop_all();
     }
 }
 
@@ -1555,17 +1601,46 @@ impl App {
 
     fn health_view(&mut self, ui: &mut egui::Ui) {
         let p = pal(ui);
-        theme::page_title(ui, icons::HEARTBEAT, "Health", "SMART data reported by the drive itself.");
+        theme::page_title(ui, icons::HEARTBEAT, "Health", "What the drive reports about itself, and how it is laid out. Read-only.");
         ui.horizontal(|ui| {
             if self.disk_picker(ui, true) {
                 self.load_health(false);
             }
             if ui.add(theme::icon_button(icons::ARROW_CLOCKWISE, "Read again")).clicked() {
                 self.load_health(true);
+                if let Some(d) = self.disk().map(|d| d.name.clone()) {
+                    self.info.forget(&d);
+                }
             }
         });
+        ui.add_space(8.0);
+        widgets::segmented(
+            ui,
+            &mut self.health_page,
+            &[
+                (HealthPage::Smart, icons::HEARTBEAT, "SMART"),
+                (HealthPage::Info, icons::IDENTIFICATION_CARD, "Drive info"),
+                (HealthPage::Map, icons::TREE_STRUCTURE, "Storage map"),
+            ],
+        );
         ui.add_space(10.0);
-        let Some(d) = self.disk() else { return };
+        let Some(d) = self.disk().cloned() else { return };
+        match self.health_page {
+            HealthPage::Smart => {}
+            HealthPage::Info => {
+                let h = self.health.get(&d.name).and_then(|h| h.as_ref().ok()).cloned();
+                info::identity_view(ui, &mut self.info, &d, h.as_ref());
+                return;
+            }
+            HealthPage::Map => {
+                if let Some(info::InfoAction::FindLost) = info::map_view(ui, &mut self.info, &d) {
+                    self.recovery.open_lost_for_disk();
+                    self.tab = Tab::Recovery;
+                }
+                return;
+            }
+        }
+        let d = &d;
         match self.health.get(&d.name) {
             None => {
                 ui.label(RichText::new("Not read yet.").color(p.weak));
@@ -1637,6 +1712,61 @@ impl App {
                     });
                 }
             }
+        }
+    }
+
+    /// Surface-scan results for the diagnostics report.
+    fn surface_extras(&self) -> Vec<diskscope_core::report::Extra> {
+        let Some(s) = &self.surface else { return Vec::new() };
+        if !s.is_finished() {
+            return Vec::new();
+        }
+        let bad = s.bad.lock().unwrap();
+        let mut lines = vec![format!(
+            "{}: {} of {} read in {}, {} block(s) with read errors, {} slow (>200 ms)",
+            s.disk_name,
+            human(s.done.load(Relaxed)),
+            human(s.total),
+            fmt_dur(s.elapsed().as_secs()),
+            s.count(Cell::Error),
+            s.count(Cell::VerySlow)
+        )];
+        if !bad.is_empty() {
+            let list: Vec<String> = bad.iter().take(50).map(u64::to_string).collect();
+            lines.push(format!("Unreadable LBAs ({}): {}", bad.len(), list.join(", ")));
+        }
+        vec![diskscope_core::report::Extra { title: "Surface scan".into(), lines }]
+    }
+
+    /// Acts on what the Recovery tab asked for.
+    fn recovery_out(&mut self, o: recovery::Out) {
+        use diskscope_core::assistant::Tool;
+        match o {
+            recovery::Out::Restore { image, ops } => {
+                let disk = self.disk().cloned();
+                self.parts.queue(disk.as_ref(), image, ops);
+                self.tab = Tab::Partitions;
+            }
+            recovery::Out::Tool(t) => match t {
+                Tool::Health => {
+                    self.health_page = HealthPage::Smart;
+                    self.select_tab(Tab::Health);
+                }
+                Tool::DriveInfo => {
+                    self.health_page = HealthPage::Info;
+                    self.select_tab(Tab::Health);
+                }
+                Tool::StorageMap => {
+                    self.health_page = HealthPage::Map;
+                    self.select_tab(Tab::Health);
+                }
+                Tool::Surface => self.select_tab(Tab::Surface),
+                Tool::Overview => self.select_tab(Tab::Overview),
+                Tool::Image => self.recovery.page = recovery::Page::Image,
+                Tool::LostPartitions => self.recovery.open_lost_for_disk(),
+                Tool::Recover => self.recovery.page = recovery::Page::Files,
+                Tool::Report => self.recovery.page = recovery::Page::Report,
+            },
         }
     }
 

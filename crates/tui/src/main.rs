@@ -1,5 +1,6 @@
 mod app;
 mod parts;
+mod rescue;
 mod ui;
 
 use ratatui::crossterm::event::{self, Event, KeyEventKind};
@@ -112,6 +113,11 @@ mod tests {
         app.surface = Some(scan);
         println!("{}\n", render(&app));
         std::fs::remove_file(img).unwrap();
+        key(&mut app, KeyCode::Char('6'));
+        for c in ['i', 'm', 'd', 'f', 'r'] {
+            key(&mut app, KeyCode::Char(c));
+            println!("{}\n", render(&app));
+        }
     }
 
     /// Drives the Partitions tab with keystrokes against an image file.
@@ -170,6 +176,66 @@ mod tests {
         assert_eq!(t.entries[0].name, "boot q5");
         assert_eq!(t.entries[0].ptype.label(), "EFI System");
         assert_eq!(t.entries[0].sectors(), 16 * 2048);
+        std::fs::remove_file(img).unwrap();
+    }
+
+    /// Recovery tab: wipe an image's partition table, find the lost
+    /// partition, restore it through the Partitions tab, check the result.
+    #[test]
+    fn recovery_tab_restores_a_lost_partition() {
+        use diskscope_core::partition::{Target, io};
+        use ratatui::crossterm::event::{KeyCode, KeyEvent};
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/ptest");
+        std::fs::create_dir_all(&dir).unwrap();
+        unsafe { std::env::set_var("DISKSCOPE_BACKUP_DIR", dir.join("backups")) };
+        let img = dir.join("tui-lost.img");
+        let f = std::fs::File::create(&img).unwrap();
+        f.set_len(64 << 20).unwrap();
+        // A bare ext4 superblock for a 20 MiB filesystem at 1 MiB.
+        let mut sb = vec![0u8; 1024];
+        sb[4..8].copy_from_slice(&(5120u32).to_le_bytes()); // 4 KiB blocks
+        sb[0x18..0x1C].copy_from_slice(&2u32.to_le_bytes());
+        sb[0x38..0x3A].copy_from_slice(&0xEF53u16.to_le_bytes());
+        sb[0x60..0x64].copy_from_slice(&0x40u32.to_le_bytes());
+        sb[0x78..0x7C].copy_from_slice(b"home");
+        diskscope_core::rawio::write_all_at(&f, &sb, (1 << 20) + 1024).unwrap();
+        drop(f);
+
+        let mut app = app::App::new(dir.clone());
+        let press = |app: &mut app::App, c: KeyCode| app.key(KeyEvent::from(c));
+        let typ = |app: &mut app::App, s: &str| s.chars().for_each(|c| app.key(KeyEvent::from(KeyCode::Char(c))));
+        press(&mut app, KeyCode::Char('6'));
+        println!("{}\n", render(&app));
+        press(&mut app, KeyCode::Enter); // open the first situation
+        println!("{}\n", render(&app));
+        for c in ['l', 'o'] {
+            press(&mut app, KeyCode::Char(c));
+        }
+        typ(&mut app, img.to_str().unwrap());
+        press(&mut app, KeyCode::Enter);
+        press(&mut app, KeyCode::Enter); // scan
+        for _ in 0..200 {
+            app.tick();
+            if app.rescue.borrow().lost_scan.as_ref().is_some_and(|s| s.is_finished()) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        app.tick();
+        println!("{}\n", render(&app));
+        press(&mut app, KeyCode::Char('w'));
+        assert!(app.tab == app::Tab::Partitions, "restore opens the Partitions tab");
+        println!("{}\n", render(&app));
+        press(&mut app, KeyCode::Char('w'));
+        press(&mut app, KeyCode::Char('y'));
+        let t = io::read_table(&Target::image(&img).unwrap()).unwrap();
+        assert_eq!(t.entries.len(), 1);
+        assert_eq!((t.entries[0].start, t.entries[0].sectors()), (2048, 20 * 2048));
+        assert_eq!(t.entries[0].name, "home");
+        for c in ['6', 'r'] {
+            press(&mut app, KeyCode::Char(c));
+        }
+        println!("{}\n", render(&app));
         std::fs::remove_file(img).unwrap();
     }
 }
