@@ -1,0 +1,241 @@
+//! Cleanup suggestions, found from a scan tree (no extra disk access).
+//!
+//! Only things that are safe to remove are suggested: caches and temp
+//! files that programs recreate, build output that is rebuilt, crash
+//! dumps, and old installers / archives in a Downloads folder. Removal
+//! always goes through the trash, so it can be undone.
+
+use crate::scan::Node;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Kind {
+    Temp,
+    BrowserCache,
+    AppCache,
+    CrashDumps,
+    BuildOutput,
+    OldDownload,
+}
+
+impl Kind {
+    pub fn label(self) -> &'static str {
+        match self {
+            Kind::Temp => "Temp files",
+            Kind::BrowserCache => "Browser cache",
+            Kind::AppCache => "App cache",
+            Kind::CrashDumps => "Crash dumps",
+            Kind::BuildOutput => "Build output",
+            Kind::OldDownload => "Old download",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Suggestion {
+    /// Index path from the scanned root.
+    pub path: Vec<usize>,
+    pub size: u64,
+    pub kind: Kind,
+    /// One line explaining why this is safe to remove.
+    pub why: String,
+}
+
+/// Smallest item worth suggesting.
+const MIN_SIZE: u64 = 1 << 20;
+/// Downloads untouched for this long count as old.
+const OLD_DAYS: u32 = 30;
+
+const INSTALLER_EXT: [&str; 12] = ["exe", "msi", "iso", "zip", "7z", "rar", "dmg", "deb", "rpm", "appimage", "pkg", "msix"];
+
+fn ext(name: &str) -> String {
+    name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default()
+}
+
+fn has_child(n: &Node, name: &str) -> bool {
+    n.children.iter().any(|c| c.name.eq_ignore_ascii_case(name))
+}
+
+/// Decides whether folder `n` (with lowercase ancestor names `up`, nearest
+/// last, and its parent folder) is a cleanup target.
+fn classify_dir(n: &Node, up: &[String], parent: Option<&Node>) -> Option<(Kind, String)> {
+    let name = n.name.to_lowercase();
+    let p1 = up.last().map(String::as_str).unwrap_or("");
+    let p2 = up.len().checked_sub(2).map_or("", |i| up[i].as_str());
+    let under = |s: &str| up.iter().any(|u| u == s);
+
+    // Windows user temp: AppData\Local\Temp; system temp: Windows\Temp.
+    if name == "temp" && ((p1 == "local" && p2 == "appdata") || p1 == "windows") {
+        return Some((Kind::Temp, "Temporary files left by installers and apps".into()));
+    }
+    if name == "crashdumps" && p1 == "local" || name == "minidump" && p1 == "windows" {
+        return Some((Kind::CrashDumps, "Crash reports, only useful for debugging a past crash".into()));
+    }
+    // Chromium browsers (Chrome, Edge, Brave…): caches inside a profile.
+    if matches!(name.as_str(), "cache" | "code cache" | "gpucache" | "shadercache" | "grshadercache")
+        && under("user data")
+    {
+        return Some((Kind::BrowserCache, "Browser cache; the browser downloads it again when needed".into()));
+    }
+    // Firefox profile cache.
+    if name == "cache2" && (under("profiles") || under("firefox")) {
+        return Some((Kind::BrowserCache, "Firefox cache; downloaded again when needed".into()));
+    }
+    // Linux/XDG user cache folder.
+    if name == ".cache" && !up.is_empty() {
+        return Some((Kind::AppCache, "App caches in your home folder; apps rebuild them".into()));
+    }
+    // Build output next to its project file.
+    if let Some(parent) = parent {
+        if name == "target" && has_child(parent, "Cargo.toml") {
+            return Some((Kind::BuildOutput, "Rust build output; `cargo build` recreates it".into()));
+        }
+        if name == "node_modules" && has_child(parent, "package.json") {
+            return Some((Kind::BuildOutput, "Node packages; `npm install` restores them".into()));
+        }
+    }
+    if name == "__pycache__" {
+        return Some((Kind::BuildOutput, "Compiled Python files; recreated automatically".into()));
+    }
+    None
+}
+
+/// Finds cleanup suggestions in `root`, largest first. `now` is the
+/// current Unix time (for the age of downloads).
+pub fn suggest(root: &Node, now: u32) -> Vec<Suggestion> {
+    let mut out = Vec::new();
+    // (folder, its index path, lowercase names of its ancestors)
+    let mut stack: Vec<(&Node, Vec<usize>, Vec<String>)> = vec![(root, Vec::new(), Vec::new())];
+    let old_before = now.saturating_sub(OLD_DAYS * 86_400);
+    while let Some((n, path, up)) = stack.pop() {
+        let in_downloads = n.name.eq_ignore_ascii_case("downloads");
+        for (i, c) in n.children.iter().enumerate() {
+            let mut p = path.clone();
+            p.push(i);
+            if c.is_dir {
+                if let Some((kind, why)) = classify_dir(c, &up_with(&up, &n.name), Some(n)) {
+                    if c.size >= MIN_SIZE {
+                        out.push(Suggestion { path: p, size: c.size, kind, why });
+                    }
+                    continue; // never suggest something inside a suggestion
+                }
+                stack.push((c, p, up_with(&up, &n.name)));
+            } else if in_downloads
+                && c.size >= MIN_SIZE
+                && INSTALLER_EXT.contains(&ext(&c.name).as_str())
+                && c.modified != 0
+                && c.modified < old_before
+            {
+                let days = (now.saturating_sub(c.modified)) / 86_400;
+                out.push(Suggestion {
+                    path: p,
+                    size: c.size,
+                    kind: Kind::OldDownload,
+                    why: format!("Installer or archive in Downloads, untouched for {days} days"),
+                });
+            }
+        }
+    }
+    out.sort_by_key(|s| std::cmp::Reverse(s.size));
+    out
+}
+
+fn up_with(up: &[String], name: &str) -> Vec<String> {
+    let mut v = up.to_vec();
+    v.push(name.to_lowercase());
+    v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MB: u64 = 1 << 20;
+    const DAY: u32 = 86_400;
+    const NOW: u32 = 1_800_000_000;
+
+    fn f(name: &str, size: u64, modified: u32) -> Node {
+        Node::file(name.into(), size, modified)
+    }
+    fn d(name: &str, children: Vec<Node>) -> Node {
+        Node::dir(name.into(), children, false)
+    }
+
+    fn tree() -> Node {
+        d(
+            "C:\\",
+            vec![
+                d("Windows", vec![d("Temp", vec![f("a.tmp", 40 * MB, 0)]), d("System32", vec![f("big.dll", 900 * MB, 0)])]),
+                d(
+                    "Users",
+                    vec![d(
+                        "jerry",
+                        vec![
+                            d(
+                                "AppData",
+                                vec![d(
+                                    "Local",
+                                    vec![
+                                        d("Temp", vec![f("setup.log", 5 * MB, 0)]),
+                                        d("CrashDumps", vec![f("game.dmp", 300 * MB, 0)]),
+                                        d(
+                                            "Google",
+                                            vec![d(
+                                                "Chrome",
+                                                vec![d("User Data", vec![d("Default", vec![d("Cache", vec![f("data_1", 120 * MB, 0)])])])],
+                                            )],
+                                        ),
+                                    ],
+                                )],
+                            ),
+                            d(
+                                "Downloads",
+                                vec![
+                                    f("old-setup.exe", 80 * MB, NOW - 90 * DAY),
+                                    f("new-setup.exe", 80 * MB, NOW - 2 * DAY),
+                                    f("photo.jpg", 10 * MB, NOW - 400 * DAY),
+                                    f("tiny.zip", 1000, NOW - 400 * DAY),
+                                ],
+                            ),
+                            d(
+                                "project",
+                                vec![
+                                    f("Cargo.toml", 1000, 0),
+                                    d("target", vec![f("app", 2000 * MB, 0)]),
+                                    d("src", vec![d("target", vec![f("not-build", 50 * MB, 0)])]),
+                                ],
+                            ),
+                            d("web", vec![f("package.json", 500, 0), d("node_modules", vec![d("x", vec![d("node_modules", vec![f("y.js", 9 * MB, 0)])]), f("z.js", 30 * MB, 0)])]),
+                        ],
+                    )],
+                ),
+            ],
+        )
+    }
+
+    #[test]
+    fn finds_safe_targets_only() {
+        let t = tree();
+        let s = suggest(&t, NOW);
+        let names: Vec<(String, Kind)> = s.iter().map(|x| (t.at(&x.path).unwrap().name.clone(), x.kind)).collect();
+        let has = |n: &str, k: Kind| names.iter().any(|(a, b)| a == n && *b == k);
+
+        assert!(has("target", Kind::BuildOutput), "{names:?}");
+        assert!(has("node_modules", Kind::BuildOutput));
+        assert!(has("CrashDumps", Kind::CrashDumps));
+        assert!(has("Cache", Kind::BrowserCache));
+        assert!(has("old-setup.exe", Kind::OldDownload));
+        assert_eq!(names.iter().filter(|(_, k)| *k == Kind::Temp).count(), 2, "both temp folders");
+
+        // Not suggested: recent download, non-installer, tiny files,
+        // a "target" folder that is not next to Cargo.toml, system files,
+        // and nothing nested inside an existing suggestion.
+        assert!(!names.iter().any(|(n, _)| n == "new-setup.exe" || n == "photo.jpg" || n == "tiny.zip"));
+        assert!(!names.iter().any(|(n, _)| n == "System32" || n == "big.dll"));
+        assert_eq!(names.iter().filter(|(n, _)| n == "target").count(), 1);
+        assert_eq!(names.iter().filter(|(n, _)| n == "node_modules").count(), 1);
+
+        // Largest first, sizes match the tree.
+        assert!(s.windows(2).all(|w| w[0].size >= w[1].size));
+        assert_eq!(t.at(&s[0].path).unwrap().size, s[0].size);
+    }
+}

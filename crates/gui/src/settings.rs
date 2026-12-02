@@ -12,6 +12,12 @@ pub struct Settings {
     /// "treemap" or "list".
     pub usage_mode: Option<String>,
     pub last_path: Option<String>,
+    /// "rail", "full" or "top".
+    pub sidebar: Option<String>,
+    /// "comfortable" or "compact".
+    pub density: Option<String>,
+    /// Details panel beside the treemap: "on" / "off".
+    pub details: Option<String>,
 }
 
 fn dir() -> Option<PathBuf> {
@@ -36,6 +42,9 @@ impl Settings {
                     "theme" => s.theme = ThemeName::parse(&v),
                     "usage_mode" => s.usage_mode = Some(v),
                     "last_path" if !v.is_empty() => s.last_path = Some(v),
+                    "sidebar" => s.sidebar = Some(v),
+                    "density" => s.density = Some(v),
+                    "details" => s.details = Some(v),
                     _ => {}
                 }
             }
@@ -55,6 +64,11 @@ impl Settings {
         }
         if let Some(m) = &self.usage_mode {
             out.push_str(&format!("usage_mode={m}\n"));
+        }
+        for (k, v) in [("sidebar", &self.sidebar), ("density", &self.density), ("details", &self.details)] {
+            if let Some(v) = v {
+                out.push_str(&format!("{k}={v}\n"));
+            }
         }
         if let Some(p) = &self.last_path {
             out.push_str(&format!("last_path={}\n", p.replace('\n', "")));

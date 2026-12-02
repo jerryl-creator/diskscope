@@ -25,6 +25,7 @@ pub enum Action {
     /// Index path below the shown folder.
     ShowInTreemap(Vec<usize>),
     Trash(Vec<usize>),
+    Reveal(Vec<usize>),
 }
 
 #[derive(Default)]
@@ -166,6 +167,9 @@ impl FilesView {
                 resp.context_menu(|ui| {
                     if ui.button(format!("{}  Show in treemap", icons::SQUARES_FOUR)).clicked() {
                         action = Some(Action::ShowInTreemap(hit.path.clone()));
+                    }
+                    if ui.button(format!("{}  Show in {}", icons::ARROW_SQUARE_OUT, crate::platform::file_manager_name())).clicked() {
+                        action = Some(Action::Reveal(hit.path.clone()));
                     }
                     if ui.button(format!("{}  Move to trash…", icons::TRASH)).clicked() {
                         action = Some(Action::Trash(hit.path.clone()));

@@ -35,14 +35,33 @@ const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ThemeName {
+    Aurora,
     Midnight,
     Graphite,
     Frost,
+    Ocean,
+    Forest,
+    Ember,
     Paper,
+    Sand,
+    Mint,
+    HighContrast,
 }
 
 impl ThemeName {
-    pub const ALL: [ThemeName; 4] = [ThemeName::Midnight, ThemeName::Graphite, ThemeName::Frost, ThemeName::Paper];
+    pub const ALL: [ThemeName; 11] = [
+        ThemeName::Aurora,
+        ThemeName::Midnight,
+        ThemeName::Graphite,
+        ThemeName::Frost,
+        ThemeName::Ocean,
+        ThemeName::Forest,
+        ThemeName::Ember,
+        ThemeName::Paper,
+        ThemeName::Sand,
+        ThemeName::Mint,
+        ThemeName::HighContrast,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -50,6 +69,13 @@ impl ThemeName {
             ThemeName::Graphite => "Graphite",
             ThemeName::Frost => "Frost",
             ThemeName::Paper => "Paper",
+            ThemeName::Aurora => "Aurora",
+            ThemeName::Ocean => "Ocean",
+            ThemeName::Forest => "Forest",
+            ThemeName::Ember => "Ember",
+            ThemeName::Sand => "Sand",
+            ThemeName::Mint => "Mint",
+            ThemeName::HighContrast => "High contrast",
         }
     }
 
@@ -59,6 +85,13 @@ impl ThemeName {
             "graphite" | "mono" => Some(ThemeName::Graphite),
             "frost" => Some(ThemeName::Frost),
             "paper" | "light" => Some(ThemeName::Paper),
+            "aurora" => Some(ThemeName::Aurora),
+            "ocean" => Some(ThemeName::Ocean),
+            "forest" => Some(ThemeName::Forest),
+            "ember" => Some(ThemeName::Ember),
+            "sand" => Some(ThemeName::Sand),
+            "mint" => Some(ThemeName::Mint),
+            "high contrast" | "high-contrast" | "contrast" => Some(ThemeName::HighContrast),
             _ => None,
         }
     }
@@ -113,6 +146,118 @@ impl ThemeName {
                     rgb(0x8f, 0xa9, 0xe0), rgb(0xe0, 0x9f, 0x8a), rgb(0x88, 0xc0, 0xb0), rgb(0x45, 0x50, 0x66),
                 ],
             },
+            ThemeName::Aurora => Palette {
+                dark: true,
+                accent: rgb(0xb1, 0x8c, 0xff),
+                accent_soft: rgb(0x3a, 0x2d, 0x6b),
+                bg: rgb(0x16, 0x13, 0x2a),
+                sidebar: rgb(0x11, 0x0f, 0x21),
+                card: rgb(0x20, 0x1c, 0x3a),
+                border: rgb(0x30, 0x2a, 0x52),
+                track: rgb(0x2d, 0x28, 0x4d),
+                text: rgb(0xec, 0xe8, 0xff),
+                weak: rgb(0x9a, 0x93, 0xc0),
+                cat: [
+                    rgb(0xb1, 0x8c, 0xff), rgb(0x4e, 0xe6, 0xc3), rgb(0xff, 0x7a, 0xb6), rgb(0xff, 0xd1, 0x66),
+                    rgb(0x7a, 0xa2, 0xff), rgb(0xff, 0x9f, 0x6b), rgb(0x6b, 0xe0, 0xff), rgb(0x47, 0x42, 0x6a),
+                ],
+            },
+            ThemeName::Ocean => Palette {
+                dark: true,
+                accent: rgb(0x4c, 0xc9, 0xf0),
+                accent_soft: rgb(0x17, 0x3f, 0x5a),
+                bg: rgb(0x0d, 0x1b, 0x2a),
+                sidebar: rgb(0x0a, 0x16, 0x22),
+                card: rgb(0x13, 0x26, 0x3a),
+                border: rgb(0x1f, 0x37, 0x50),
+                track: rgb(0x1c, 0x33, 0x4b),
+                text: rgb(0xe3, 0xee, 0xf8),
+                weak: rgb(0x8a, 0xa3, 0xbc),
+                cat: [
+                    rgb(0x4c, 0xc9, 0xf0), rgb(0x80, 0xed, 0x99), rgb(0xf7, 0x25, 0x85), rgb(0xff, 0xd1, 0x66),
+                    rgb(0x7b, 0x8c, 0xff), rgb(0xff, 0x9e, 0x64), rgb(0x56, 0xcf, 0xe1), rgb(0x2f, 0x44, 0x59),
+                ],
+            },
+            ThemeName::Forest => Palette {
+                dark: true,
+                accent: rgb(0x4f, 0xd1, 0x8b),
+                accent_soft: rgb(0x1f, 0x44, 0x34),
+                bg: rgb(0x11, 0x1a, 0x16),
+                sidebar: rgb(0x0d, 0x15, 0x11),
+                card: rgb(0x18, 0x24, 0x1e),
+                border: rgb(0x25, 0x36, 0x2d),
+                track: rgb(0x24, 0x33, 0x2b),
+                text: rgb(0xe6, 0xf2, 0xec),
+                weak: rgb(0x8f, 0xa8, 0x9b),
+                cat: [
+                    rgb(0x4f, 0xd1, 0x8b), rgb(0xa3, 0xe6, 0x35), rgb(0xf4, 0x72, 0xb6), rgb(0xfa, 0xcc, 0x15),
+                    rgb(0x60, 0xa5, 0xfa), rgb(0xfb, 0x92, 0x3c), rgb(0x2d, 0xd4, 0xbf), rgb(0x3a, 0x4a, 0x42),
+                ],
+            },
+            ThemeName::Ember => Palette {
+                dark: true,
+                accent: rgb(0xff, 0x7a, 0x45),
+                accent_soft: rgb(0x4a, 0x24, 0x16),
+                bg: rgb(0x1a, 0x14, 0x12),
+                sidebar: rgb(0x14, 0x10, 0x0e),
+                card: rgb(0x24, 0x1b, 0x18),
+                border: rgb(0x38, 0x2a, 0x25),
+                track: rgb(0x33, 0x27, 0x22),
+                text: rgb(0xf5, 0xeb, 0xe6),
+                weak: rgb(0xa8, 0x96, 0x8e),
+                cat: [
+                    rgb(0xff, 0x7a, 0x45), rgb(0xf2, 0xc1, 0x4e), rgb(0xe8, 0x5d, 0x75), rgb(0xd9, 0xb0, 0x8c),
+                    rgb(0xc7, 0x7d, 0xff), rgb(0xff, 0xa0, 0x7a), rgb(0x8f, 0xbf, 0x9f), rgb(0x4a, 0x3d, 0x38),
+                ],
+            },
+            ThemeName::Sand => Palette {
+                dark: false,
+                accent: rgb(0xc2, 0x41, 0x0c),
+                accent_soft: rgb(0xf6, 0xdc, 0xc8),
+                bg: rgb(0xf4, 0xef, 0xe6),
+                sidebar: rgb(0xeb, 0xe4, 0xd6),
+                card: rgb(0xff, 0xfa, 0xf2),
+                border: rgb(0xe0, 0xd6, 0xc4),
+                track: rgb(0xe8, 0xdf, 0xcf),
+                text: rgb(0x2a, 0x24, 0x20),
+                weak: rgb(0x7a, 0x6f, 0x63),
+                cat: [
+                    rgb(0xc2, 0x41, 0x0c), rgb(0x4d, 0x7c, 0x0f), rgb(0xbe, 0x18, 0x5d), rgb(0xb4, 0x53, 0x09),
+                    rgb(0x6d, 0x28, 0xd9), rgb(0xea, 0x58, 0x0c), rgb(0x0e, 0x74, 0x90), rgb(0xd6, 0xcd, 0xbd),
+                ],
+            },
+            ThemeName::Mint => Palette {
+                dark: false,
+                accent: rgb(0x0f, 0x9f, 0x6e),
+                accent_soft: rgb(0xd3, 0xf0, 0xe3),
+                bg: rgb(0xf2, 0xf8, 0xf5),
+                sidebar: rgb(0xe6, 0xf1, 0xeb),
+                card: rgb(0xff, 0xff, 0xff),
+                border: rgb(0xd6, 0xe6, 0xdd),
+                track: rgb(0xe0, 0xec, 0xe5),
+                text: rgb(0x16, 0x23, 0x1d),
+                weak: rgb(0x5f, 0x73, 0x69),
+                cat: [
+                    rgb(0x0f, 0x9f, 0x6e), rgb(0x25, 0x63, 0xeb), rgb(0xdb, 0x27, 0x77), rgb(0xd9, 0x77, 0x06),
+                    rgb(0x7c, 0x3a, 0xed), rgb(0xea, 0x58, 0x0c), rgb(0x08, 0x91, 0xb2), rgb(0xc8, 0xd6, 0xcf),
+                ],
+            },
+            ThemeName::HighContrast => Palette {
+                dark: true,
+                accent: rgb(0xff, 0xd4, 0x00),
+                accent_soft: rgb(0x3a, 0x31, 0x00),
+                bg: rgb(0x00, 0x00, 0x00),
+                sidebar: rgb(0x00, 0x00, 0x00),
+                card: rgb(0x0d, 0x0d, 0x0d),
+                border: rgb(0x80, 0x80, 0x80),
+                track: rgb(0x26, 0x26, 0x26),
+                text: rgb(0xff, 0xff, 0xff),
+                weak: rgb(0xd0, 0xd0, 0xd0),
+                cat: [
+                    rgb(0xff, 0xd4, 0x00), rgb(0x00, 0xe5, 0xff), rgb(0xff, 0x4f, 0xd8), rgb(0x7c, 0xff, 0x4f),
+                    rgb(0xff, 0x8c, 0x00), rgb(0xff, 0xff, 0xff), rgb(0x4f, 0x9d, 0xff), rgb(0x66, 0x66, 0x66),
+                ],
+            },
             ThemeName::Paper => Palette {
                 dark: false,
                 accent: rgb(0x2f, 0x6f, 0xde),
@@ -133,7 +278,24 @@ impl ThemeName {
     }
 }
 
-static CURRENT: RwLock<ThemeName> = RwLock::new(ThemeName::Midnight);
+static CURRENT: RwLock<ThemeName> = RwLock::new(ThemeName::Aurora);
+static COMPACT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn compact() -> bool {
+    COMPACT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Comfortable or compact spacing.
+pub fn set_density(ctx: &egui::Context, compact: bool) {
+    COMPACT.store(compact, std::sync::atomic::Ordering::Relaxed);
+    for theme in [Theme::Dark, Theme::Light] {
+        ctx.style_mut_of(theme, |s| {
+            s.spacing.item_spacing = if compact { vec2(6.0, 4.0) } else { vec2(8.0, 7.0) };
+            s.spacing.button_padding = if compact { vec2(9.0, 3.0) } else { vec2(12.0, 6.0) };
+            s.spacing.interact_size.y = if compact { 24.0 } else { 30.0 };
+        });
+    }
+}
 
 pub fn current() -> ThemeName {
     *CURRENT.read().unwrap()
@@ -258,7 +420,7 @@ pub fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
         .fill(p.card)
         .stroke(Stroke::new(1.0, p.border))
         .corner_radius(14)
-        .inner_margin(18)
+        .inner_margin(if compact() { 12 } else { 18 })
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             add(ui)

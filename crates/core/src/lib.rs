@@ -9,6 +9,7 @@
 //! * [`partition`] – GPT / MBR table editing with backup (dry-run first)
 
 pub mod category;
+pub mod cleanup;
 pub mod drives;
 pub mod ntfs;
 pub mod partition;

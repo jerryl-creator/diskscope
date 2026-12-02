@@ -2,9 +2,11 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod details;
 mod files_view;
 mod icons;
 mod parts;
+mod platform;
 mod report;
 mod settings;
 mod theme;
@@ -13,7 +15,8 @@ mod widgets;
 
 use diskscope_core::surface::{self, Cell};
 use diskscope_core::units::human;
-use diskscope_core::{drives, prealloc, scan, smart, trash, units};
+use diskscope_core::{cleanup, drives, prealloc, scan, smart, trash, units};
+use std::collections::BTreeSet;
 use eframe::egui::{self, Align2, Color32, FontId, RichText, Sense, vec2};
 use theme::{GREEN, RED, YELLOW, card, pal};
 use std::collections::HashMap;
@@ -121,7 +124,7 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
                 eframe::icon_data::from_png_bytes(include_bytes!("../../../packaging/diskscope-256.png"))
                     .expect("bundled icon is a valid PNG"),
             ))
-            .with_inner_size([960.0, 640.0])
+            .with_inner_size([1120.0, 720.0])
             .with_min_inner_size([640.0, 400.0]),
         ..Default::default()
     };
@@ -138,11 +141,18 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
                 if cc.egui_ctx.system_theme() == Some(egui::Theme::Light) {
                     theme::ThemeName::Paper
                 } else {
-                    theme::ThemeName::Midnight
+                    theme::ThemeName::Aurora
                 },
             );
             theme::apply(&cc.egui_ctx, name);
             let mut app = App::new(s.root);
+            app.sidebar = match saved.sidebar.as_deref() {
+                Some("full") => Sidebar::Full,
+                Some("top") => Sidebar::Top,
+                _ => Sidebar::Rail,
+            };
+            app.details = saved.details.as_deref() != Some("off");
+            theme::set_density(&cc.egui_ctx, saved.density.as_deref() == Some("compact"));
             match saved.usage_mode.as_deref() {
                 Some("list") => app.usage_mode = UsageMode::List,
                 Some("files") => app.usage_mode = UsageMode::Files,
@@ -188,8 +198,25 @@ enum Tab {
 
 enum Modal {
     Trash { plan: trash::Plan, idx: Vec<usize> },
+    /// Several items (multi-select or cleanup); full index paths.
+    TrashMany { items: Vec<(trash::Plan, Vec<usize>)> },
     Prealloc { path: String, size: String, plan: Option<prealloc::Plan>, error: Option<String> },
 }
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Sidebar {
+    Rail,
+    Full,
+    Top,
+}
+
+const NAV: [(Tab, &str, &str); 5] = [
+    (Tab::Overview, icons::HOUSE, "Overview"),
+    (Tab::Usage, icons::CHART_PIE_SLICE, "Usage"),
+    (Tab::Health, icons::HEARTBEAT, "Health"),
+    (Tab::Surface, icons::GRID_FOUR, "Surface scan"),
+    (Tab::Partitions, icons::SQUARES_FOUR, "Partitions"),
+];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum UsageMode {
@@ -218,6 +245,17 @@ struct App {
     usage_mode: UsageMode,
     settings: settings::Settings,
     files: files_view::FilesView,
+    sidebar: Sidebar,
+    /// Details panel beside the treemap.
+    details: bool,
+    details_cache: details::Cache,
+    /// Extra selected children of the current folder (Ctrl+click).
+    multi: BTreeSet<usize>,
+    /// Cleanup suggestions for the scanned tree, by tree generation.
+    cleanup: Option<(u64, Vec<cleanup::Suggestion>)>,
+    cleanup_open: bool,
+    cleanup_checked: BTreeSet<usize>,
+    appearance_open: bool,
     /// Bumped whenever the tree changes (new scan, item trashed).
     tree_gen: u64,
     /// The last scan read the NTFS master file table directly.
@@ -255,6 +293,14 @@ impl App {
             usage_mode: UsageMode::Treemap,
             settings: settings::Settings::default(),
             files: Default::default(),
+            sidebar: Sidebar::Rail,
+            details: true,
+            details_cache: None,
+            multi: BTreeSet::new(),
+            cleanup: None,
+            cleanup_open: false,
+            cleanup_checked: BTreeSet::new(),
+            appearance_open: false,
             tree_gen: 0,
             scan_fast: false,
             scan_note: None,
@@ -349,6 +395,7 @@ impl App {
                     Ok(t) => {
                         self.tree = Some(t);
                         self.tree_gen += 1;
+                        self.multi.clear();
                         self.nav.clear();
                         self.selected = None;
                     }
@@ -389,6 +436,7 @@ impl App {
     }
 
     fn go_up(&mut self) {
+        self.multi.clear();
         if let Some(i) = self.nav.pop() {
             self.selected = Some(i);
         } else if let Some(p) = self.root_path.parent().map(Path::to_path_buf) {
@@ -401,13 +449,80 @@ impl App {
         if self.current().and_then(|n| n.children.get(i)).is_some_and(|c| c.is_dir && !c.children.is_empty()) {
             self.nav.push(i);
             self.selected = None;
+            self.multi.clear();
         }
     }
 
-    fn ask_trash(&mut self, i: usize) {
-        let mut idx = self.nav.clone();
-        idx.push(i);
-        self.ask_trash_path(idx);
+    /// Opens the file manager at a node below the current folder.
+    fn reveal_rel(&mut self, rel: &[usize]) {
+        let Some(t) = &self.tree else { return };
+        let mut full = self.nav.clone();
+        full.extend_from_slice(rel);
+        let path = scan::path_of(&self.root_path, t, &full);
+        if let Err(e) = platform::reveal(&path) {
+            self.toast(e);
+        }
+    }
+
+    /// Children of the current folder to act on: the multi-selection if
+    /// `i` is part of it, else just `i`.
+    fn targets(&self, i: usize) -> Vec<usize> {
+        if self.multi.contains(&i) || (self.selected == Some(i) && !self.multi.is_empty()) {
+            let mut all = self.multi.clone();
+            all.extend(self.selected);
+            all.into_iter().collect()
+        } else {
+            vec![i]
+        }
+    }
+
+    /// Asks to trash children of the current folder (one or many).
+    fn ask_trash_children(&mut self, children: Vec<usize>) {
+        let paths = children
+            .into_iter()
+            .map(|c| {
+                let mut p = self.nav.clone();
+                p.push(c);
+                p
+            })
+            .collect();
+        self.ask_trash_paths(paths);
+    }
+
+    /// Asks to trash nodes at full index paths, one dialog for all.
+    fn ask_trash_paths(&mut self, mut paths: Vec<Vec<usize>>) {
+        if paths.len() == 1 {
+            self.ask_trash_path(paths.pop().unwrap());
+            return;
+        }
+        let Some(t) = &self.tree else { return };
+        let items = paths
+            .into_iter()
+            .filter_map(|idx| {
+                let n = t.at(&idx)?;
+                Some((trash::plan(&scan::path_of(&self.root_path, t, &idx), n.size, n.files), idx))
+            })
+            .collect();
+        self.modal = Some(Modal::TrashMany { items });
+    }
+
+    /// Handles a click on a child: Ctrl toggles it in the selection.
+    fn click_child(&mut self, i: usize, ctrl: bool) {
+        if ctrl {
+            if let Some(s) = self.selected.take() {
+                self.multi.insert(s);
+            }
+            if !self.multi.remove(&i) {
+                self.multi.insert(i);
+            }
+            self.selected = self.multi.iter().next_back().copied();
+            if let Some(s) = self.selected {
+                self.multi.remove(&s);
+            }
+        } else {
+            self.multi.clear();
+            self.selected = Some(i);
+        }
     }
 
     /// Asks to trash the node at a full index path from the root.
@@ -453,11 +568,28 @@ impl eframe::App for App {
         }
 
         let p = pal(ui);
-        egui::Panel::left("nav")
-            .resizable(false)
-            .exact_size(200.0)
-            .frame(egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(14, 18)))
-            .show(ui, |ui| self.nav_panel(ui));
+        match self.sidebar {
+            Sidebar::Rail => {
+                egui::Panel::left("nav")
+                    .resizable(false)
+                    .exact_size(64.0)
+                    .frame(egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(8, 16)))
+                    .show(ui, |ui| self.nav_rail(ui));
+            }
+            Sidebar::Full => {
+                egui::Panel::left("nav")
+                    .resizable(false)
+                    .exact_size(200.0)
+                    .frame(egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(14, 18)))
+                    .show(ui, |ui| self.nav_panel(ui));
+            }
+            Sidebar::Top => {
+                egui::Panel::top("nav")
+                    .resizable(false)
+                    .frame(egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(16, 8)))
+                    .show(ui, |ui| self.nav_top(ui));
+            }
+        }
 
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(p.bg).inner_margin(egui::Margin::symmetric(28, 22)))
@@ -476,6 +608,22 @@ impl eframe::App for App {
         });
 
         self.modal(ui.ctx());
+        self.appearance(ui.ctx());
+        self.cleanup_dialog(ui.ctx());
+        self.drag_and_drop(ui.ctx());
+        if let Some((msg, _)) = &self.toast {
+            let p = pal(ui);
+            egui::Area::new(egui::Id::unique("toast"))
+                .anchor(Align2::CENTER_BOTTOM, vec2(0.0, -18.0))
+                .show(ui.ctx(), |ui| {
+                    egui::Frame::new()
+                        .fill(p.card)
+                        .stroke(egui::Stroke::new(1.0, p.border))
+                        .corner_radius(10)
+                        .inner_margin(egui::Margin::symmetric(14, 8))
+                        .show(ui, |ui| ui.label(RichText::new(msg).color(p.text)));
+                });
+        }
         if self.tab == Tab::Partitions {
             let disk = self.disks.get(self.disk_sel).cloned();
             self.parts.modal(ui.ctx(), disk.as_ref());
@@ -495,6 +643,52 @@ impl eframe::App for App {
 // ------------------------------------------------------------------ views
 
 impl App {
+    fn select_tab(&mut self, t: Tab) {
+        self.tab = t;
+        if t == Tab::Health {
+            self.load_health(false);
+        }
+    }
+
+    fn admin_badge(&self, ui: &mut egui::Ui, with_text: bool) {
+        let p = pal(ui);
+        match diskscope_core::is_elevated() {
+            Some(true) if with_text => theme::pill(ui, &format!("{} admin", icons::CROWN_SIMPLE), YELLOW),
+            Some(false) if with_text => theme::pill(ui, &format!("{} user", icons::USER_CIRCLE), p.weak),
+            Some(true) => {
+                ui.label(RichText::new(icons::CROWN_SIMPLE).size(18.0).color(YELLOW))
+                    .on_hover_text("Running as administrator");
+            }
+            Some(false) => {
+                ui.label(RichText::new(icons::USER_CIRCLE).size(18.0).color(p.weak))
+                    .on_hover_text("Running as a normal user: health, surface scan and partitions need admin");
+            }
+            None => {}
+        }
+    }
+
+    /// Slim icon-only sidebar.
+    fn nav_rail(&mut self, ui: &mut egui::Ui) {
+        let p = pal(ui);
+        ui.vertical_centered(|ui| {
+            ui.label(RichText::new(icons::HARD_DRIVES).size(24.0).color(p.accent)).on_hover_text("diskscope");
+            ui.add_space(18.0);
+            for (t, icon, label) in NAV {
+                if rail_item(ui, self.tab == t, icon, label).clicked() {
+                    self.select_tab(t);
+                }
+            }
+        });
+        ui.with_layout(egui::Layout::bottom_up(egui::Align::Center), |ui| {
+            self.admin_badge(ui, false);
+            ui.add_space(4.0);
+            if rail_item(ui, false, icons::PALETTE, "Appearance: theme and layout").clicked() {
+                self.appearance_open = true;
+            }
+        });
+    }
+
+    /// Full sidebar with labels.
     fn nav_panel(&mut self, ui: &mut egui::Ui) {
         let p = pal(ui);
         ui.horizontal(|ui| {
@@ -502,39 +696,284 @@ impl App {
             ui.label(RichText::new("diskscope").size(19.0).strong().color(p.text));
         });
         ui.add_space(22.0);
-        for (t, icon, label) in [
-            (Tab::Overview, icons::HOUSE, "Overview"),
-            (Tab::Usage, icons::CHART_PIE_SLICE, "Usage"),
-            (Tab::Health, icons::HEARTBEAT, "Health"),
-            (Tab::Surface, icons::GRID_FOUR, "Surface scan"),
-            (Tab::Partitions, icons::SQUARES_FOUR, "Partitions"),
-        ] {
+        for (t, icon, label) in NAV {
             if nav_item(ui, self.tab == t, icon, label).clicked() {
-                self.tab = t;
-                if t == Tab::Health {
-                    self.load_health(false);
-                }
+                self.select_tab(t);
             }
         }
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
-            ui.horizontal(|ui| {
-                match diskscope_core::is_elevated() {
-                    Some(true) => theme::pill(ui, &format!("{} admin", icons::CROWN_SIMPLE), YELLOW),
-                    Some(false) => theme::pill(ui, &format!("{} user", icons::USER_CIRCLE), p.weak),
-                    None => {}
-                }
-            });
-            ui.add_space(8.0);
-            if let Some(t) = theme_picker(ui) {
-                self.settings.theme = Some(t);
-                self.settings.save();
-            }
-            ui.label(RichText::new(format!("Theme · {}", theme::current().label())).small().color(p.weak));
-            if let Some((msg, _)) = &self.toast {
-                ui.add_space(6.0);
-                ui.label(RichText::new(msg).small().color(p.weak));
+            ui.horizontal(|ui| self.admin_badge(ui, true));
+            ui.add_space(4.0);
+            if nav_item(ui, false, icons::PALETTE, "Appearance").clicked() {
+                self.appearance_open = true;
             }
         });
+    }
+
+    /// Navigation as tabs along the top.
+    fn nav_top(&mut self, ui: &mut egui::Ui) {
+        let p = pal(ui);
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(icons::HARD_DRIVES).size(20.0).color(p.accent));
+            ui.label(RichText::new("diskscope").size(16.0).strong().color(p.text));
+            ui.add_space(16.0);
+            for (t, icon, label) in NAV {
+                let text = RichText::new(format!("{icon}  {label}")).color(if self.tab == t { p.accent } else { p.text });
+                if ui.add(egui::Button::selectable(self.tab == t, text)).clicked() {
+                    self.select_tab(t);
+                }
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.button(RichText::new(icons::PALETTE).size(16.0)).on_hover_text("Appearance: theme and layout").clicked() {
+                    self.appearance_open = true;
+                }
+                self.admin_badge(ui, false);
+            });
+        });
+    }
+
+    /// Banner in Usage: how much can be cleaned up, with a Review button.
+    fn cleanup_banner(&mut self, ui: &mut egui::Ui) {
+        let Some(t) = &self.tree else { return };
+        if self.cleanup.as_ref().map(|c| c.0) != Some(self.tree_gen) {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs() as u32);
+            let list = cleanup::suggest(t, now);
+            self.cleanup_checked = (0..list.len()).collect();
+            self.cleanup = Some((self.tree_gen, list));
+        }
+        let list = &self.cleanup.as_ref().unwrap().1;
+        if list.is_empty() {
+            return;
+        }
+        let p = pal(ui);
+        let total: u64 = list.iter().map(|s| s.size).sum();
+        let mut kinds: Vec<&str> = Vec::new();
+        for s in list {
+            let k = s.kind.label();
+            if !kinds.contains(&k) {
+                kinds.push(k);
+            }
+        }
+        let mut review = false;
+        egui::Frame::new()
+            .fill(p.accent_soft)
+            .corner_radius(12)
+            .inner_margin(egui::Margin::symmetric(14, 8))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(icons::BROOM).size(20.0).color(p.accent));
+                    ui.label(RichText::new(format!("{} can be cleaned up", human(total))).strong().color(p.text));
+                    ui.label(
+                        RichText::new(format!(
+                            "· {} items: {}",
+                            list.len(),
+                            kinds.iter().take(3).map(|k| k.to_lowercase()).collect::<Vec<_>>().join(", ")
+                        ))
+                        .color(p.weak),
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let b = egui::Button::new(RichText::new("Review").strong().color(egui::Color32::WHITE)).fill(p.accent);
+                        if ui.add(b).clicked() {
+                            review = true;
+                        }
+                    });
+                });
+            });
+        ui.add_space(6.0);
+        if review {
+            self.cleanup_open = true;
+        }
+    }
+
+    /// Checklist of cleanup suggestions; trashing goes through the usual
+    /// dry-run confirmation.
+    fn cleanup_dialog(&mut self, ctx: &egui::Context) {
+        if !self.cleanup_open {
+            return;
+        }
+        let (Some(t), Some((_, list))) = (&self.tree, &self.cleanup) else {
+            self.cleanup_open = false;
+            return;
+        };
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.cleanup_open = false;
+            return;
+        }
+        let mut close = false;
+        let mut go = false;
+        let checked = &mut self.cleanup_checked;
+        egui::Modal::new(egui::Id::unique("cleanup")).show(ctx, |ui| {
+            let p = pal(ui);
+            ui.set_width(660.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(icons::BROOM).size(22.0).color(p.accent));
+                ui.heading("Cleanup suggestions");
+            });
+            ui.label(RichText::new("Caches, temp files, build output and old downloads. Selected items are moved to the trash, so they can be restored.").color(p.weak));
+            ui.add_space(8.0);
+            egui::ScrollArea::vertical().max_height(380.0).show(ui, |ui| {
+                egui::Grid::new("cleanup-list").num_columns(4).striped(true).spacing([10.0, 6.0]).show(ui, |ui| {
+                    for (k, sug) in list.iter().enumerate() {
+                        let mut on = checked.contains(&k);
+                        if ui.checkbox(&mut on, "").changed() {
+                            if on {
+                                checked.insert(k);
+                            } else {
+                                checked.remove(&k);
+                            }
+                        }
+                        theme::pill(ui, sug.kind.label(), p.accent);
+                        let path = scan::path_of(&self.root_path, t, &sug.path);
+                        ui.add(egui::Label::new(RichText::new(path.display().to_string()).color(p.text)).truncate())
+                            .on_hover_text(&sug.why);
+                        ui.label(RichText::new(human(sug.size)).color(p.text));
+                        ui.end_row();
+                    }
+                });
+            });
+            ui.add_space(8.0);
+            let sel_bytes: u64 = checked.iter().filter_map(|k| list.get(*k)).map(|s| s.size).sum();
+            ui.horizontal(|ui| {
+                if ui.link("Select all").clicked() {
+                    *checked = (0..list.len()).collect();
+                }
+                if ui.link("None").clicked() {
+                    checked.clear();
+                }
+                ui.label(RichText::new(format!("{} selected · {}", checked.len(), human(sel_bytes))).color(p.weak));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.button("Close").clicked() {
+                        close = true;
+                    }
+                    if ui.add_enabled(!checked.is_empty(), theme::icon_button(icons::TRASH, "Move selected to trash…")).clicked() {
+                        go = true;
+                    }
+                });
+            });
+        });
+        if go {
+            let paths: Vec<Vec<usize>> = self
+                .cleanup_checked
+                .iter()
+                .filter_map(|k| list.get(*k).map(|s| s.path.clone()))
+                .collect();
+            self.cleanup_open = false;
+            self.ask_trash_paths(paths);
+        } else if close {
+            self.cleanup_open = false;
+        }
+    }
+
+    /// Dropping a folder (or a file: its folder) onto the window scans it.
+    fn drag_and_drop(&mut self, ctx: &egui::Context) {
+        let p = theme::current().palette();
+        if ctx.input(|i| !i.raw.hovered_files.is_empty()) {
+            egui::Area::new(egui::Id::unique("drop"))
+                .order(egui::Order::Foreground)
+                .fixed_pos(egui::Pos2::ZERO)
+                .show(ctx, |ui| {
+                    let r = ctx.content_rect();
+                    ui.painter().rect_filled(r, 0.0, egui::Color32::from_black_alpha(150));
+                    ui.painter().text(
+                        r.center(),
+                        Align2::CENTER_CENTER,
+                        format!("{}  Drop a folder to scan it", icons::FOLDER_OPEN),
+                        FontId::proportional(24.0),
+                        p.text,
+                    );
+                });
+        }
+        let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
+        if let Some(path) = dropped.into_iter().next() {
+            let dir = if path.is_dir() { path } else { path.parent().map(Path::to_path_buf).unwrap_or(path) };
+            self.path_input = dir.display().to_string();
+            self.scan_path(dir);
+        }
+    }
+
+    /// Theme, sidebar style, density and details panel. Saved on change.
+    fn appearance(&mut self, ctx: &egui::Context) {
+        if !self.appearance_open {
+            return;
+        }
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.appearance_open = false;
+            return;
+        }
+        let mut close = false;
+        let mut changed = false;
+        egui::Modal::new(egui::Id::unique("appearance")).show(ctx, |ui| {
+            let p = pal(ui);
+            ui.set_width(560.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(icons::PALETTE).size(20.0).color(p.accent));
+                ui.heading("Appearance");
+            });
+            ui.add_space(8.0);
+            ui.label(RichText::new("Theme").strong());
+            egui::Grid::new("themes").spacing([10.0, 10.0]).show(ui, |ui| {
+                for (k, t) in theme::ThemeName::ALL.iter().enumerate() {
+                    if theme_card(ui, *t, *t == theme::current()).clicked() {
+                        theme::apply(ui.ctx(), *t);
+                        self.settings.theme = Some(*t);
+                        changed = true;
+                    }
+                    if k % 4 == 3 {
+                        ui.end_row();
+                    }
+                }
+            });
+            ui.add_space(12.0);
+            egui::Grid::new("layoutopts").num_columns(2).spacing([16.0, 10.0]).show(ui, |ui| {
+                ui.label(RichText::new("Sidebar").strong());
+                ui.horizontal(|ui| {
+                    for (v, label) in [(Sidebar::Rail, "Icon rail"), (Sidebar::Full, "Full sidebar"), (Sidebar::Top, "Top tabs")] {
+                        if ui.selectable_value(&mut self.sidebar, v, label).clicked() {
+                            changed = true;
+                        }
+                    }
+                });
+                ui.end_row();
+                ui.label(RichText::new("Density").strong());
+                ui.horizontal(|ui| {
+                    let mut compact = theme::compact();
+                    let a = ui.selectable_value(&mut compact, false, "Comfortable").clicked();
+                    let b = ui.selectable_value(&mut compact, true, "Compact").clicked();
+                    if a || b {
+                        theme::set_density(ui.ctx(), compact);
+                        changed = true;
+                    }
+                });
+                ui.end_row();
+                ui.label(RichText::new("Usage").strong());
+                if ui.checkbox(&mut self.details, "Details panel beside the treemap").changed() {
+                    changed = true;
+                }
+                ui.end_row();
+            });
+            ui.add_space(12.0);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.button("Done").clicked() {
+                    close = true;
+                }
+            });
+        });
+        if changed {
+            self.settings.sidebar = Some(match self.sidebar {
+                Sidebar::Rail => "rail",
+                Sidebar::Full => "full",
+                Sidebar::Top => "top",
+            }.into());
+            self.settings.density = Some(if theme::compact() { "compact" } else { "comfortable" }.into());
+            self.settings.details = Some(if self.details { "on" } else { "off" }.into());
+            self.settings.save();
+        }
+        if close {
+            self.appearance_open = false;
+        }
     }
 
     fn usage(&mut self, ui: &mut egui::Ui) {
@@ -604,6 +1043,7 @@ impl App {
             ui.colored_label(RED, format!("Could not scan {}: {e}", self.root_path.display()));
             return;
         }
+        self.cleanup_banner(ui);
         let Some(node) = self.current() else { return };
 
         // Breadcrumb.
@@ -633,7 +1073,7 @@ impl App {
         });
         ui.add_space(6.0);
 
-        // List / Treemap switch.
+        // Treemap / List / Files switch.
         let mut mode = self.usage_mode;
         ui.horizontal(|ui| {
             ui.selectable_value(&mut mode, UsageMode::Treemap, format!("{}  Treemap", icons::SQUARES_FOUR));
@@ -645,6 +1085,7 @@ impl App {
             if let Some(d) = jump {
                 self.nav.truncate(d);
                 self.selected = None;
+                self.multi.clear();
             }
             let node = self.tree.as_ref().and_then(|t| t.at(&self.nav));
             let act = match node {
@@ -664,34 +1105,72 @@ impl App {
                     full.extend(path);
                     self.ask_trash_path(full);
                 }
+                Some(files_view::Action::Reveal(path)) => self.reveal_rel(&path),
                 None => {}
             }
             self.usage_mode = mode;
             return;
         }
         if mode == UsageMode::Treemap {
-            let h = (ui.available_height() - 44.0).max(240.0);
-            let hit = treemap::show(ui, node, self.selected, h);
+            let Some(node) = self.tree.as_ref().and_then(|t| t.at(&self.nav)) else { return };
+            let h = (ui.available_height() - 44.0).max(160.0);
+            let sel: Vec<usize> = self.selected.iter().chain(self.multi.iter()).copied().collect();
+            let ctrl = ui.input(|i| i.modifiers.command);
+            let mut hit = None;
+            let mut panel = None;
+            if self.details {
+                let w = ui.available_width();
+                let panel_w = 300f32.min(w * 0.38);
+                ui.horizontal_top(|ui| {
+                    ui.allocate_ui_with_layout(vec2(w - panel_w - 12.0, h), egui::Layout::top_down(egui::Align::Min), |ui| {
+                        hit = treemap::show(ui, node, &sel, h);
+                    });
+                    ui.allocate_ui_with_layout(vec2(panel_w, h), egui::Layout::top_down(egui::Align::Min), |ui| {
+                        ui.set_height(h);
+                        panel = details::show(ui, node, &self.nav, self.selected, &self.multi, self.tree_gen, &mut self.details_cache);
+                    });
+                });
+            } else {
+                hit = treemap::show(ui, node, &sel, h);
+            }
             ui.add_space(8.0);
             treemap::legend(ui, node);
             if let Some(d) = jump {
                 self.nav.truncate(d);
                 self.selected = None;
+                self.multi.clear();
             }
             let keys = self.modal.is_none() && !ui.ctx().egui_wants_keyboard_input();
             if keys && ui.input(|i| i.key_pressed(egui::Key::Backspace)) {
                 self.go_up();
             }
+            if keys && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                self.selected = None;
+                self.multi.clear();
+            }
             if keys
                 && ui.input(|i| i.key_pressed(egui::Key::Delete))
                 && let Some(s) = self.selected
             {
-                self.ask_trash(s);
+                let t = self.targets(s);
+                self.ask_trash_children(t);
             }
             match hit {
+                // Ctrl+click on a folder selects it instead of opening it.
+                Some(treemap::Hit::Open(i)) if ctrl => self.click_child(i, true),
                 Some(treemap::Hit::Open(i)) => self.open(i),
-                Some(treemap::Hit::Select(i)) => self.selected = Some(i),
-                Some(treemap::Hit::Trash(i)) => self.ask_trash(i),
+                Some(treemap::Hit::Select(i)) => self.click_child(i, ctrl),
+                Some(treemap::Hit::Trash(i)) => {
+                    let t = self.targets(i);
+                    self.ask_trash_children(t);
+                }
+                Some(treemap::Hit::Reveal(i)) => self.reveal_rel(&[i]),
+                None => {}
+            }
+            match panel {
+                Some(details::Act::Open(i)) => self.open(i),
+                Some(details::Act::Reveal(rel)) => self.reveal_rel(&rel),
+                Some(details::Act::Trash(children)) => self.ask_trash_children(children),
                 None => {}
             }
             self.usage_mode = mode;
@@ -701,6 +1180,9 @@ impl App {
         let total = node.size.max(1);
         let len = node.children.len();
         let mut sel = self.selected;
+        let multi = self.multi.clone();
+        let ctrl = ui.input(|i| i.modifiers.command);
+        let mut clicked: Option<usize> = None;
         let mut action: Option<(&str, usize)> = None;
 
         let accent = pal(ui).accent;
@@ -712,7 +1194,7 @@ impl App {
                 let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
                 let p = ui.painter();
                 let vis = ui.visuals();
-                if sel == Some(i) {
+                if sel == Some(i) || multi.contains(&i) {
                     p.rect_filled(rect, 8.0, vis.selection.bg_fill);
                 } else if resp.hovered() {
                     p.rect_filled(rect, 8.0, vis.widgets.inactive.weak_bg_fill);
@@ -740,16 +1222,19 @@ impl App {
                 p.text(egui::pos2(bar.right() + 70.0, rect.center().y), Align2::LEFT_CENTER, label, font, text);
 
                 if resp.clicked() {
-                    sel = Some(i);
+                    clicked = Some(i);
                 }
                 if resp.double_clicked() {
                     action = Some(("open", i));
                 }
                 resp.context_menu(|ui| {
-                    if *is_dir && ui.button("Open").clicked() {
+                    if *is_dir && ui.button(format!("{}  Open", icons::FOLDER_OPEN)).clicked() {
                         action = Some(("open", i));
                     }
-                    if ui.button("Move to trash…").clicked() {
+                    if ui.button(format!("{}  Show in {}", icons::ARROW_SQUARE_OUT, platform::file_manager_name())).clicked() {
+                        action = Some(("reveal", i));
+                    }
+                    if ui.button(format!("{}  Move to trash…", icons::TRASH)).clicked() {
                         action = Some(("trash", i));
                     }
                 });
@@ -782,6 +1267,9 @@ impl App {
             });
         }
         self.selected = sel;
+        if let Some(i) = clicked {
+            self.click_child(i, ctrl);
+        }
 
         if let Some(d) = jump {
             self.nav.truncate(d);
@@ -789,7 +1277,11 @@ impl App {
         }
         match action {
             Some(("open", i)) => self.open(i),
-            Some(("trash", i)) => self.ask_trash(i),
+            Some(("trash", i)) => {
+                let t = self.targets(i);
+                self.ask_trash_children(t);
+            }
+            Some(("reveal", i)) => self.reveal_rel(&[i]),
             Some(("up", _)) => self.go_up(),
             _ => {}
         }
@@ -1157,6 +1649,70 @@ impl App {
         let mut keep = !esc;
         let mut next = None;
         match m {
+            Modal::TrashMany { items } => {
+                let total: u64 = items.iter().map(|(p, _)| p.size).sum();
+                let problems: Vec<String> = items
+                    .iter()
+                    .filter(|(p, _)| !p.ok())
+                    .map(|(p, _)| format!("{}: {}", p.path.display(), p.problems.join("; ")))
+                    .collect();
+                let mut confirm = false;
+                egui::Modal::new(egui::Id::unique("trashmany")).show(ctx, |ui| {
+                    let p = pal(ui);
+                    ui.set_width(560.0);
+                    ui.heading(format!("Move {} items to trash?", items.len()));
+                    ui.label(RichText::new(format!("{} in total. Everything can be restored from the trash.", human(total))).color(p.weak));
+                    ui.add_space(6.0);
+                    egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+                        for (plan, _) in &items {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(human(plan.size)).color(p.weak));
+                                ui.add(egui::Label::new(RichText::new(plan.path.display().to_string()).color(p.text)).truncate());
+                            });
+                        }
+                    });
+                    for pr in &problems {
+                        ui.colored_label(RED, format!("✗ {pr}"));
+                    }
+                    ui.add_space(10.0);
+                    ui.horizontal(|ui| {
+                        if ui.add_enabled(problems.is_empty(), egui::Button::new(format!("{}  Move to trash", icons::TRASH))).clicked() {
+                            confirm = true;
+                        }
+                        if ui.button("Cancel").clicked() {
+                            keep = false;
+                        }
+                    });
+                });
+                if !confirm && keep {
+                    next = Some(Modal::TrashMany { items });
+                } else if confirm {
+                    // Remove later siblings first so earlier index paths stay valid.
+                    let mut items = items;
+                    items.sort_by(|a, b| b.1.cmp(&a.1));
+                    let (mut ok, mut freed, mut failed) = (0, 0u64, Vec::new());
+                    for (plan, idx) in &items {
+                        match trash::apply(plan) {
+                            Ok(()) => {
+                                if let Some(t) = &mut self.tree {
+                                    t.remove(idx);
+                                }
+                                ok += 1;
+                                freed += plan.size;
+                            }
+                            Err(e) => failed.push(e),
+                        }
+                    }
+                    self.tree_gen += 1;
+                    self.selected = None;
+                    self.multi.clear();
+                    self.toast(if failed.is_empty() {
+                        format!("Moved {ok} items to trash · {} freed", human(freed))
+                    } else {
+                        format!("Moved {ok}, {} failed: {}", failed.len(), failed[0])
+                    });
+                }
+            }
             Modal::Trash { plan, idx } => {
                 let mut confirm = false;
                 egui::Modal::new(egui::Id::unique("trash")).show(ctx, |ui| {
@@ -1308,35 +1864,62 @@ fn nav_item(ui: &mut egui::Ui, selected: bool, icon: &str, label: &str) -> egui:
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-/// Four round swatches; returns the theme the user clicked.
-fn theme_picker(ui: &mut egui::Ui) -> Option<theme::ThemeName> {
-    let p = pal(ui);
-    let mut picked = None;
-    ui.horizontal(|ui| {
-        for t in theme::ThemeName::ALL {
-            let tp = t.palette();
-            let (rect, resp) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::click());
-            let c = rect.center();
-            let painter = ui.painter();
-            if t == theme::current() {
-                painter.circle_stroke(c, 13.5, egui::Stroke::new(2.0, p.accent));
-            } else if resp.hovered() {
-                painter.circle_stroke(c, 13.5, egui::Stroke::new(1.0, p.weak));
-            }
-            painter.circle_filled(c, 10.0, tp.bg);
-            painter.circle_stroke(c, 10.0, egui::Stroke::new(1.0, p.border));
-            painter.circle_filled(c, 4.5, tp.accent);
-            if resp.on_hover_text(t.label()).clicked() {
-                theme::apply(ui.ctx(), t);
-                picked = Some(t);
-            }
-        }
-    });
-    picked
-}
 
 fn home_dir() -> PathBuf {
     std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."))
+}
+
+/// Icon-only sidebar button with a tooltip.
+fn rail_item(ui: &mut egui::Ui, selected: bool, icon: &str, label: &str) -> egui::Response {
+    let p = pal(ui);
+    let (rect, resp) = ui.allocate_exact_size(vec2(44.0, 44.0), Sense::click());
+    let painter = ui.painter();
+    if selected {
+        painter.rect_filled(rect, 12.0, p.accent_soft);
+    } else if resp.hovered() {
+        painter.rect_filled(rect, 12.0, p.track);
+    }
+    painter.text(rect.center(), Align2::CENTER_CENTER, icon, FontId::proportional(21.0), if selected { p.accent } else { p.weak });
+    ui.add_space(4.0);
+    resp.on_hover_text(label).on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// A small preview card of a theme for the Appearance dialog.
+fn theme_card(ui: &mut egui::Ui, t: theme::ThemeName, selected: bool) -> egui::Response {
+    let p = pal(ui);
+    let tp = t.palette();
+    let (rect, resp) = ui.allocate_exact_size(vec2(126.0, 78.0), Sense::click());
+    let painter = ui.painter();
+    let preview = egui::Rect::from_min_size(rect.min, vec2(rect.width(), 54.0));
+    painter.rect_filled(preview, 8.0, tp.bg);
+    let side = egui::Rect::from_min_size(preview.min, vec2(18.0, preview.height()));
+    painter.rect_filled(side, egui::CornerRadius { nw: 8, sw: 8, ne: 0, se: 0 }, tp.sidebar);
+    painter.circle_filled(side.center_top() + vec2(0.0, 11.0), 4.0, tp.accent);
+    // Mini treemap in the theme's colours.
+    let x0 = side.right() + 6.0;
+    let w = preview.right() - 6.0 - x0;
+    let tiles = [
+        (egui::Rect::from_min_size(egui::pos2(x0, preview.top() + 6.0), vec2(w * 0.5, 42.0)), tp.cat[0]),
+        (egui::Rect::from_min_size(egui::pos2(x0 + w * 0.52, preview.top() + 6.0), vec2(w * 0.48, 24.0)), tp.cat[1]),
+        (egui::Rect::from_min_size(egui::pos2(x0 + w * 0.52, preview.top() + 32.0), vec2(w * 0.23, 16.0)), tp.cat[3]),
+        (egui::Rect::from_min_size(egui::pos2(x0 + w * 0.77, preview.top() + 32.0), vec2(w * 0.23, 16.0)), tp.cat[2]),
+    ];
+    for (r, c) in tiles {
+        painter.rect_filled(r, 3.0, c);
+    }
+    if selected {
+        painter.rect_stroke(preview.expand(2.0), 9.0, egui::Stroke::new(2.0, p.accent), egui::StrokeKind::Outside);
+    } else if resp.hovered() {
+        painter.rect_stroke(preview.expand(1.0), 9.0, egui::Stroke::new(1.0, p.weak), egui::StrokeKind::Outside);
+    }
+    painter.text(
+        egui::pos2(rect.left() + 2.0, preview.bottom() + 12.0),
+        Align2::LEFT_CENTER,
+        t.label(),
+        FontId::proportional(13.0),
+        if selected { p.accent } else { p.text },
+    );
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }

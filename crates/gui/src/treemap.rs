@@ -15,6 +15,7 @@ pub enum Hit {
     Open(usize),
     Select(usize),
     Trash(usize),
+    Reveal(usize),
 }
 
 /// Squarified layout (Bruls, Huizing & van Wijk). `values` must be sorted
@@ -121,7 +122,8 @@ fn label(painter: &egui::Painter, r: Rect, title: &str, sub: &str, fg: Color32) 
 }
 
 /// Draws the treemap of `node` filling `height` and reports clicks.
-pub fn show(ui: &mut egui::Ui, node: &Node, selected: Option<usize>, height: f32) -> Option<Hit> {
+/// `selected` holds every selected child index (Ctrl+click selects more).
+pub fn show(ui: &mut egui::Ui, node: &Node, selected: &[usize], height: f32) -> Option<Hit> {
     let p = pal(ui);
     let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
     let list = items(node);
@@ -191,7 +193,7 @@ pub fn show(ui: &mut egui::Ui, node: &Node, selected: Option<usize>, height: f32
         }
 
         let resp = ui.interact(r, ui.scope_id().with(("tile", i)), Sense::click());
-        if selected == Some(i) {
+        if selected.contains(&i) {
             ui.painter().rect_stroke(r, radius(r, 7.0), Stroke::new(2.5, p.accent), StrokeKind::Inside);
         } else if resp.hovered() {
             ui.painter().rect_stroke(r, radius(r, 7.0), Stroke::new(2.0, theme::text_on(base)), StrokeKind::Inside);
@@ -206,7 +208,7 @@ pub fn show(ui: &mut egui::Ui, node: &Node, selected: Option<usize>, height: f32
             c.name,
             human(c.size),
             c.files,
-            if c.is_dir && !c.children.is_empty() { "\nClick to open" } else { "" }
+            if c.is_dir && !c.children.is_empty() { "\nClick to open · Ctrl+click to select" } else { "\nCtrl+click to select more" }
         ));
         if resp.clicked() {
             hit = Some(if c.is_dir && !c.children.is_empty() { Hit::Open(i) } else { Hit::Select(i) });
@@ -215,7 +217,12 @@ pub fn show(ui: &mut egui::Ui, node: &Node, selected: Option<usize>, height: f32
             if c.is_dir && !c.children.is_empty() && ui.button(format!("{}  Open", icons::FOLDER_SIMPLE)).clicked() {
                 hit = Some(Hit::Open(i));
             }
-            if ui.button(format!("{}  Move to trash…", icons::TRASH)).clicked() {
+            if ui.button(format!("{}  Show in {}", icons::ARROW_SQUARE_OUT, crate::platform::file_manager_name())).clicked() {
+                hit = Some(Hit::Reveal(i));
+            }
+            let many = selected.len() > 1 && selected.contains(&i);
+            let label = if many { format!("{}  Move {} items to trash…", icons::TRASH, selected.len()) } else { format!("{}  Move to trash…", icons::TRASH) };
+            if ui.button(label).clicked() {
                 hit = Some(Hit::Trash(i));
             }
         });

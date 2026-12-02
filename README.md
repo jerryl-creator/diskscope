@@ -6,7 +6,7 @@ One core library, two front ends:
 | binary          | what                                    |
 |-----------------|-----------------------------------------|
 | `diskscope`     | terminal UI (ratatui), keyboard-driven  |
-| `diskscope-gui` | desktop app (egui): Overview home, treemap of usage, 4 themes |
+| `diskscope-gui` | desktop app (egui): Overview home, treemap of usage, 11 themes |
 
 ## Features
 
@@ -18,6 +18,15 @@ One core library, two front ends:
   drill down,
   move to trash. Counts on-disk blocks, never follows symlinks, counts
   hard links once, stays on one filesystem.
+- **Cleanup** – a banner in Usage shows what can safely go: temp folders,
+  browser and app caches, crash dumps, build output (`target/` next to
+  `Cargo.toml`, `node_modules/` next to `package.json`), and installers or
+  archives in Downloads untouched for 30 days. Review with checkboxes; items
+  go to the trash after a dry-run summary.
+- **Selection** – Ctrl+click tiles or rows to select several, then trash
+  them together; "Show in Explorer / file manager"; drop a folder on the
+  window to scan it. A details panel beside the treemap shows the selection's
+  size, file types and largest files.
 - **Drives** – disks, partitions, filesystem, mount, free space,
   logical/physical sector size, bus (NVMe/SATA/USB), system-disk tag.
 - **Health** – native SMART: NVMe health log and ATA attributes and thresholds.
@@ -64,7 +73,7 @@ Every operation that writes is a two-step **dry run → confirm**:
 cargo build --release
 ./target/release/diskscope [PATH]
 ./target/release/diskscope-gui [PATH] [--tab overview|usage|health|surface|partitions]
-                              [--image FILE] [--theme midnight|graphite|frost|paper] [--renderer glow|wgpu]
+                              [--image FILE] [--theme aurora|midnight|ocean|…] [--renderer glow|wgpu]
 ```
 
 Install for your user on Linux (binaries in `~/.local/bin`, icon and menu
@@ -87,7 +96,11 @@ NTFS reader check against a real NTFS image (needs `ntfs-3g` for `mkntfs`):
 sh packaging/test-ntfs-real.sh
 ```
 
-Settings (theme, Usage view mode, last folder) are saved as soon as they
+Appearance (palette icon): 11 themes (Aurora, Midnight, Graphite, Frost,
+Ocean, Forest, Ember, Paper, Sand, Mint, High contrast), icon rail / full
+sidebar / top tabs, comfortable or compact, details panel on/off.
+
+Settings (theme, layout, Usage view mode, last folder) are saved as soon as they
 change in `~/.config/diskscope/settings` or `%APPDATA%\diskscope\settings`.
 
 SMART and the surface scan need raw disk access:
