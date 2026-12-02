@@ -10,6 +10,7 @@
 
 pub mod category;
 pub mod drives;
+pub mod ntfs;
 pub mod partition;
 pub mod prealloc;
 pub mod scan;

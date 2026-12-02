@@ -26,9 +26,54 @@ pub struct Node {
     /// Bytes per [`Category`] below this folder (`None` for files, whose
     /// category comes from their name).
     pub cats: Option<Box<[u64; Category::COUNT]>>,
+    /// Last modified, Unix seconds (0 = unknown). Folders: newest below.
+    pub modified: u32,
 }
 
 impl Node {
+    /// A file entry.
+    pub fn file(name: String, size: u64, modified: u32) -> Node {
+        Node {
+            name,
+            size,
+            is_dir: false,
+            files: 1,
+            partial: false,
+            children: Vec::new(),
+            cats: None,
+            modified,
+        }
+    }
+
+    /// A folder from its children: totals, category sizes and newest
+    /// modified time are summed up, children sorted largest first.
+    pub fn dir(name: String, mut children: Vec<Node>, partial: bool) -> Node {
+        children.sort_by_key(|c| std::cmp::Reverse(c.size));
+        let mut n = Node {
+            name,
+            size: 0,
+            is_dir: true,
+            files: 0,
+            partial,
+            children: Vec::new(),
+            cats: None,
+            modified: 0,
+        };
+        let mut cats = [0u64; Category::COUNT];
+        for c in &children {
+            n.size += c.size;
+            n.files += c.files;
+            n.partial |= c.partial;
+            n.modified = n.modified.max(c.modified);
+            for (a, b) in cats.iter_mut().zip(c.category_sizes()) {
+                *a += b;
+            }
+        }
+        n.cats = Some(Box::new(cats));
+        n.children = children;
+        n
+    }
+
     /// Bytes per category for this node.
     pub fn category_sizes(&self) -> [u64; Category::COUNT] {
         match &self.cats {
@@ -92,11 +137,14 @@ impl Node {
 pub struct ScanOptions {
     /// Stay on the filesystem of the root (Unix only).
     pub one_filesystem: bool,
+    /// Windows: read the NTFS master file table directly when running as
+    /// Administrator (much faster); falls back to walking on any problem.
+    pub fast_ntfs: bool,
 }
 
 impl Default for ScanOptions {
     fn default() -> Self {
-        Self { one_filesystem: true }
+        Self { one_filesystem: true, fast_ntfs: true }
     }
 }
 
@@ -107,6 +155,10 @@ pub struct Progress {
     pub bytes: AtomicU64,
     pub errors: AtomicU64,
     pub cancel: AtomicBool,
+    /// Set when the fast NTFS (MFT) scan was used.
+    pub fast: AtomicBool,
+    /// Why the fast scan was not used, when it was tried and failed.
+    pub note: Mutex<Option<String>>,
 }
 
 impl Progress {
@@ -130,6 +182,22 @@ struct Ctx<'a> {
 /// Scans `root` and returns its size tree, sorted largest first.
 /// Returns `Err` only if `root` itself cannot be read or the scan was cancelled.
 pub fn scan(root: &Path, opts: &ScanOptions, progress: &Progress) -> std::io::Result<Node> {
+    #[cfg(windows)]
+    if opts.fast_ntfs {
+        match crate::ntfs::try_scan(root, progress) {
+            Ok(Some(node)) => {
+                progress.fast.store(true, Relaxed);
+                return Ok(node);
+            }
+            Ok(None) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => return Err(e),
+            Err(e) => {
+                *progress.note.lock().unwrap() = Some(format!("fast NTFS scan not used: {e}"));
+                progress.files.store(0, Relaxed);
+                progress.bytes.store(0, Relaxed);
+            }
+        }
+    }
     let meta = fs::symlink_metadata(root)?;
     let ctx = Ctx {
         opts,
@@ -152,37 +220,29 @@ pub fn scan(root: &Path, opts: &ScanOptions, progress: &Progress) -> std::io::Re
 }
 
 fn scan_dir(path: PathBuf, name: String, ctx: &Ctx) -> Node {
-    let mut node = Node {
-        name,
-        size: 0,
-        is_dir: true,
-        files: 0,
-        partial: false,
-        children: Vec::new(),
-        cats: Some(Box::new([0; Category::COUNT])),
-    };
     if ctx.progress.cancelled() {
-        return node;
+        return Node::dir(name, Vec::new(), false);
     }
     let entries = match fs::read_dir(&path) {
         Ok(rd) => rd,
         Err(_) => {
             ctx.progress.errors.fetch_add(1, Relaxed);
-            node.partial = true;
-            return node;
+            return Node::dir(name, Vec::new(), true);
         }
     };
+    let mut children = Vec::new();
+    let mut partial = false;
 
     let mut subdirs = Vec::new();
     for entry in entries {
         let Ok(entry) = entry else {
-            node.partial = true;
+            partial = true;
             continue;
         };
         let child_name = entry.file_name().to_string_lossy().into_owned();
         let Ok(meta) = entry.metadata() else {
             // DirEntry::metadata does not follow symlinks.
-            node.partial = true;
+            partial = true;
             ctx.progress.errors.fetch_add(1, Relaxed);
             continue;
         };
@@ -192,7 +252,7 @@ fn scan_dir(path: PathBuf, name: String, ctx: &Ctx) -> Node {
             }
             subdirs.push((entry.path(), child_name));
         } else {
-            node.children.push(file_node(child_name, &meta, ctx));
+            children.push(file_node(child_name, &meta, ctx));
         }
     }
 
@@ -200,19 +260,8 @@ fn scan_dir(path: PathBuf, name: String, ctx: &Ctx) -> Node {
         .into_par_iter()
         .map(|(p, n)| scan_dir(p, n, ctx))
         .collect();
-    node.children.extend(dirs);
-
-    let mut cats = [0u64; Category::COUNT];
-    for c in &node.children {
-        node.size += c.size;
-        node.files += c.files;
-        node.partial |= c.partial;
-        for (a, b) in cats.iter_mut().zip(c.category_sizes()) {
-            *a += b;
-        }
-    }
-    node.cats = Some(Box::new(cats));
-    node
+    children.extend(dirs);
+    Node::dir(name, children, partial)
 }
 
 fn file_node(name: String, meta: &fs::Metadata, ctx: &Ctx) -> Node {
@@ -223,15 +272,12 @@ fn file_node(name: String, meta: &fs::Metadata, ctx: &Ctx) -> Node {
     };
     ctx.progress.files.fetch_add(1, Relaxed);
     ctx.progress.bytes.fetch_add(size, Relaxed);
-    Node {
-        name,
-        size,
-        is_dir: false,
-        files: 1,
-        partial: false,
-        children: Vec::new(),
-        cats: None,
-    }
+    let modified = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_secs().min(u32::MAX as u64) as u32);
+    Node::file(name, size, modified)
 }
 
 #[cfg(unix)]
@@ -283,6 +329,84 @@ fn is_duplicate_hardlink(meta: &fs::Metadata, ctx: &Ctx) -> bool {
     }
 }
 
+/// What to look for in [`find_files`].
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Filter {
+    /// Case-insensitive part of the file name ("" = any).
+    pub text: String,
+    pub category: Option<Category>,
+    /// Only files last modified before this Unix time.
+    pub modified_before: Option<u32>,
+}
+
+impl Filter {
+    fn matches(&self, n: &Node, text_lower: &str) -> bool {
+        if n.is_dir {
+            return false;
+        }
+        if let Some(c) = self.category
+            && Category::of(&n.name) != c
+        {
+            return false;
+        }
+        if let Some(t) = self.modified_before
+            && (n.modified == 0 || n.modified >= t)
+        {
+            return false;
+        }
+        text_lower.is_empty() || n.name.to_lowercase().contains(text_lower)
+    }
+}
+
+/// One match: index path below the searched node, plus its size.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hit {
+    pub path: Vec<usize>,
+    pub size: u64,
+}
+
+/// Result of [`find_files`].
+#[derive(Debug, Clone, Default)]
+pub struct Found {
+    /// Largest matches first, at most `limit`.
+    pub hits: Vec<Hit>,
+    /// All matches (may be more than `hits`).
+    pub count: u64,
+    pub bytes: u64,
+}
+
+/// Finds the largest files below `node` that match `f`.
+pub fn find_files(node: &Node, f: &Filter, limit: usize) -> Found {
+    use std::cmp::Reverse;
+    use std::collections::BinaryHeap;
+    let text = f.text.trim().to_lowercase();
+    let mut heap: BinaryHeap<Reverse<(u64, Vec<usize>)>> = BinaryHeap::new();
+    let mut found = Found::default();
+    let mut stack: Vec<(&Node, Vec<usize>)> = vec![(node, Vec::new())];
+    while let Some((n, path)) = stack.pop() {
+        for (i, c) in n.children.iter().enumerate() {
+            if c.is_dir {
+                let mut p = path.clone();
+                p.push(i);
+                stack.push((c, p));
+            } else if f.matches(c, &text) {
+                found.count += 1;
+                found.bytes += c.size;
+                if heap.len() < limit || heap.peek().is_some_and(|Reverse((s, _))| c.size > *s) {
+                    let mut p = path.clone();
+                    p.push(i);
+                    heap.push(Reverse((c.size, p)));
+                    if heap.len() > limit {
+                        heap.pop();
+                    }
+                }
+            }
+        }
+    }
+    found.hits = heap.into_sorted_vec().into_iter().map(|Reverse((size, path))| Hit { path, size }).collect();
+    found
+}
+
 /// Strips the `\\?\` prefix Windows adds to canonical paths
 /// (`\\?\D:\Games` → `D:\Games`), keeping UNC paths as they are.
 pub fn clean_path(p: PathBuf) -> PathBuf {
@@ -307,6 +431,35 @@ pub fn path_of(root_path: &Path, root: &Node, idx_path: &[usize]) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_largest_matching_files() {
+        let f = |n: &str, s, m| Node::file(n.into(), s, m);
+        let tree = Node::dir(
+            "root".into(),
+            vec![
+                Node::dir("Videos".into(), vec![f("trip.mkv", 900, 100), f("clip.mp4", 50, 900)], false),
+                Node::dir("Docs".into(), vec![f("Trip-notes.pdf", 10, 100), f("big.iso", 700, 500)], false),
+                f("trip.jpg", 30, 100),
+            ],
+            false,
+        );
+        // Largest first, limited, with totals over all matches.
+        let all = find_files(&tree, &Filter::default(), 2);
+        assert_eq!(all.count, 5);
+        assert_eq!(all.bytes, 1690);
+        assert_eq!(all.hits.iter().map(|h| h.size).collect::<Vec<_>>(), vec![900, 700]);
+        let p = &all.hits[0].path;
+        assert_eq!(tree.at(p).unwrap().name, "trip.mkv");
+
+        // Name (case-insensitive), type and age filters combine.
+        let trip = Filter { text: "TRIP".into(), ..Default::default() };
+        assert_eq!(find_files(&tree, &trip, 10).count, 3);
+        let video = Filter { category: Some(Category::Video), ..trip.clone() };
+        assert_eq!(find_files(&tree, &video, 10).count, 1);
+        let old = Filter { modified_before: Some(200), ..Default::default() };
+        assert_eq!(find_files(&tree, &old, 10).count, 3);
+    }
 
     #[test]
     fn cleans_verbatim_paths() {

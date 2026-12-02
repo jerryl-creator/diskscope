@@ -2,6 +2,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod files_view;
 mod icons;
 mod parts;
 mod report;
@@ -142,8 +143,10 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
             );
             theme::apply(&cc.egui_ctx, name);
             let mut app = App::new(s.root);
-            if saved.usage_mode.as_deref() == Some("list") {
-                app.usage_mode = UsageMode::List;
+            match saved.usage_mode.as_deref() {
+                Some("list") => app.usage_mode = UsageMode::List,
+                Some("files") => app.usage_mode = UsageMode::Files,
+                _ => {}
             }
             if app.path_input.is_empty()
                 && let Some(p) = &saved.last_path
@@ -192,6 +195,7 @@ enum Modal {
 enum UsageMode {
     Treemap,
     List,
+    Files,
 }
 
 struct Running {
@@ -213,6 +217,9 @@ struct App {
     selected: Option<usize>,
     usage_mode: UsageMode,
     settings: settings::Settings,
+    files: files_view::FilesView,
+    /// Bumped whenever the tree changes (new scan, item trashed).
+    tree_gen: u64,
 
     disks: Vec<drives::Disk>,
     disk_error: Option<String>,
@@ -243,6 +250,8 @@ impl App {
             selected: None,
             usage_mode: UsageMode::Treemap,
             settings: settings::Settings::default(),
+            files: Default::default(),
+            tree_gen: 0,
             disks: Vec::new(),
             disk_error: None,
             disk_sel: 0,
@@ -299,6 +308,7 @@ impl App {
         next.usage_mode = Some(match self.usage_mode {
             UsageMode::List => "list".into(),
             UsageMode::Treemap => "treemap".into(),
+            UsageMode::Files => "files".into(),
         });
         if next != self.settings {
             next.save();
@@ -330,6 +340,7 @@ impl App {
                 match res {
                     Ok(t) => {
                         self.tree = Some(t);
+                        self.tree_gen += 1;
                         self.nav.clear();
                         self.selected = None;
                     }
@@ -388,6 +399,11 @@ impl App {
     fn ask_trash(&mut self, i: usize) {
         let mut idx = self.nav.clone();
         idx.push(i);
+        self.ask_trash_path(idx);
+    }
+
+    /// Asks to trash the node at a full index path from the root.
+    fn ask_trash_path(&mut self, idx: Vec<usize>) {
         if let Some(t) = &self.tree
             && let Some(n) = t.at(&idx) {
                 let path = scan::path_of(&self.root_path, t, &idx);
@@ -609,8 +625,37 @@ impl App {
         ui.horizontal(|ui| {
             ui.selectable_value(&mut mode, UsageMode::Treemap, format!("{}  Treemap", icons::SQUARES_FOUR));
             ui.selectable_value(&mut mode, UsageMode::List, format!("{}  List", icons::ROWS));
+            ui.selectable_value(&mut mode, UsageMode::Files, format!("{}  Files", icons::MAGNIFYING_GLASS));
         });
         ui.add_space(4.0);
+        if mode == UsageMode::Files {
+            if let Some(d) = jump {
+                self.nav.truncate(d);
+                self.selected = None;
+            }
+            let node = self.tree.as_ref().and_then(|t| t.at(&self.nav));
+            let act = match node {
+                Some(n) => self.files.show(ui, n, &self.nav, self.tree_gen),
+                None => None,
+            };
+            match act {
+                Some(files_view::Action::ShowInTreemap(path)) => {
+                    if let Some((last, dirs)) = path.split_last() {
+                        self.nav.extend_from_slice(dirs);
+                        self.selected = Some(*last);
+                        mode = UsageMode::Treemap;
+                    }
+                }
+                Some(files_view::Action::Trash(path)) => {
+                    let mut full = self.nav.clone();
+                    full.extend(path);
+                    self.ask_trash_path(full);
+                }
+                None => {}
+            }
+            self.usage_mode = mode;
+            return;
+        }
         if mode == UsageMode::Treemap {
             let h = (ui.available_height() - 44.0).max(240.0);
             let hit = treemap::show(ui, node, self.selected, h);
@@ -1123,6 +1168,7 @@ impl App {
                             if let Some(t) = &mut self.tree {
                                 t.remove(&idx);
                             }
+                            self.tree_gen += 1;
                             self.selected = None;
                             self.toast(format!("Moved to trash: {}", plan.path.display()));
                         }

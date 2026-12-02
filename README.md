@@ -11,7 +11,11 @@ One core library, two front ends:
 ## Features
 
 - **Usage** – parallel folder-size scan shown as a treemap (tiles sized by
-  space, coloured by file type, click to zoom) or a sorted list; drill down,
+  space, coloured by file type, click to zoom), a sorted list, or **Files**:
+  the largest files below a folder with name search and type / age filters.
+  On Windows, as Administrator, NTFS drives are scanned by reading the
+  master file table directly (much faster), falling back to a normal scan;
+  drill down,
   move to trash. Counts on-disk blocks, never follows symlinks, counts
   hard links once, stays on one filesystem.
 - **Drives** – disks, partitions, filesystem, mount, free space,
@@ -75,6 +79,12 @@ entry in Installed apps, no admin needed), built from Linux:
 
 ```bash
 sh packaging/make-windows-zip.sh           # -> target/dist/diskscope-<ver>-windows-x64.zip
+```
+
+NTFS reader check against a real NTFS image (needs `ntfs-3g` for `mkntfs`):
+
+```bash
+sh packaging/test-ntfs-real.sh
 ```
 
 Settings (theme, Usage view mode, last folder) are saved as soon as they
