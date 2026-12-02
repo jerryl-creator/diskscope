@@ -12,72 +12,32 @@ use crate::scan::{Node, Progress};
 use std::io;
 use std::sync::atomic::Ordering::Relaxed;
 
-/// Random-access source of volume bytes.
-pub trait Volume {
-    fn read_at(&self, off: u64, buf: &mut [u8]) -> io::Result<()>;
-}
+pub use crate::rawio::Volume;
 
-impl Volume for [u8] {
-    fn read_at(&self, off: u64, buf: &mut [u8]) -> io::Result<()> {
-        let off = usize::try_from(off).map_err(|_| io::Error::other("offset too large"))?;
-        let src = self
-            .get(off..off + buf.len())
-            .ok_or_else(|| io::Error::new(io::ErrorKind::UnexpectedEof, "read past end of volume"))?;
-        buf.copy_from_slice(src);
-        Ok(())
-    }
-}
-
-impl Volume for std::fs::File {
-    fn read_at(&self, off: u64, buf: &mut [u8]) -> io::Result<()> {
-        #[cfg(unix)]
-        {
-            std::os::unix::fs::FileExt::read_exact_at(self, buf, off)
-        }
-        #[cfg(windows)]
-        {
-            let mut done = 0;
-            while done < buf.len() {
-                let n = std::os::windows::fs::FileExt::seek_read(self, &mut buf[done..], off + done as u64)?;
-                if n == 0 {
-                    return Err(io::ErrorKind::UnexpectedEof.into());
-                }
-                done += n;
-            }
-            Ok(())
-        }
-        #[cfg(not(any(unix, windows)))]
-        {
-            let _ = (off, buf);
-            Err(io::ErrorKind::Unsupported.into())
-        }
-    }
-}
-
-fn bad(msg: &str) -> io::Error {
+pub(crate) fn bad(msg: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, format!("NTFS: {msg}"))
 }
 
-fn u16_at(b: &[u8], o: usize) -> Option<u16> {
+pub(crate) fn u16_at(b: &[u8], o: usize) -> Option<u16> {
     Some(u16::from_le_bytes(b.get(o..o + 2)?.try_into().ok()?))
 }
-fn u32_at(b: &[u8], o: usize) -> Option<u32> {
+pub(crate) fn u32_at(b: &[u8], o: usize) -> Option<u32> {
     Some(u32::from_le_bytes(b.get(o..o + 4)?.try_into().ok()?))
 }
-fn u64_at(b: &[u8], o: usize) -> Option<u64> {
+pub(crate) fn u64_at(b: &[u8], o: usize) -> Option<u64> {
     Some(u64::from_le_bytes(b.get(o..o + 8)?.try_into().ok()?))
 }
 
 /// Geometry from the boot sector.
 #[derive(Debug, Clone, Copy)]
-struct Boot {
-    sector: usize,
-    cluster: u64,
-    mft_lcn: u64,
-    record: usize,
+pub(crate) struct Boot {
+    pub(crate) sector: usize,
+    pub(crate) cluster: u64,
+    pub(crate) mft_lcn: u64,
+    pub(crate) record: usize,
 }
 
-fn parse_boot(b: &[u8]) -> io::Result<Boot> {
+pub(crate) fn parse_boot(b: &[u8]) -> io::Result<Boot> {
     if b.get(3..11) != Some(b"NTFS    ") {
         return Err(bad("not an NTFS volume"));
     }
@@ -99,7 +59,7 @@ fn parse_boot(b: &[u8]) -> io::Result<Boot> {
 
 /// Applies the update-sequence fixup that protects multi-sector records.
 /// Returns false for torn or foreign records.
-fn fixup(rec: &mut [u8], sector: usize) -> bool {
+pub(crate) fn fixup(rec: &mut [u8], sector: usize) -> bool {
     if rec.get(0..4) != Some(b"FILE") {
         return false;
     }
@@ -121,7 +81,7 @@ fn fixup(rec: &mut [u8], sector: usize) -> bool {
 }
 
 /// (type, non-resident, name length, attribute bytes) for each attribute.
-fn attributes(rec: &[u8]) -> impl Iterator<Item = (u32, bool, u8, &[u8])> {
+pub(crate) fn attributes(rec: &[u8]) -> impl Iterator<Item = (u32, bool, u8, &[u8])> {
     let mut off = u16_at(rec, 0x14).unwrap_or(0) as usize;
     std::iter::from_fn(move || {
         let ty = u32_at(rec, off)?;
@@ -139,7 +99,7 @@ fn attributes(rec: &[u8]) -> impl Iterator<Item = (u32, bool, u8, &[u8])> {
 }
 
 /// Value bytes of a resident attribute.
-fn resident_value(a: &[u8]) -> Option<&[u8]> {
+pub(crate) fn resident_value(a: &[u8]) -> Option<&[u8]> {
     let len = u32_at(a, 0x10)? as usize;
     let off = u16_at(a, 0x14)? as usize;
     a.get(off..off + len)
@@ -147,7 +107,7 @@ fn resident_value(a: &[u8]) -> Option<&[u8]> {
 
 /// Data runs of a non-resident attribute: (first cluster, cluster count).
 /// Sparse runs have no clusters and are skipped.
-fn data_runs(a: &[u8]) -> io::Result<Vec<(u64, u64)>> {
+pub(crate) fn data_runs(a: &[u8]) -> io::Result<Vec<(u64, u64)>> {
     let mut p = u16_at(a, 0x20).ok_or_else(|| bad("bad data runs"))? as usize;
     let mut lcn: i64 = 0;
     let mut out = Vec::new();
@@ -183,7 +143,7 @@ fn data_runs(a: &[u8]) -> io::Result<Vec<(u64, u64)>> {
 }
 
 /// Windows FILETIME (100 ns since 1601) → Unix seconds as u32.
-fn filetime(ft: u64) -> u32 {
+pub(crate) fn filetime(ft: u64) -> u32 {
     let secs = (ft / 10_000_000).saturating_sub(11_644_473_600);
     secs.min(u32::MAX as u64) as u32
 }
@@ -200,10 +160,10 @@ struct Entry {
     modified: u32,
 }
 
-const ROOT: u64 = 5;
-const REF_MASK: u64 = 0x0000_FFFF_FFFF_FFFF;
+pub(crate) const ROOT: u64 = 5;
+pub(crate) const REF_MASK: u64 = 0x0000_FFFF_FFFF_FFFF;
 
-fn read_record(rec: &mut [u8], recno: u64, sector: usize, entries: &mut [Entry]) {
+fn read_record(rec: &mut [u8], recno: u64, sector: usize, entries: &mut Vec<Entry>) {
     if !fixup(rec, sector) {
         return;
     }
@@ -214,7 +174,10 @@ fn read_record(rec: &mut [u8], recno: u64, sector: usize, entries: &mut [Entry])
     let base = u64_at(rec, 0x20).unwrap_or(0) & REF_MASK;
     let target = if base != 0 { base } else { recno } as usize;
     if target >= entries.len() {
-        return;
+        if target > recno as usize + (1 << 24) {
+            return; // implausible base reference
+        }
+        entries.resize(target + 1, Entry::default());
     }
     if base == 0 {
         entries[target].in_use = true;
@@ -262,8 +225,14 @@ fn read_record(rec: &mut [u8], recno: u64, sector: usize, entries: &mut [Entry])
     }
 }
 
-/// Reads the whole MFT and returns one entry per record.
-fn read_mft(vol: &(impl Volume + ?Sized), progress: &Progress) -> io::Result<Vec<Entry>> {
+/// Calls `f(record number, raw record)` for every MFT record, in order.
+/// Returns the boot geometry and the number of records. `progress` gets
+/// the records read so far; returning false from it cancels.
+pub(crate) fn walk_mft(
+    vol: &(impl Volume + ?Sized),
+    mut progress: impl FnMut(u64) -> bool,
+    mut f: impl FnMut(u64, &mut [u8]),
+) -> io::Result<(Boot, u64)> {
     let mut boot = [0u8; 512];
     vol.read_at(0, &mut boot)?;
     let b = parse_boot(&boot)?;
@@ -280,7 +249,7 @@ fn read_mft(vol: &(impl Volume + ?Sized), progress: &Progress) -> io::Result<Vec
         .ok_or_else(|| bad("$MFT has no data runs (very fragmented MFT)"))?;
     let mft_bytes = u64_at(&data, 0x30).unwrap_or(0);
     let runs = data_runs(&data)?;
-    let total = (mft_bytes / b.record as u64) as usize;
+    let total = mft_bytes / b.record as u64;
     if total < 16 || runs.is_empty() {
         return Err(bad("MFT too small"));
     }
@@ -289,7 +258,6 @@ fn read_mft(vol: &(impl Volume + ?Sized), progress: &Progress) -> io::Result<Vec
         return Err(bad("MFT data runs are incomplete (attribute list not supported)"));
     }
 
-    let mut entries = vec![Entry::default(); total];
     let chunk_max = (8 << 20) / b.record * b.record; // ~8 MiB reads
     let mut buf = vec![0u8; chunk_max];
     let mut recno: u64 = 0;
@@ -297,8 +265,8 @@ fn read_mft(vol: &(impl Volume + ?Sized), progress: &Progress) -> io::Result<Vec
         let mut off = lcn * b.cluster;
         let mut left = clusters * b.cluster;
         while left > 0 {
-            if progress.cancelled() {
-                return Err(io::Error::new(io::ErrorKind::Interrupted, "scan cancelled"));
+            if !progress(recno) {
+                return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
             }
             let n = (left.min(chunk_max as u64) as usize) / b.record * b.record;
             if n == 0 {
@@ -306,17 +274,43 @@ fn read_mft(vol: &(impl Volume + ?Sized), progress: &Progress) -> io::Result<Vec
             }
             vol.read_at(off, &mut buf[..n])?;
             for rec in buf[..n].chunks_exact_mut(b.record) {
-                if recno as usize >= total {
+                if recno >= total {
                     break 'runs;
                 }
-                read_record(rec, recno, b.sector, &mut entries);
+                f(recno, rec);
                 recno += 1;
             }
             off += n as u64;
             left -= n as u64;
-            progress.files.store(recno, Relaxed);
         }
     }
+    progress(recno);
+    Ok((b, total))
+}
+
+/// Reads the whole MFT and returns one entry per record.
+fn read_mft(vol: &(impl Volume + ?Sized), progress: &Progress) -> io::Result<Vec<Entry>> {
+    let mut entries: Vec<Entry> = Vec::new();
+    let mut sector = 512;
+    let mut boot = [0u8; 512];
+    vol.read_at(0, &mut boot)?;
+    if let Ok(b) = parse_boot(&boot) {
+        sector = b.sector;
+    }
+    walk_mft(
+        vol,
+        |n| {
+            progress.files.store(n, Relaxed);
+            !progress.cancelled()
+        },
+        |recno, rec| {
+            if entries.len() <= recno as usize {
+                entries.resize(recno as usize + 1, Entry::default());
+            }
+            read_record(rec, recno, sector, &mut entries);
+        },
+    )
+    .map_err(|e| if e.kind() == io::ErrorKind::Interrupted { io::Error::new(io::ErrorKind::Interrupted, "scan cancelled") } else { e })?;
     if !entries.get(ROOT as usize).is_some_and(|e| e.in_use && e.is_dir) {
         return Err(bad("root folder record missing"));
     }
@@ -410,4 +404,4 @@ pub fn try_scan(path: &std::path::Path, progress: &Progress) -> io::Result<Optio
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

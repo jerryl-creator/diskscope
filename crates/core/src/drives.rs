@@ -91,6 +91,13 @@ pub fn fs_space(path: &std::path::Path) -> std::io::Result<(u64, u64)> {
     imp::fs_space(path)
 }
 
+/// Linux: where kernel device `name` (e.g. `dm-0`, `sda1`) is mounted,
+/// as (mount point, filesystem).
+#[cfg(target_os = "linux")]
+pub fn linux_mount(name: &str) -> Option<(String, String)> {
+    imp::mounts().remove(name).map(|m| (m.point, m.fs))
+}
+
 #[cfg(target_os = "linux")]
 mod imp {
     use super::*;
@@ -105,9 +112,9 @@ mod imp {
         read(p)?.parse().ok()
     }
 
-    struct Mount {
-        point: String,
-        fs: String,
+    pub(super) struct Mount {
+        pub(super) point: String,
+        pub(super) fs: String,
     }
 
     /// Octal escapes in /proc/self/mounts (`\040` = space).
@@ -131,7 +138,7 @@ mod imp {
     }
 
     /// Kernel device name (e.g. `nvme0n1p2`) → first mount.
-    fn mounts() -> HashMap<String, Mount> {
+    pub(super) fn mounts() -> HashMap<String, Mount> {
         let mut map = HashMap::new();
         let Some(text) = read("/proc/self/mounts") else {
             return map;

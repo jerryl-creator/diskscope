@@ -6,7 +6,8 @@
 //! LBAs. Nothing is ever written.
 
 use crate::drives::Disk;
-use std::fs::{File, OpenOptions};
+use crate::rawio::AlignedBuf;
+use std::fs::File;
 use std::io;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
@@ -170,7 +171,7 @@ fn run(path: &str, s: &Scan) -> io::Result<()> {
         let off = i as u64 * CHUNK;
         let len = CHUNK.min(s.total - off) as usize;
         let t = Instant::now();
-        let cell = match read_at(&f, &mut buf.as_mut()[..len], off) {
+        let cell = match read_at(&f, &mut buf.bytes_mut()[..len], off) {
             Ok(()) => Cell::classify(t.elapsed()),
             Err(_) => {
                 locate_bad(&f, s, off, len, &mut buf);
@@ -192,7 +193,7 @@ fn locate_bad(f: &File, s: &Scan, off: u64, len: usize, buf: &mut AlignedBuf) {
             return;
         }
         let o = off + (k * sec) as u64;
-        if read_at(f, &mut buf.as_mut()[..sec], o).is_err() {
+        if read_at(f, &mut buf.bytes_mut()[..sec], o).is_err() {
             let mut bad = s.bad.lock().unwrap();
             if bad.len() < MAX_BAD_LISTED {
                 bad.push(o / s.sector as u64);
@@ -201,31 +202,8 @@ fn locate_bad(f: &File, s: &Scan, off: u64, len: usize, buf: &mut AlignedBuf) {
     }
 }
 
-#[cfg(unix)]
 fn open_raw(path: &str) -> io::Result<File> {
-    use std::os::unix::fs::OpenOptionsExt;
-    OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_DIRECT)
-        .open(path)
-}
-
-#[cfg(windows)]
-fn open_raw(path: &str) -> io::Result<File> {
-    use std::os::windows::fs::OpenOptionsExt;
-    const FILE_SHARE_READ: u32 = 1;
-    const FILE_SHARE_WRITE: u32 = 2;
-    const FILE_FLAG_NO_BUFFERING: u32 = 0x2000_0000;
-    OpenOptions::new()
-        .read(true)
-        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
-        .custom_flags(FILE_FLAG_NO_BUFFERING)
-        .open(path)
-}
-
-#[cfg(not(any(unix, windows)))]
-fn open_raw(_: &str) -> io::Result<File> {
-    Err(io::ErrorKind::Unsupported.into())
+    crate::rawio::open_direct(path)
 }
 
 fn read_at(f: &File, buf: &mut [u8], off: u64) -> io::Result<()> {
@@ -243,32 +221,6 @@ fn read_at(f: &File, buf: &mut [u8], off: u64) -> io::Result<()> {
         done += n;
     }
     Ok(())
-}
-
-/// Heap buffer with the alignment unbuffered I/O requires.
-struct AlignedBuf {
-    ptr: *mut u8,
-    layout: std::alloc::Layout,
-}
-
-impl AlignedBuf {
-    fn new(len: usize, align: usize) -> Self {
-        let layout = std::alloc::Layout::from_size_align(len, align).expect("valid layout");
-        let ptr = unsafe { std::alloc::alloc_zeroed(layout) };
-        if ptr.is_null() {
-            std::alloc::handle_alloc_error(layout);
-        }
-        Self { ptr, layout }
-    }
-    fn as_mut(&mut self) -> &mut [u8] {
-        unsafe { std::slice::from_raw_parts_mut(self.ptr, self.layout.size()) }
-    }
-}
-
-impl Drop for AlignedBuf {
-    fn drop(&mut self) {
-        unsafe { std::alloc::dealloc(self.ptr, self.layout) }
-    }
 }
 
 #[cfg(test)]

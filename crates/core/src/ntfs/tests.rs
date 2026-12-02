@@ -4,26 +4,26 @@
 
 use super::*;
 
-const SECTOR: usize = 512;
-const CLUSTER: usize = 4096;
-const RECORD: usize = 1024;
+pub(crate) const SECTOR: usize = 512;
+pub(crate) const CLUSTER: usize = 4096;
+pub(crate) const RECORD: usize = 1024;
 
 /// FILETIME for a Unix time.
-fn ft(unix: u64) -> u64 {
+pub(crate) fn ft(unix: u64) -> u64 {
     (unix + 11_644_473_600) * 10_000_000
 }
 
-fn put16(b: &mut [u8], o: usize, v: u16) {
+pub(crate) fn put16(b: &mut [u8], o: usize, v: u16) {
     b[o..o + 2].copy_from_slice(&v.to_le_bytes());
 }
-fn put32(b: &mut [u8], o: usize, v: u32) {
+pub(crate) fn put32(b: &mut [u8], o: usize, v: u32) {
     b[o..o + 4].copy_from_slice(&v.to_le_bytes());
 }
-fn put64(b: &mut [u8], o: usize, v: u64) {
+pub(crate) fn put64(b: &mut [u8], o: usize, v: u64) {
     b[o..o + 8].copy_from_slice(&v.to_le_bytes());
 }
 
-fn resident(ty: u32, value: &[u8]) -> Vec<u8> {
+pub(crate) fn resident(ty: u32, value: &[u8]) -> Vec<u8> {
     let len = (0x18 + value.len()).div_ceil(8) * 8;
     let mut a = vec![0u8; len];
     put32(&mut a, 0, ty);
@@ -35,7 +35,7 @@ fn resident(ty: u32, value: &[u8]) -> Vec<u8> {
 }
 
 /// Non-resident unnamed $DATA. `runs` are absolute (lcn, clusters).
-fn nonresident_data(start_vcn: u64, real: u64, runs: &[(u64, u64)]) -> Vec<u8> {
+pub(crate) fn nonresident_data(start_vcn: u64, real: u64, runs: &[(u64, u64)]) -> Vec<u8> {
     let mut enc = Vec::new();
     let mut prev: i64 = 0;
     for &(lcn, len) in runs {
@@ -74,7 +74,7 @@ fn nonresident_data(start_vcn: u64, real: u64, runs: &[(u64, u64)]) -> Vec<u8> {
     a
 }
 
-fn file_name(parent: u64, name: &str, namespace: u8) -> Vec<u8> {
+pub(crate) fn file_name(parent: u64, name: &str, namespace: u8) -> Vec<u8> {
     let units: Vec<u16> = name.encode_utf16().collect();
     let mut v = vec![0u8; 0x42 + 2 * units.len()];
     put64(&mut v, 0, parent | (1 << 48)); // sequence number in the top bits
@@ -86,14 +86,14 @@ fn file_name(parent: u64, name: &str, namespace: u8) -> Vec<u8> {
     resident(0x30, &v)
 }
 
-fn std_info(modified: u64) -> Vec<u8> {
+pub(crate) fn std_info(modified: u64) -> Vec<u8> {
     let mut v = vec![0u8; 48];
     put64(&mut v, 0x08, ft(modified));
     resident(0x10, &v)
 }
 
 /// A complete FILE record with fixups applied for writing to disk.
-fn record(flags: u16, base: u64, attrs: &[Vec<u8>]) -> Vec<u8> {
+pub(crate) fn record(flags: u16, base: u64, attrs: &[Vec<u8>]) -> Vec<u8> {
     let mut r = vec![0u8; RECORD];
     r[0..4].copy_from_slice(b"FILE");
     let usa_count = 1 + RECORD / SECTOR;
@@ -122,11 +122,11 @@ fn record(flags: u16, base: u64, attrs: &[Vec<u8>]) -> Vec<u8> {
     r
 }
 
-const DIR: u16 = 3;
-const FILE: u16 = 1;
+pub(crate) const DIR: u16 = 3;
+pub(crate) const FILE: u16 = 1;
 
 /// A volume whose MFT is split into two fragments.
-fn build_volume() -> Vec<u8> {
+pub(crate) fn build_volume() -> Vec<u8> {
     let records = 32usize;
     let mft_clusters = records * RECORD / CLUSTER; // 8
     // Fragment 1: 3 clusters at LCN 4; fragment 2: 5 clusters at LCN 20.

@@ -51,6 +51,10 @@ pub struct Health {
     pub facts: Vec<(&'static str, String)>,
     /// ATA attribute table (empty for NVMe).
     pub attributes: Vec<Attribute>,
+    /// Share of the rated endurance used, in percent (SSDs).
+    pub life_used: Option<u32>,
+    /// Bytes written over the drive's life, when reported.
+    pub written: Option<u64>,
 }
 
 /// Reads SMART data for `disk`.
@@ -61,6 +65,16 @@ pub fn read(disk: &Disk) -> io::Result<Health> {
         let (data, thresholds) = imp::ata_smart(disk)?;
         Ok(parse_ata(&data, thresholds.as_deref()))
     }
+}
+
+/// Raw NVMe Identify data (4096 bytes): `cns` 1 = controller, 0 = namespace.
+pub fn nvme_identify(disk: &Disk, cns: u32, nsid: u32) -> io::Result<Vec<u8>> {
+    imp::nvme_identify(disk, cns, nsid)
+}
+
+/// Raw ATA IDENTIFY DEVICE data (512 bytes).
+pub fn ata_identify(disk: &Disk) -> io::Result<Vec<u8>> {
+    imp::ata_identify(disk)
 }
 
 // ---------------------------------------------------------------- NVMe
@@ -136,6 +150,8 @@ pub fn parse_nvme(log: &[u8]) -> Health {
         power_on_hours: Some(hours),
         facts,
         attributes: Vec::new(),
+        life_used: Some(used as u32),
+        written: Some((data_written * 512_000).min(u64::MAX as u128) as u64),
     }
 }
 
@@ -257,6 +273,17 @@ pub fn parse_ata(data: &[u8], thresholds: Option<&[u8]>) -> Health {
         }
     }
 
+    // Vendor "life left" attributes (normalised value = percent left):
+    // 231 SSD life left, 233 media wearout, 177 / 173 wear leveling,
+    // 202 percent lifetime remaining.
+    let life_used = [231u8, 233, 177, 202, 173]
+        .iter()
+        .find_map(|&id| get(id))
+        .filter(|a| a.current <= 100)
+        .map(|a| 100 - a.current as u32);
+    // 241 Total LBAs written, in 512-byte units on most drives.
+    let written = get(241).map(|a| a.raw.saturating_mul(512)).filter(|&w| w > 0);
+
     Health {
         status,
         notes,
@@ -264,6 +291,8 @@ pub fn parse_ata(data: &[u8], thresholds: Option<&[u8]>) -> Health {
         power_on_hours,
         facts,
         attributes,
+        life_used,
+        written,
     }
 }
 
@@ -319,14 +348,23 @@ mod imp {
     }
 
     pub fn nvme_log(disk: &Disk) -> io::Result<Vec<u8>> {
-        let f = open(disk)?;
-        let mut buf = vec![0u8; 512];
+        // Get Log Page, NUMDL | LID=SMART
+        nvme_admin(&open(disk)?, 0x02, 0xFFFF_FFFF, ((512 / 4 - 1) << 16) | 0x02, 512)
+    }
+
+    /// NVMe Identify: `cns` 1 = controller, 0 = namespace `nsid`.
+    pub fn nvme_identify(disk: &Disk, cns: u32, nsid: u32) -> io::Result<Vec<u8>> {
+        nvme_admin(&open(disk)?, 0x06, nsid, cns, 4096)
+    }
+
+    fn nvme_admin(f: &File, opcode: u8, nsid: u32, cdw10: u32, len: u32) -> io::Result<Vec<u8>> {
+        let mut buf = vec![0u8; len as usize];
         let mut cmd = NvmeAdminCmd {
-            opcode: 0x02, // Get Log Page
-            nsid: 0xFFFF_FFFF,
+            opcode,
+            nsid,
             addr: buf.as_mut_ptr() as u64,
-            data_len: 512,
-            cdw10: ((512 / 4 - 1) << 16) | 0x02, // NUMDL | LID=SMART
+            data_len: len,
+            cdw10,
             timeout_ms: 5000,
             ..Default::default()
         };
@@ -368,12 +406,21 @@ mod imp {
     const SG_IO: libc::c_ulong = 0x2285;
     const SG_DXFER_FROM_DEV: i32 = -3;
 
+    /// SMART READ DATA (0xD0) / READ THRESHOLDS (0xD1).
     fn ata_cmd(f: &File, feature: u8) -> io::Result<Vec<u8>> {
+        ata_in(f, 0xb0, feature, 0x4f, 0xc2)
+    }
+
+    pub fn ata_identify(disk: &Disk) -> io::Result<Vec<u8>> {
+        ata_in(&open(disk)?, 0xec, 0, 0, 0)
+    }
+
+    /// ATA PASS-THROUGH(16): PIO data-in, one 512-byte sector.
+    fn ata_in(f: &File, command: u8, feature: u8, lba_mid: u8, lba_high: u8) -> io::Result<Vec<u8>> {
         let mut buf = vec![0u8; 512];
         let mut sense = [0u8; 32];
-        // ATA PASS-THROUGH(16): PIO data-in, 1 sector, SMART (0xB0).
         let cdb: [u8; 16] = [
-            0x85, 0x08, 0x0e, 0, feature, 0, 1, 0, 0, 0, 0x4f, 0, 0xc2, 0, 0xb0, 0,
+            0x85, 0x08, 0x0e, 0, feature, 0, 1, 0, 0, 0, lba_mid, 0, lba_high, 0, command, 0,
         ];
         let mut hdr = SgIoHdr {
             interface_id: b'S' as i32,
@@ -408,7 +455,7 @@ mod imp {
         if hdr.host_status != 0 || key == 0x05 || buf.iter().all(|&b| b == 0) {
             return Err(io::Error::new(
                 io::ErrorKind::Unsupported,
-                "SMART not available (device or USB bridge does not pass ATA commands)",
+                "ATA commands not available (device or USB bridge does not pass them through)",
             ));
         }
         Ok(buf)
@@ -438,36 +485,61 @@ mod imp {
     }
 
     pub fn nvme_log(disk: &Disk) -> io::Result<Vec<u8>> {
+        // NVMeDataTypeLogPage, SMART / Health log
+        nvme_query(disk, 50, 2, 2, 0, 512)
+    }
+
+    /// NVMe Identify: `cns` 1 = controller, 0 = namespace `nsid`.
+    pub fn nvme_identify(disk: &Disk, cns: u32, nsid: u32) -> io::Result<Vec<u8>> {
+        // Controller data is an adapter property on some drivers.
+        nvme_query(disk, 50, 1, cns, nsid, 4096).or_else(|e| if cns == 1 { nvme_query(disk, 49, 1, cns, nsid, 4096) } else { Err(e) })
+    }
+
+    /// STORAGE_PROPERTY_QUERY + STORAGE_PROTOCOL_SPECIFIC_DATA.
+    fn nvme_query(disk: &Disk, property: u32, data_type: u32, value: u32, sub: u32, len: usize) -> io::Result<Vec<u8>> {
         let h = open(disk).or_else(|_| Handle::open_query(&disk.path))?;
-        // STORAGE_PROPERTY_QUERY + STORAGE_PROTOCOL_SPECIFIC_DATA + 512 data.
-        let mut q = vec![0u8; 8 + 40 + 512];
+        let mut q = vec![0u8; 8 + 40 + len];
         let put = |q: &mut Vec<u8>, off: usize, v: u32| q[off..off + 4].copy_from_slice(&v.to_le_bytes());
-        put(&mut q, 0, 50); // StorageDeviceProtocolSpecificProperty
+        put(&mut q, 0, property); // Storage{Device,Adapter}ProtocolSpecificProperty
         put(&mut q, 4, 0); // PropertyStandardQuery
         put(&mut q, 8, 3); // ProtocolTypeNvme
-        put(&mut q, 12, 2); // NVMeDataTypeLogPage
-        put(&mut q, 16, 2); // SMART / Health log
-        put(&mut q, 20, 0);
+        put(&mut q, 12, data_type);
+        put(&mut q, 16, value);
+        put(&mut q, 20, sub);
         put(&mut q, 24, 40); // ProtocolDataOffset
-        put(&mut q, 28, 512); // ProtocolDataLength
+        put(&mut q, 28, len as u32); // ProtocolDataLength
         let out = h.ioctl(win::IOCTL_STORAGE_QUERY_PROPERTY, &q, q.len())?;
         let off = 8 + win::u32_at(&out, 8 + 16) as usize;
-        out.get(off..off + 512)
+        out.get(off..off + len)
             .map(<[u8]>::to_vec)
-            .ok_or_else(|| io::Error::other("short NVMe log response"))
+            .ok_or_else(|| io::Error::other("short NVMe response"))
+    }
+
+    pub fn ata_identify(disk: &Disk) -> io::Result<Vec<u8>> {
+        let h = open(disk)?;
+        ata_in(&h, drive_number(disk), 0xec, 0, 0, 0)
+    }
+
+    fn drive_number(disk: &Disk) -> u8 {
+        disk.name.trim_start_matches("PhysicalDrive").parse().unwrap_or(0)
     }
 
     fn ata_cmd(h: &Handle, drive: u8, feature: u8) -> io::Result<Vec<u8>> {
+        ata_in(h, drive, 0xb0, feature, 0x4f, 0xc2)
+    }
+
+    /// SMART_RCV_DRIVE_DATA also carries IDENTIFY DEVICE (0xEC).
+    fn ata_in(h: &Handle, drive: u8, command: u8, feature: u8, cyl_low: u8, cyl_high: u8) -> io::Result<Vec<u8>> {
         // SENDCMDINPARAMS (packed, 32 bytes before bBuffer).
         let mut q = vec![0u8; 33];
         q[0..4].copy_from_slice(&512u32.to_le_bytes());
         q[4] = feature; // bFeaturesReg
         q[5] = 1; // bSectorCountReg
         q[6] = 1; // bSectorNumberReg
-        q[7] = 0x4f; // bCylLowReg
-        q[8] = 0xc2; // bCylHighReg
+        q[7] = cyl_low; // bCylLowReg
+        q[8] = cyl_high; // bCylHighReg
         q[9] = 0xa0 | ((drive & 1) << 4); // bDriveHeadReg
-        q[10] = 0xb0; // bCommandReg = SMART
+        q[10] = command; // bCommandReg
         q[12] = drive; // bDriveNumber
         // SENDCMDOUTPARAMS: cBufferSize(4) + DRIVERSTATUS(12) + data.
         let out = h.ioctl(SMART_RCV_DRIVE_DATA, &q, 16 + 512)?;
@@ -478,11 +550,7 @@ mod imp {
 
     pub fn ata_smart(disk: &Disk) -> io::Result<(Vec<u8>, Option<Vec<u8>>)> {
         let h = open(disk)?;
-        let n: u8 = disk
-            .name
-            .trim_start_matches("PhysicalDrive")
-            .parse()
-            .unwrap_or(0);
+        let n = drive_number(disk);
         let data = ata_cmd(&h, n, 0xd0)?;
         let thresholds = ata_cmd(&h, n, 0xd1).ok();
         Ok((data, thresholds))
@@ -497,6 +565,12 @@ mod imp {
         Err(io::ErrorKind::Unsupported.into())
     }
     pub fn ata_smart(_: &Disk) -> io::Result<(Vec<u8>, Option<Vec<u8>>)> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+    pub fn nvme_identify(_: &Disk, _: u32, _: u32) -> io::Result<Vec<u8>> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+    pub fn ata_identify(_: &Disk) -> io::Result<Vec<u8>> {
         Err(io::ErrorKind::Unsupported.into())
     }
 }

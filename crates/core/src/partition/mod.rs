@@ -370,6 +370,14 @@ pub enum Op {
     Rename { number: u32, name: String },
     SetType { number: u32, kind: Kind },
     SetBootable { number: u32, on: bool },
+    /// Replace the (damaged) table with an empty one of `style`, keeping
+    /// `disk_id` when it is not zero (Windows boot entries refer to it).
+    /// Only offered by the lost-partition scan after it checked that no
+    /// filesystem starts at sector 0.
+    RebuildTable { style: Style, disk_id: [u8; 16] },
+    /// Put a found partition back exactly where its data is. `guid` zero
+    /// = a new random GUID.
+    Recover { start: u64, end: u64, ptype: PartType, name: String, guid: [u8; 16], label: String },
 }
 
 impl Op {
@@ -398,6 +406,14 @@ impl Op {
             Op::SetBootable { number, on } => {
                 format!("{} boot flag on partition #{number}", if *on { "Set" } else { "Clear" })
             }
+            Op::RebuildTable { style, .. } => format!("Write a new {} partition table to list the recovered partitions", style.label()),
+            Op::Recover { start, end, ptype, label, .. } => format!(
+                "Restore {} {} partition at sector {start} ({}, type {})",
+                size(end - start + 1),
+                label,
+                if start % t.align() == 0 { "aligned" } else { "kept at its original, unaligned position" },
+                ptype.label()
+            ),
         }
     }
 }
@@ -405,7 +421,7 @@ impl Op {
 /// Applies `op` to `t`, or explains why it is not allowed.
 pub fn apply_op(t: &mut Table, op: &Op) -> Result<(), String> {
     if let Some(r) = &t.read_only
-        && !matches!(op, Op::NewTable(_)) {
+        && !matches!(op, Op::NewTable(_) | Op::RebuildTable { .. }) {
             return Err(format!("this table is read-only: {r}"));
         }
     let need_table = || -> Result<Style, String> {
@@ -424,6 +440,50 @@ pub fn apply_op(t: &mut Table, op: &Op) -> Result<(), String> {
                 ));
             }
             *t = Table::blank(Some(*style), t.sector, t.total_sectors);
+        }
+        Op::RebuildTable { style, disk_id } => {
+            if *style == Style::Mbr && t.total_sectors > u32::MAX as u64 + 1 {
+                return Err("MBR cannot address this whole disk; use GPT".into());
+            }
+            let mut n = Table::blank(Some(*style), t.sector, t.total_sectors);
+            if disk_id.iter().any(|&b| b != 0) {
+                n.disk_id = *disk_id;
+                if *style == Style::Mbr {
+                    n.disk_id[4..].fill(0);
+                }
+            }
+            *t = n;
+        }
+        Op::Recover { start, end, ptype, name, guid, .. } => {
+            let style = need_table()?;
+            match (style, ptype) {
+                (Style::Gpt, PartType::Gpt(_)) | (Style::Mbr, PartType::Mbr(_)) => {}
+                _ => return Err(format!("{} type does not fit a {} table", ptype.label(), style.label())),
+            }
+            if end < start || *start < t.first_usable || *end > t.last_usable {
+                return Err("the partition lies outside the usable area of the disk".into());
+            }
+            if let Some(o) = t.entries.iter().find(|e| *start <= e.end && e.start <= *end) {
+                return Err(format!("it overlaps partition #{}", o.number));
+            }
+            if style == Style::Mbr && name.chars().count() > 0 {
+                return Err("MBR partitions cannot have names".into());
+            }
+            let number = t.next_number().ok_or("no free partition slots (MBR allows 4)")?;
+            t.entries.push(Entry {
+                number,
+                start: *start,
+                end: *end,
+                ptype: *ptype,
+                name: name.chars().take(36).collect(),
+                guid: match style {
+                    Style::Gpt if guid.iter().any(|&b| b != 0) => *guid,
+                    Style::Gpt => random_guid(),
+                    Style::Mbr => [0; 16],
+                },
+                attrs: 0,
+                bootable: false,
+            });
         }
         Op::Create { start, sectors, kind, name } => {
             let style = need_table()?;

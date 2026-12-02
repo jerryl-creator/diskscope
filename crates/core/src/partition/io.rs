@@ -278,7 +278,8 @@ fn chs(lba: u64) -> [u8; 3] {
 pub fn render(w: &mut Window, before: &Table, after: &Table) -> io::Result<()> {
     let ss = after.sector;
     let total_sectors = w.total / ss;
-    let fresh = before.style != after.style || before.disk_id != after.disk_id;
+    // A damaged (read-only) table is always rewritten from scratch.
+    let fresh = before.style != after.style || before.disk_id != after.disk_id || before.read_only.is_some();
     let gpt_span = 1 + (128 * 128u64).div_ceil(ss); // header + entries
 
     // Clear the other style's leftovers so no tool sees a stale table.
@@ -397,12 +398,6 @@ pub fn write_backup(target: &Target, w: &Window) -> io::Result<PathBuf> {
         .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
         .collect();
     let ts = now();
-    let mut path = dir.join(format!("{stem}-{ts}.ptbak"));
-    let mut n = 1;
-    while path.exists() {
-        path = dir.join(format!("{stem}-{ts}-{n}.ptbak"));
-        n += 1;
-    }
     let mut out = Vec::new();
     out.extend_from_slice(MAGIC);
     out.extend_from_slice(&w.total.to_le_bytes());
@@ -417,10 +412,20 @@ pub fn write_backup(target: &Target, w: &Window) -> io::Result<PathBuf> {
         out.extend_from_slice(&(buf.len() as u64).to_le_bytes());
         out.extend_from_slice(buf);
     }
-    let mut f = OpenOptions::new().write(true).create_new(true).open(&path)?;
-    f.write_all(&out)?;
-    f.sync_all()?;
-    Ok(path)
+    // create_new: never overwrite a backup; pick the next free name.
+    let mut n = 0;
+    loop {
+        let path = if n == 0 { dir.join(format!("{stem}-{ts}.ptbak")) } else { dir.join(format!("{stem}-{ts}-{n}.ptbak")) };
+        match OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(mut f) => {
+                f.write_all(&out)?;
+                f.sync_all()?;
+                return Ok(path);
+            }
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists && n < 1000 => n += 1,
+            Err(e) => return Err(e),
+        }
+    }
 }
 
 #[derive(Debug, Clone)]

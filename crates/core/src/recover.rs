@@ -1,0 +1,796 @@
+//! File recovery from NTFS volumes, read-only.
+//!
+//! Deleting a file on NTFS only marks its MFT record as free and its
+//! clusters as unused; the record keeps the name, folder, size and the
+//! list of clusters (data runs) until something reuses it. This module:
+//!
+//! * lists every file the MFT still describes, deleted or not (copying
+//!   existing files off a volume that no longer mounts is useful too);
+//! * rates each deleted file by checking its clusters against the volume
+//!   bitmap: clusters now in use by something else are overwritten;
+//! * copies chosen files to a folder on a *different* drive, filling
+//!   unreadable or overwritten parts with zeros and reporting them.
+//!
+//! The source volume is never written. On SSDs with TRIM, freed clusters
+//! read back as zeros soon after deletion; the UI warns about that.
+
+use crate::drives::Disk;
+use crate::fsprobe::{self, Fs};
+use crate::ntfs::{self, REF_MASK, ROOT, attributes, filetime, fixup, resident_value, u16_at, u64_at};
+use crate::rawio::{Slice, Volume};
+use crate::units::human;
+use std::io;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Condition {
+    /// All data is still where the record says.
+    Good,
+    /// Some clusters were reused; the percentage is overwritten.
+    Partial(u8),
+    Overwritten,
+    Empty,
+    /// The cluster list is incomplete (heavily fragmented file).
+    Incomplete,
+    Unsupported(&'static str),
+}
+
+impl Condition {
+    pub fn label(self) -> String {
+        match self {
+            Condition::Good => "Good".into(),
+            Condition::Partial(p) => format!("Partly overwritten ({p}%)"),
+            Condition::Overwritten => "Overwritten".into(),
+            Condition::Empty => "Empty".into(),
+            Condition::Incomplete => "Incomplete".into(),
+            Condition::Unsupported(w) => format!("Not supported ({w})"),
+        }
+    }
+    pub fn recoverable(self) -> bool {
+        matches!(self, Condition::Good | Condition::Partial(_) | Condition::Empty)
+    }
+    /// 0 best … 4 worst, for sorting.
+    pub fn rank(self) -> u8 {
+        match self {
+            Condition::Good => 0,
+            Condition::Empty => 1,
+            Condition::Partial(_) => 2,
+            Condition::Incomplete | Condition::Unsupported(_) => 3,
+            Condition::Overwritten => 4,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Run {
+    /// None = sparse (reads as zeros).
+    lcn: Option<u64>,
+    clusters: u64,
+}
+
+#[derive(Debug, Clone)]
+enum Data {
+    Resident(Vec<u8>),
+    Runs(Vec<Run>),
+    Missing,
+}
+
+#[derive(Debug, Clone)]
+pub struct Item {
+    pub record: u64,
+    pub name: String,
+    /// Folder path from the volume root, `/`-separated.
+    pub folder: String,
+    pub size: u64,
+    pub modified: u32,
+    pub deleted: bool,
+    pub condition: Condition,
+    data: Data,
+}
+
+impl Item {
+    pub fn path(&self) -> String {
+        let sep = std::path::MAIN_SEPARATOR.to_string();
+        if self.folder.is_empty() { self.name.clone() } else { format!("{}{sep}{}", self.folder.replace('/', &sep), self.name) }
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Listing {
+    pub items: Vec<Item>,
+    pub cluster: u64,
+    pub deleted: usize,
+    /// Why the bitmap could not be read (conditions are then unknown).
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+struct DataAttr {
+    start_vcn: u64,
+    last_vcn: u64,
+    size: Option<u64>,
+    resident: Option<Vec<u8>>,
+    runs: Vec<Run>,
+    flags: u16,
+}
+
+#[derive(Debug, Clone, Default)]
+struct Rec {
+    used: bool,
+    in_use: bool,
+    is_dir: bool,
+    seq: u16,
+    name: Option<String>,
+    dos: bool,
+    parent: u64,
+    modified: u32,
+    data: Vec<DataAttr>,
+}
+
+/// Data runs including sparse ones.
+fn runs_with_holes(a: &[u8]) -> io::Result<Vec<Run>> {
+    let mut p = u16_at(a, 0x20).ok_or_else(|| ntfs::bad("bad data runs"))? as usize;
+    let mut lcn: i64 = 0;
+    let mut out = Vec::new();
+    while let Some(&h) = a.get(p) {
+        if h == 0 {
+            break;
+        }
+        let (nl, no) = ((h & 0x0F) as usize, (h >> 4) as usize);
+        if nl == 0 || nl > 8 || no > 8 || p + 1 + nl + no > a.len() {
+            return Err(ntfs::bad("bad data run"));
+        }
+        let mut len: u64 = 0;
+        for i in 0..nl {
+            len |= (a[p + 1 + i] as u64) << (8 * i);
+        }
+        if no == 0 {
+            out.push(Run { lcn: None, clusters: len });
+        } else {
+            let mut delta: i64 = 0;
+            for i in 0..no {
+                delta |= (a[p + 1 + nl + i] as i64) << (8 * i);
+            }
+            if a[p + nl + no] & 0x80 != 0 && no < 8 {
+                delta |= -1i64 << (8 * no);
+            }
+            lcn += delta;
+            if lcn < 0 {
+                return Err(ntfs::bad("negative cluster in data run"));
+            }
+            out.push(Run { lcn: Some(lcn as u64), clusters: len });
+        }
+        p += 1 + nl + no;
+    }
+    Ok(out)
+}
+
+fn parse_record(rec: &mut [u8], recno: u64, sector: usize, recs: &mut Vec<Rec>) {
+    if !fixup(rec, sector) {
+        return;
+    }
+    let flags = u16_at(rec, 0x16).unwrap_or(0);
+    let base = u64_at(rec, 0x20).unwrap_or(0) & REF_MASK;
+    let target = if base != 0 { base } else { recno } as usize;
+    if target > recno as usize + (1 << 24) {
+        return;
+    }
+    if target >= recs.len() {
+        recs.resize(target + 1, Rec::default());
+    }
+    let r = &mut recs[target];
+    if base == 0 {
+        r.used = true;
+        r.in_use = flags & 1 != 0;
+        r.is_dir = flags & 2 != 0;
+        r.seq = u16_at(rec, 0x10).unwrap_or(0);
+    }
+    for (ty, nonres, name_len, a) in attributes(rec) {
+        match ty {
+            0x10 if !nonres && base == 0 => {
+                if let Some(t) = resident_value(a).and_then(|v| u64_at(v, 0x08)) {
+                    r.modified = filetime(t);
+                }
+            }
+            0x30 if !nonres => {
+                let Some(v) = resident_value(a) else { continue };
+                let (Some(parent), Some(&n), Some(&ns)) = (u64_at(v, 0), v.get(0x40), v.get(0x41)) else { continue };
+                let is_dos = ns == 2;
+                if r.name.is_some() && (is_dos || !r.dos) {
+                    continue;
+                }
+                let Some(raw) = v.get(0x42..0x42 + 2 * n as usize) else { continue };
+                let units: Vec<u16> = raw.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
+                r.name = Some(String::from_utf16_lossy(&units));
+                r.dos = is_dos;
+                r.parent = parent;
+            }
+            0x80 if name_len == 0 => {
+                let aflags = u16_at(a, 0x0C).unwrap_or(0);
+                if nonres {
+                    let Ok(runs) = runs_with_holes(a) else { continue };
+                    let start_vcn = u64_at(a, 0x10).unwrap_or(0);
+                    r.data.push(DataAttr {
+                        start_vcn,
+                        last_vcn: u64_at(a, 0x18).unwrap_or(0),
+                        size: (start_vcn == 0).then(|| u64_at(a, 0x30).unwrap_or(0)),
+                        resident: None,
+                        runs,
+                        flags: aflags,
+                    });
+                } else if let Some(v) = resident_value(a) {
+                    r.data.push(DataAttr { start_vcn: 0, last_vcn: 0, size: Some(v.len() as u64), resident: Some(v.to_vec()), runs: Vec::new(), flags: aflags });
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Combines the $DATA pieces of a file into one cluster list.
+fn assemble(r: &Rec, cluster: u64) -> (u64, Data, Option<&'static str>) {
+    let mut parts = r.data.clone();
+    if let Some(res) = parts.iter().find(|d| d.resident.is_some()) {
+        return (res.size.unwrap_or(0), Data::Resident(res.resident.clone().unwrap()), None);
+    }
+    parts.sort_by_key(|d| d.start_vcn);
+    let Some(first) = parts.first().filter(|d| d.start_vcn == 0) else {
+        return (0, Data::Missing, None);
+    };
+    let size = first.size.unwrap_or(0);
+    let unsupported = if parts.iter().any(|d| d.flags & 0x4000 != 0) {
+        Some("encrypted")
+    } else if parts.iter().any(|d| d.flags & 0x00FF != 0) {
+        Some("compressed")
+    } else {
+        None
+    };
+    let mut runs = Vec::new();
+    let mut next_vcn = 0;
+    for d in &parts {
+        if d.start_vcn != next_vcn {
+            break; // a piece is missing
+        }
+        runs.extend(d.runs.iter().copied());
+        next_vcn = d.last_vcn + 1;
+    }
+    let have: u64 = runs.iter().map(|r| r.clusters).sum();
+    if have < size.div_ceil(cluster) {
+        return (size, Data::Missing, unsupported);
+    }
+    (size, Data::Runs(runs), unsupported)
+}
+
+fn bit(bitmap: &[u8], c: u64) -> Option<bool> {
+    bitmap.get((c / 8) as usize).map(|b| b & (1 << (c % 8)) != 0)
+}
+
+/// Folder path of `parent_ref`, following parents up to the root.
+fn folder_of(recs: &[Rec], mut parent_ref: u64) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    for _ in 0..64 {
+        let idx = parent_ref & REF_MASK;
+        if idx == ROOT {
+            break;
+        }
+        let seq = (parent_ref >> 48) as u16;
+        let Some(r) = recs.get(idx as usize).filter(|r| r.used && r.is_dir && r.name.is_some()) else {
+            parts.push(format!("(lost folder {idx})"));
+            break;
+        };
+        // A reused record no longer belongs to this file's folder.
+        let same = r.seq == 0 || seq == 0 || r.seq == seq || (!r.in_use && r.seq == seq.wrapping_add(1));
+        if !same {
+            parts.push(format!("(lost folder {idx})"));
+            break;
+        }
+        parts.push(r.name.clone().unwrap());
+        parent_ref = r.parent;
+    }
+    parts.reverse();
+    parts.join("/")
+}
+
+/// Lists the files described by the MFT. `progress(done, total)` returns
+/// false to cancel.
+pub fn list(vol: &(impl Volume + ?Sized), mut progress: impl FnMut(u64, u64) -> bool) -> io::Result<Listing> {
+    let mut boot = [0u8; 512];
+    vol.read_at(0, &mut boot)?;
+    let b = ntfs::parse_boot(&boot)?;
+    let total_records = {
+        // Estimate for progress: the MFT record count is in record 0.
+        let mut rec0 = vec![0u8; b.record];
+        vol.read_at(b.mft_lcn * b.cluster, &mut rec0)?;
+        if fixup(&mut rec0, b.sector) {
+            attributes(&rec0)
+                .find(|(ty, nonres, nl, _)| *ty == 0x80 && *nonres && *nl == 0)
+                .and_then(|(_, _, _, a)| u64_at(a, 0x30))
+                .map_or(0, |bytes| bytes / b.record as u64)
+        } else {
+            0
+        }
+    };
+    let mut recs: Vec<Rec> = Vec::new();
+    ntfs::walk_mft(vol, |n| progress(n, total_records), |recno, rec| parse_record(rec, recno, b.sector, &mut recs))?;
+
+    // Volume bitmap ($Bitmap, record 6): which clusters are in use.
+    let mut note = None;
+    let bitmap = recs.get(6).map(|r| assemble(r, b.cluster)).and_then(|(size, data, _)| match data {
+        Data::Runs(runs) => {
+            let mut out = Vec::with_capacity(size as usize);
+            for run in runs {
+                let len = (run.clusters * b.cluster) as usize;
+                let mut buf = vec![0u8; len];
+                if let Some(lcn) = run.lcn
+                    && vol.read_at(lcn * b.cluster, &mut buf).is_err()
+                {
+                    return None;
+                }
+                out.extend_from_slice(&buf);
+            }
+            out.truncate(size as usize);
+            Some(out)
+        }
+        Data::Resident(v) => Some(v),
+        Data::Missing => None,
+    });
+    if bitmap.is_none() {
+        note = Some("The volume bitmap could not be read, so it is unknown whether deleted files were overwritten.".into());
+    }
+
+    let mut items = Vec::new();
+    for (recno, r) in recs.iter().enumerate() {
+        let recno = recno as u64;
+        if !r.used || r.is_dir || recno < 16 {
+            continue;
+        }
+        let Some(name) = &r.name else { continue };
+        let parent = r.parent & REF_MASK;
+        if name.starts_with('$') && (parent == ROOT || parent == 11) {
+            continue; // NTFS metadata files
+        }
+        let (size, data, unsupported) = assemble(r, b.cluster);
+        let condition = if let Some(u) = unsupported {
+            Condition::Unsupported(u)
+        } else if size == 0 {
+            Condition::Empty
+        } else {
+            match &data {
+                Data::Missing => Condition::Incomplete,
+                Data::Resident(_) => Condition::Good,
+                Data::Runs(runs) if !r.in_use => match &bitmap {
+                    None => Condition::Good,
+                    Some(bm) => {
+                        let (mut used, mut all) = (0u64, 0u64);
+                        let mut left = size.div_ceil(b.cluster);
+                        for run in runs {
+                            let n = run.clusters.min(left);
+                            left -= n;
+                            if let Some(lcn) = run.lcn {
+                                all += n;
+                                used += (lcn..lcn + n).filter(|&c| bit(bm, c).unwrap_or(true)).count() as u64;
+                            }
+                        }
+                        if used == 0 {
+                            Condition::Good
+                        } else if used >= all {
+                            Condition::Overwritten
+                        } else {
+                            Condition::Partial(((used * 100 / all) as u8).max(1))
+                        }
+                    }
+                },
+                Data::Runs(_) => Condition::Good,
+            }
+        };
+        items.push(Item {
+            record: recno,
+            name: name.clone(),
+            folder: folder_of(&recs, r.parent),
+            size,
+            modified: r.modified,
+            deleted: !r.in_use,
+            condition,
+            data,
+        });
+    }
+    let deleted = items.iter().filter(|i| i.deleted).count();
+    Ok(Listing { items, cluster: b.cluster, deleted, note })
+}
+
+// ------------------------------------------------------------------ recovery
+
+/// Replaces characters Windows does not allow and reserved names.
+pub fn safe_name(s: &str) -> String {
+    let mut out: String = s
+        .chars()
+        .map(|c| if c.is_control() || "<>:\"/\\|?*".contains(c) { '_' } else { c })
+        .collect();
+    while out.ends_with('.') || out.ends_with(' ') {
+        out.pop();
+    }
+    let stem = out.split('.').next().unwrap_or("").to_ascii_uppercase();
+    let reserved = ["CON", "PRN", "AUX", "NUL"].contains(&stem.as_str())
+        || ((stem.starts_with("COM") || stem.starts_with("LPT")) && stem.len() == 4 && stem.as_bytes()[3].is_ascii_digit());
+    if reserved {
+        out.insert(0, '_');
+    }
+    if out.is_empty() || out == ".." {
+        out = "_".into();
+    }
+    out
+}
+
+/// `path`, or `path (2)`, `path (3)`… if it exists.
+fn unique(path: PathBuf) -> PathBuf {
+    if !path.exists() {
+        return path;
+    }
+    let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let ext = path.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    for n in 2.. {
+        let p = path.with_file_name(format!("{stem} ({n}){ext}"));
+        if !p.exists() {
+            return p;
+        }
+    }
+    unreachable!()
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Outcome {
+    pub saved: usize,
+    pub bytes: u64,
+    /// Files with parts that could not be read (filled with zeros).
+    pub partial: Vec<String>,
+    pub failed: Vec<String>,
+    pub dest: PathBuf,
+}
+
+impl Outcome {
+    pub fn summary(&self) -> String {
+        let mut s = format!("Recovered {} file(s), {}, to {}", self.saved, human(self.bytes), self.dest.display());
+        if !self.partial.is_empty() {
+            s.push_str(&format!(" · {} with damaged parts", self.partial.len()));
+        }
+        if !self.failed.is_empty() {
+            s.push_str(&format!(" · {} failed", self.failed.len()));
+        }
+        s
+    }
+}
+
+/// Copies `picks` (indices into `listing.items`) below `dest`, keeping
+/// their folders. `progress(bytes done)` returns false to cancel.
+pub fn recover(
+    vol: &(impl Volume + ?Sized),
+    listing: &Listing,
+    picks: &[usize],
+    dest: &Path,
+    mut progress: impl FnMut(u64) -> bool,
+) -> io::Result<Outcome> {
+    std::fs::create_dir_all(dest)?;
+    let mut out = Outcome { dest: dest.to_path_buf(), ..Default::default() };
+    let c = listing.cluster;
+    let mut buf = vec![0u8; 4 << 20];
+    for &i in picks {
+        let Some(item) = listing.items.get(i) else { continue };
+        let mut dir = dest.to_path_buf();
+        for part in item.folder.split('/').filter(|p| !p.is_empty()) {
+            dir.push(safe_name(part));
+        }
+        let r = (|| -> io::Result<bool> {
+            std::fs::create_dir_all(&dir)?;
+            let path = unique(dir.join(safe_name(&item.name)));
+            let f = std::fs::File::create(&path)?;
+            let mut damaged = false;
+            match &item.data {
+                Data::Resident(v) => crate::rawio::write_all_at(&f, &v[..v.len().min(item.size as usize)], 0)?,
+                Data::Missing => return Err(io::Error::other("its cluster list is incomplete")),
+                Data::Runs(runs) => {
+                    let mut pos = 0u64;
+                    for run in runs {
+                        if pos >= item.size {
+                            break;
+                        }
+                        let run_bytes = (run.clusters * c).min(item.size - pos);
+                        let Some(lcn) = run.lcn else {
+                            pos += run_bytes;
+                            continue;
+                        };
+                        let mut done = 0;
+                        while done < run_bytes {
+                            if !progress(out.bytes + pos + done) {
+                                return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
+                            }
+                            let n = (run_bytes - done).min(buf.len() as u64) as usize;
+                            let src = lcn * c + done;
+                            // Read whole clusters; keep only what belongs to the file.
+                            let whole = (n as u64).div_ceil(c) * c;
+                            let chunk = &mut buf[..whole as usize];
+                            if vol.read_at(src, chunk).is_err() {
+                                // Cluster by cluster, zeros where unreadable.
+                                for k in 0..whole / c {
+                                    let part = &mut chunk[(k * c) as usize..((k + 1) * c) as usize];
+                                    if vol.read_at(src + k * c, part).is_err() {
+                                        part.fill(0);
+                                        damaged = true;
+                                    }
+                                }
+                            }
+                            crate::rawio::write_all_at(&f, &chunk[..n], pos + done)?;
+                            done += n as u64;
+                        }
+                        pos += run_bytes;
+                    }
+                }
+            }
+            f.set_len(item.size)?;
+            if item.modified != 0 {
+                let _ = f.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(item.modified as u64));
+            }
+            Ok(damaged || matches!(item.condition, Condition::Partial(_)))
+        })();
+        match r {
+            Ok(damaged) => {
+                out.saved += 1;
+                out.bytes += item.size;
+                if damaged {
+                    out.partial.push(item.path());
+                }
+            }
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => return Ok(out),
+            Err(e) => out.failed.push(format!("{}: {e}", item.path())),
+        }
+    }
+    Ok(out)
+}
+
+// ------------------------------------------------------------------ sources
+
+/// An NTFS volume to recover from: a partition of a disk or disk image.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Source {
+    /// Disk or image file to open.
+    pub path: String,
+    pub offset: u64,
+    pub len: u64,
+    pub label: String,
+    /// Disk name, for the "not onto the same disk" check.
+    pub disk: Option<String>,
+    /// Solid-state disk (TRIM makes deleted data unrecoverable).
+    pub ssd: bool,
+}
+
+impl Source {
+    /// Opens the volume for reading.
+    pub fn open(&self) -> io::Result<std::fs::File> {
+        crate::rawio::open_read(&self.path)
+    }
+}
+
+/// Runs `f` on the source volume.
+pub fn with_volume<T>(src: &Source, f: impl FnOnce(&Slice<'_, std::fs::File>) -> io::Result<T>) -> io::Result<T> {
+    let file = src.open()?;
+    let vol = Slice { inner: &file, offset: src.offset, len: src.len };
+    f(&vol)
+}
+
+/// NTFS partitions on the listed disks. Unmounted partitions are probed,
+/// which needs admin rights; mounted ones are known from the OS.
+pub fn sources(disks: &[Disk]) -> Vec<Source> {
+    let mut out = Vec::new();
+    for d in disks {
+        let file = crate::rawio::open_read(&d.path).ok();
+        for p in &d.partitions {
+            let os_ntfs = p.fs.as_deref().is_some_and(|f| matches!(f.to_lowercase().as_str(), "ntfs" | "ntfs3" | "fuseblk"));
+            let probed = file.as_ref().and_then(|f| fsprobe::probe(f, p.start)).map(|x| x.fs);
+            let is_ntfs = probed == Some(Fs::Ntfs) || (probed.is_none() && os_ntfs && p.fs.as_deref() != Some("fuseblk"));
+            if !is_ntfs {
+                continue;
+            }
+            let at = p.mount.as_ref().map_or(String::new(), |m| format!(" ({m})"));
+            out.push(Source {
+                path: d.path.clone(),
+                offset: p.start,
+                len: p.size,
+                label: format!("{}{at} · {} · {}", p.name, human(p.size), d.model),
+                disk: Some(d.name.clone()),
+                ssd: d.rotational == Some(false) || d.bus == crate::drives::Bus::Nvme,
+            });
+        }
+    }
+    out
+}
+
+/// NTFS volumes inside a disk image (or a partition image).
+pub fn sources_in_image(path: &Path) -> io::Result<Vec<Source>> {
+    let file = crate::rawio::open_read(&path.to_string_lossy())?;
+    let len = file.metadata()?.len();
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut out = Vec::new();
+    let mk = |offset: u64, size: u64, what: String| Source {
+        path: path.to_string_lossy().into_owned(),
+        offset,
+        len: size,
+        label: format!("{name} · {what} · {}", human(size)),
+        disk: None,
+        ssd: false,
+    };
+    if fsprobe::probe(&file, 0).is_some_and(|p| p.fs == Fs::Ntfs) {
+        out.push(mk(0, len, "whole image".into()));
+        return Ok(out);
+    }
+    if let Ok(t) = crate::partition::Target::image(path)
+        && let Ok(table) = crate::partition::io::read_table(&t)
+    {
+        for e in &table.entries {
+            let start = e.start * table.sector;
+            if fsprobe::probe(&file, start).is_some_and(|p| p.fs == Fs::Ntfs) {
+                out.push(mk(start, e.sectors() * table.sector, format!("partition {}", e.number)));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Reasons not to recover into `dest`.
+pub fn dest_problems(dest: &Path, src: &Source, need: u64, disks: &[Disk]) -> Vec<String> {
+    let mut out = Vec::new();
+    if dest.as_os_str().is_empty() {
+        out.push("choose a folder to save the recovered files in".into());
+        return out;
+    }
+    let existing = dest.ancestors().find(|a| a.is_dir());
+    let Some(existing) = existing else {
+        out.push("that folder's drive does not exist".into());
+        return out;
+    };
+    if let (Some((d, _)), Some(sd)) = (crate::imaging::disk_of_path(existing, disks), &src.disk)
+        && &d.name == sd
+    {
+        out.push(format!(
+            "{} is on {sd}, the disk you are recovering from. Saving there can overwrite the very files you want back: choose another drive (a USB stick or external disk).",
+            dest.display()
+        ));
+    }
+    if let Ok((_, free)) = crate::drives::fs_space(existing)
+        && free < need
+    {
+        out.push(format!("not enough free space: {} needed, {} free", human(need), human(free)));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ntfs::tests::{CLUSTER, DIR, FILE, RECORD, file_name, nonresident_data, put16, put64, record, resident, std_info};
+
+    /// Sparse data attribute: a hole of one cluster, then one cluster.
+    fn sparse_data(real: u64, lcn: u8) -> Vec<u8> {
+        let enc = [0x01u8, 0x01, 0x11, 0x01, lcn, 0x00];
+        let len = (0x40 + enc.len()).div_ceil(8) * 8;
+        let mut a = vec![0u8; len];
+        a[0..4].copy_from_slice(&0x80u32.to_le_bytes());
+        a[4..8].copy_from_slice(&(len as u32).to_le_bytes());
+        a[8] = 1;
+        put64(&mut a, 0x18, 1); // last VCN
+        put16(&mut a, 0x20, 0x40);
+        put64(&mut a, 0x28, 2 * CLUSTER as u64);
+        put64(&mut a, 0x30, real);
+        put64(&mut a, 0x38, real);
+        a[0x40..0x40 + enc.len()].copy_from_slice(&enc);
+        a
+    }
+
+    fn volume() -> Vec<u8> {
+        let records = 32;
+        let mut recs: Vec<Vec<u8>> = vec![vec![0u8; RECORD]; records];
+        recs[0] = record(FILE, 0, &[file_name(5, "$MFT", 3), nonresident_data(0, (records * RECORD) as u64, &[(4, 8)])]);
+        recs[5] = record(DIR, 0, &[file_name(5, ".", 3)]);
+        recs[6] = record(FILE, 0, &[file_name(5, "$Bitmap", 3), nonresident_data(0, 8, &[(12, 1)])]);
+        recs[16] = record(DIR, 0, &[file_name(5, "Docs", 1)]);
+        // Deleted, clusters 40-41 free: fully recoverable.
+        recs[17] = record(0, 0, &[std_info(1_700_000_000), file_name(16, "report.txt", 1), nonresident_data(0, 6000, &[(40, 2)])]);
+        // Deleted, cluster 44 reused by another file.
+        recs[18] = record(0, 0, &[file_name(16, "old.jpg", 1), nonresident_data(0, 4096, &[(44, 1)])]);
+        // Deleted folder with a deleted file inside.
+        recs[19] = record(2, 0, &[file_name(5, "Trip", 1)]);
+        recs[20] = record(0, 0, &[file_name(19, "pic.png", 1), resident(0x80, b"PNGDATA")]);
+        // Existing file.
+        recs[21] = record(FILE, 0, &[file_name(5, "keep.txt", 1), resident(0x80, b"kept")]);
+        // Deleted file whose folder record is gone.
+        recs[22] = record(0, 0, &[file_name(30, "orphan.bin", 1), resident(0x80, b"o")]);
+        // Deleted sparse file: hole, then cluster 46.
+        recs[23] = record(0, 0, &[file_name(5, "sparse.dat", 1), sparse_data(2 * CLUSTER as u64, 46)]);
+        // Deleted, one of two clusters reused.
+        recs[24] = record(0, 0, &[file_name(5, "half.mp4", 1), nonresident_data(0, 8192, &[(48, 2)])]);
+
+        let mut vol = vec![0u8; 64 * CLUSTER];
+        vol[3..11].copy_from_slice(b"NTFS    ");
+        put16(&mut vol, 0x0B, 512);
+        vol[0x0D] = (CLUSTER / 512) as u8;
+        put64(&mut vol, 0x28, (64 * CLUSTER / 512) as u64 - 1);
+        put64(&mut vol, 0x30, 4);
+        vol[0x40] = (-10i8) as u8;
+        vol[510] = 0x55;
+        vol[511] = 0xAA;
+        for (i, r) in recs.iter().enumerate() {
+            let at = 4 * CLUSTER + i * RECORD;
+            vol[at..at + RECORD].copy_from_slice(r);
+        }
+        // Bitmap: clusters 0-12 in use, 44 and 49 reused.
+        let bm = 12 * CLUSTER;
+        vol[bm] = 0xFF;
+        vol[bm + 1] = 0x1F;
+        vol[bm + 5] = 1 << (44 - 40);
+        vol[bm + 6] = 1 << (49 - 48);
+        // File contents.
+        for (k, b) in vol[40 * CLUSTER..40 * CLUSTER + 6000].iter_mut().enumerate() {
+            *b = (k % 200) as u8 + 1;
+        }
+        vol[46 * CLUSTER..47 * CLUSTER].fill(0xAB);
+        vol
+    }
+
+    #[test]
+    fn lists_deleted_files_with_condition_and_folder() {
+        let vol = volume();
+        let l = list(vol.as_slice(), |_, _| true).unwrap();
+        let get = |n: &str| l.items.iter().find(|i| i.name == n).unwrap_or_else(|| panic!("{n} missing"));
+        assert_eq!(get("report.txt").condition, Condition::Good);
+        assert_eq!(get("report.txt").folder, "Docs");
+        assert!(get("report.txt").deleted);
+        assert_eq!(get("report.txt").size, 6000);
+        assert_eq!(get("old.jpg").condition, Condition::Overwritten);
+        assert_eq!(get("pic.png").folder, "Trip", "deleted folders keep their name");
+        assert!(!get("keep.txt").deleted);
+        assert_eq!(get("orphan.bin").folder, "(lost folder 30)");
+        assert_eq!(get("sparse.dat").condition, Condition::Good);
+        assert_eq!(get("half.mp4").condition, Condition::Partial(50));
+        assert!(!l.items.iter().any(|i| i.name.starts_with('$')));
+        assert_eq!(l.deleted, l.items.iter().filter(|i| i.deleted).count());
+        assert!(l.note.is_none());
+    }
+
+    #[test]
+    fn recovers_files_byte_exact() {
+        let vol = volume();
+        let l = list(vol.as_slice(), |_, _| true).unwrap();
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../target/rectest-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let picks: Vec<usize> = l.items.iter().enumerate().filter(|(_, i)| i.condition.recoverable()).map(|(k, _)| k).collect();
+        let out = recover(vol.as_slice(), &l, &picks, &dir, |_| true).unwrap();
+        assert!(out.failed.is_empty(), "{:?}", out.failed);
+        let report = std::fs::read(dir.join("Docs").join("report.txt")).unwrap();
+        assert_eq!(report.len(), 6000);
+        assert_eq!(&report[..], &vol[40 * CLUSTER..40 * CLUSTER + 6000]);
+        assert_eq!(std::fs::read(dir.join("Trip").join("pic.png")).unwrap(), b"PNGDATA");
+        let sparse = std::fs::read(dir.join("sparse.dat")).unwrap();
+        assert!(sparse[..CLUSTER].iter().all(|&b| b == 0) && sparse[CLUSTER..].iter().all(|&b| b == 0xAB));
+        assert!(out.partial.iter().any(|p| p.ends_with("half.mp4")));
+        let modified = std::fs::metadata(dir.join("Docs").join("report.txt")).unwrap().modified().unwrap();
+        assert_eq!(modified.duration_since(std::time::UNIX_EPOCH).unwrap().as_secs(), 1_700_000_000);
+        // A second run does not overwrite: it adds " (2)".
+        recover(vol.as_slice(), &l, &picks[..1], &dir, |_| true).unwrap();
+        let first = &l.items[picks[0]];
+        let again = dir.join(first.folder.replace('/', std::path::MAIN_SEPARATOR_STR)).join(format!(
+            "{} (2){}",
+            Path::new(&first.name).file_stem().unwrap().to_string_lossy(),
+            Path::new(&first.name).extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default()
+        ));
+        assert!(again.exists(), "{}", again.display());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn names_are_made_safe() {
+        assert_eq!(safe_name("a:b?.txt"), "a_b_.txt");
+        assert_eq!(safe_name("CON.txt"), "_CON.txt");
+        assert_eq!(safe_name("trail. "), "trail");
+        assert_eq!(safe_name(".."), "_");
+        assert_eq!(safe_name("COM1"), "_COM1");
+        assert_eq!(safe_name("COMPUTER"), "COMPUTER");
+    }
+}

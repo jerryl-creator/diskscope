@@ -1,0 +1,254 @@
+//! Raw, read-only access to disks, partitions and image files.
+//!
+//! [`Volume`] is the one interface every reader in this crate uses (NTFS
+//! scan, deleted-file recovery, lost-partition scan, imaging), so each can
+//! be tested on byte arrays and run on a real disk or an image file alike.
+
+use std::fs::{File, OpenOptions};
+use std::io;
+
+/// Random-access source of bytes.
+pub trait Volume {
+    fn read_at(&self, off: u64, buf: &mut [u8]) -> io::Result<()>;
+}
+
+impl Volume for [u8] {
+    fn read_at(&self, off: u64, buf: &mut [u8]) -> io::Result<()> {
+        let off = usize::try_from(off).map_err(|_| io::Error::other("offset too large"))?;
+        let src = off
+            .checked_add(buf.len())
+            .and_then(|end| self.get(off..end))
+            .ok_or_else(|| io::Error::new(io::ErrorKind::UnexpectedEof, "read past end of volume"))?;
+        buf.copy_from_slice(src);
+        Ok(())
+    }
+}
+
+impl Volume for Vec<u8> {
+    fn read_at(&self, off: u64, buf: &mut [u8]) -> io::Result<()> {
+        self.as_slice().read_at(off, buf)
+    }
+}
+
+impl Volume for File {
+    fn read_at(&self, off: u64, buf: &mut [u8]) -> io::Result<()> {
+        read_exact_at(self, buf, off)
+    }
+}
+
+/// A window into another volume: a partition inside a disk or disk image.
+pub struct Slice<'a, V: Volume + ?Sized> {
+    pub inner: &'a V,
+    pub offset: u64,
+    pub len: u64,
+}
+
+impl<V: Volume + ?Sized> Volume for Slice<'_, V> {
+    fn read_at(&self, off: u64, buf: &mut [u8]) -> io::Result<()> {
+        if off.saturating_add(buf.len() as u64) > self.len {
+            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "read past end of partition"));
+        }
+        self.inner.read_at(self.offset + off, buf)
+    }
+}
+
+pub fn read_exact_at(f: &File, buf: &mut [u8], off: u64) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::FileExt::read_exact_at(f, buf, off)
+    }
+    #[cfg(windows)]
+    {
+        let mut done = 0;
+        while done < buf.len() {
+            let n = std::os::windows::fs::FileExt::seek_read(f, &mut buf[done..], off + done as u64)?;
+            if n == 0 {
+                return Err(io::ErrorKind::UnexpectedEof.into());
+            }
+            done += n;
+        }
+        Ok(())
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = (f, buf, off);
+        Err(io::ErrorKind::Unsupported.into())
+    }
+}
+
+pub fn write_all_at(f: &File, buf: &[u8], off: u64) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::FileExt::write_all_at(f, buf, off)
+    }
+    #[cfg(windows)]
+    {
+        let mut done = 0;
+        while done < buf.len() {
+            let n = std::os::windows::fs::FileExt::seek_write(f, &buf[done..], off + done as u64)?;
+            if n == 0 {
+                return Err(io::ErrorKind::WriteZero.into());
+            }
+            done += n;
+        }
+        Ok(())
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = (f, buf, off);
+        Err(io::ErrorKind::Unsupported.into())
+    }
+}
+
+/// Opens a disk, partition or image read-only, bypassing the OS cache
+/// (`O_DIRECT` / `FILE_FLAG_NO_BUFFERING`). Buffers passed to reads must
+/// be [`AlignedBuf`]s and lengths a multiple of the sector size.
+#[cfg(unix)]
+pub fn open_direct(path: &str) -> io::Result<File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    OpenOptions::new().read(true).custom_flags(libc::O_DIRECT).open(path)
+}
+
+#[cfg(windows)]
+pub fn open_direct(path: &str) -> io::Result<File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_FLAG_NO_BUFFERING: u32 = 0x2000_0000;
+    OpenOptions::new()
+        .read(true)
+        .share_mode(SHARE_READ_WRITE)
+        .custom_flags(FILE_FLAG_NO_BUFFERING)
+        .open(path)
+}
+
+#[cfg(not(any(unix, windows)))]
+pub fn open_direct(_: &str) -> io::Result<File> {
+    Err(io::ErrorKind::Unsupported.into())
+}
+
+/// FILE_SHARE_READ | FILE_SHARE_WRITE: lets other programs keep using
+/// the disk while it is read.
+#[cfg(windows)]
+pub const SHARE_READ_WRITE: u32 = 1 | 2;
+
+/// Opens a disk, partition or image read-only with normal caching. Works
+/// on any filesystem (tmpfs has no `O_DIRECT`).
+pub fn open_read(path: &str) -> io::Result<File> {
+    let mut o = OpenOptions::new();
+    o.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        o.share_mode(SHARE_READ_WRITE);
+    }
+    o.open(path).map_err(denied)
+}
+
+/// Adds the "run as admin" hint to permission errors.
+pub fn denied(e: io::Error) -> io::Error {
+    if e.kind() == io::ErrorKind::PermissionDenied {
+        io::Error::new(e.kind(), format!("permission denied ({})", crate::ELEVATE_HINT))
+    } else {
+        e
+    }
+}
+
+/// Size in bytes of a disk, partition or regular file.
+pub fn size_of_path(path: &str) -> io::Result<u64> {
+    let f = open_read(path)?;
+    let meta = f.metadata()?;
+    if meta.is_file() {
+        return Ok(meta.len());
+    }
+    #[cfg(unix)]
+    {
+        use std::io::Seek;
+        let mut f = f;
+        f.seek(io::SeekFrom::End(0))
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawHandle;
+        // IOCTL_DISK_GET_LENGTH_INFO
+        let out = crate::win::ioctl_raw(f.as_raw_handle() as _, 0x0007_405C, &[], 8)?;
+        Ok(crate::win::u64_at(&out, 0))
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = meta;
+        Err(io::ErrorKind::Unsupported.into())
+    }
+}
+
+/// Heap buffer with the alignment unbuffered I/O requires.
+pub struct AlignedBuf {
+    ptr: *mut u8,
+    layout: std::alloc::Layout,
+}
+
+// The buffer is plain owned memory.
+unsafe impl Send for AlignedBuf {}
+
+impl AlignedBuf {
+    pub fn new(len: usize, align: usize) -> Self {
+        let layout = std::alloc::Layout::from_size_align(len.max(1), align).expect("valid layout");
+        let ptr = unsafe { std::alloc::alloc_zeroed(layout) };
+        if ptr.is_null() {
+            std::alloc::handle_alloc_error(layout);
+        }
+        Self { ptr, layout }
+    }
+    pub fn bytes_mut(&mut self) -> &mut [u8] {
+        unsafe { std::slice::from_raw_parts_mut(self.ptr, self.layout.size()) }
+    }
+    pub fn bytes(&self) -> &[u8] {
+        unsafe { std::slice::from_raw_parts(self.ptr, self.layout.size()) }
+    }
+}
+
+impl Drop for AlignedBuf {
+    fn drop(&mut self) {
+        unsafe { std::alloc::dealloc(self.ptr, self.layout) }
+    }
+}
+
+pub fn u16_le(b: &[u8], o: usize) -> u16 {
+    b.get(o..o + 2).map_or(0, |s| u16::from_le_bytes(s.try_into().unwrap()))
+}
+pub fn u32_le(b: &[u8], o: usize) -> u32 {
+    b.get(o..o + 4).map_or(0, |s| u32::from_le_bytes(s.try_into().unwrap()))
+}
+pub fn u64_le(b: &[u8], o: usize) -> u64 {
+    b.get(o..o + 8).map_or(0, |s| u64::from_le_bytes(s.try_into().unwrap()))
+}
+pub fn u32_be(b: &[u8], o: usize) -> u32 {
+    b.get(o..o + 4).map_or(0, |s| u32::from_be_bytes(s.try_into().unwrap()))
+}
+pub fn u64_be(b: &[u8], o: usize) -> u64 {
+    b.get(o..o + 8).map_or(0, |s| u64::from_be_bytes(s.try_into().unwrap()))
+}
+
+/// Printable text from a fixed-size, space- or NUL-padded field.
+pub fn text(b: &[u8]) -> Option<String> {
+    let end = b.iter().position(|&c| c == 0).unwrap_or(b.len());
+    let s: String = String::from_utf8_lossy(&b[..end]).chars().filter(|c| !c.is_control()).collect();
+    let s = s.trim().to_string();
+    (!s.is_empty()).then_some(s)
+}
+
+/// Lowercase hex, optionally reversed (little-endian serial numbers).
+pub fn hex(b: &[u8], reverse: bool) -> String {
+    let mut v = b.to_vec();
+    if reverse {
+        v.reverse();
+    }
+    v.iter().map(|x| format!("{x:02X}")).collect()
+}
+
+/// Standard hyphenated UUID from 16 big-endian bytes.
+pub fn uuid_be(b: &[u8]) -> Option<String> {
+    let b: [u8; 16] = b.get(..16)?.try_into().ok()?;
+    if b.iter().all(|&x| x == 0) {
+        return None;
+    }
+    Some(uuid::Uuid::from_bytes(b).hyphenated().to_string())
+}
