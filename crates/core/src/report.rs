@@ -66,9 +66,8 @@ pub fn now_unix() -> u64 {
 
 /// Default place for a new report: Documents (or home), timestamped.
 pub fn default_path() -> PathBuf {
-    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
-    let docs = home.join("Documents");
-    let dir = if docs.is_dir() { docs } else { home };
+    // The user's Documents, also when running under sudo / pkexec.
+    let dir = crate::userdirs::documents();
     let stamp = utc(now_unix()).replace(' ', "-").replace(':', "");
     dir.join(format!("diskscope-report-{stamp}UTC.html"))
 }

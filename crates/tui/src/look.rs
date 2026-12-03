@@ -164,13 +164,8 @@ impl Look {
 
 /// `~/.config/diskscope/tui` (or `%APPDATA%\diskscope\tui`), one key=value per line.
 fn file() -> Option<PathBuf> {
-    #[cfg(windows)]
-    let base = std::env::var_os("APPDATA").map(PathBuf::from);
-    #[cfg(not(windows))]
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")));
-    base.map(|b| b.join("diskscope").join("tui"))
+    // The user's folder, also under sudo.
+    Some(diskscope_core::userdirs::config_dir().join("tui"))
 }
 
 /// The saved theme; with none saved, "No colour" when `NO_COLOR` is set.
@@ -187,13 +182,7 @@ pub fn load() -> Look {
 
 pub fn save(look: Look) {
     let Some(f) = file() else { return };
-    if let Some(dir) = f.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let tmp = f.with_extension("tmp");
-    if std::fs::write(&tmp, format!("theme={}\n", look.key())).is_ok() {
-        let _ = std::fs::rename(tmp, f);
-    }
+    let _ = diskscope_core::userdirs::write(&f, format!("theme={}\n", look.key()).as_bytes());
 }
 
 #[cfg(test)]

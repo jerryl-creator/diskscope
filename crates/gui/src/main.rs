@@ -4,7 +4,9 @@
 
 mod checks;
 mod details;
+mod elevation;
 mod files_view;
+mod history_view;
 mod icons;
 mod info;
 mod parts;
@@ -65,7 +67,7 @@ fn main() {
             let v = args.next();
             page = v.clone();
             tab = Some(match v.as_deref() {
-                Some("drive-info" | "storage-map") => Tab::Health,
+                Some("drive-info" | "storage-map" | "history") => Tab::Health,
                 Some("speed" | "verify" | "tests") => Tab::Surface,
                 Some("image" | "lost" | "files" | "report" | "assistant") => Tab::Recovery,
                 Some("usage") => Tab::Usage,
@@ -205,6 +207,7 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
             match s.page.as_deref() {
                 Some("drive-info") => app.health_page = HealthPage::Info,
                 Some("storage-map") => app.health_page = HealthPage::Map,
+                Some("history") => app.health_page = HealthPage::History,
                 Some("speed") => app.test_page = TestPage::Speed,
                 Some("verify") => app.test_page = TestPage::Verify,
                 Some("image") => app.recovery.page = recovery::Page::Image,
@@ -218,6 +221,8 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
                 app.disk_sel = app.first_non_system();
             }
             report::log(&format!("ready: {} disk(s)", app.disks.len()));
+            // Started by "Restart as administrator": tell the old window.
+            diskscope_core::elevate::signal_ready();
             Ok(Box::new(app))
         }),
     )
@@ -244,6 +249,7 @@ enum TestPage {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum HealthPage {
     Smart,
+    History,
     Info,
     Map,
 }
@@ -345,6 +351,9 @@ struct App {
     recovery: recovery::RecoveryUi,
     test_page: TestPage,
     checks: checks::ChecksUi,
+    history: history_view::HistoryUi,
+    /// "Restart as administrator" waiting for the new window.
+    elevating: Option<elevation::Elevating>,
 }
 
 /// Zoom range for the Appearance dialog and saved settings.
@@ -400,6 +409,8 @@ impl App {
             recovery: Default::default(),
             test_page: TestPage::Surface,
             checks: Default::default(),
+            history: Default::default(),
+            elevating: None,
         };
         app.path_input.clear();
         app.reload_disks();
@@ -418,7 +429,7 @@ impl App {
         let (tx, rx) = channel();
         std::thread::spawn(move || {
             for d in disks {
-                let r = smart::read(&d).map_err(|e| e.to_string());
+                let r = diskscope_core::history::read_smart(&d).map_err(|e| e.to_string());
                 if tx.send((d.name, r)).is_err() {
                     return;
                 }
@@ -638,7 +649,7 @@ impl App {
     fn load_health(&mut self, force: bool) {
         let Some(d) = self.disk().cloned() else { return };
         if force || !self.health.contains_key(&d.name) {
-            let r = smart::read(&d).map_err(|e| e.to_string());
+            let r = diskscope_core::history::read_smart(&d).map_err(|e| e.to_string());
             self.health.insert(d.name, r);
         }
     }
@@ -658,6 +669,7 @@ impl eframe::App for App {
         self.persist();
         self.sync_system_theme(ui.ctx());
         self.save_zoom(ui.ctx());
+        self.handle_elevation(ui.ctx());
         let busy = self.running.is_some()
             || self.health_pending > 0
             || self.surface.as_ref().is_some_and(|s| !s.is_finished())
@@ -792,14 +804,25 @@ impl App {
         let p = pal(ui);
         match diskscope_core::is_elevated() {
             Some(true) if with_text => theme::pill(ui, &format!("{} admin", icons::CROWN_SIMPLE), YELLOW),
-            Some(false) if with_text => theme::pill(ui, &format!("{} user", icons::USER_CIRCLE), p.weak),
+            Some(false) if with_text => {
+                theme::pill(ui, &format!("{} user", icons::USER_CIRCLE), p.weak);
+                if diskscope_core::elevate::available()
+                    && ui.link(RichText::new("Restart as admin").small()).on_hover_text("Health, surface scan, partitions and recovery need administrator rights").clicked()
+                {
+                    elevation::request();
+                }
+            }
             Some(true) => {
                 ui.label(RichText::new(icons::CROWN_SIMPLE).size(18.0).color(YELLOW))
                     .on_hover_text("Running as administrator");
             }
             Some(false) => {
-                ui.label(RichText::new(icons::USER_CIRCLE).size(18.0).color(p.weak))
-                    .on_hover_text("Running as a normal user: health, surface scan and partitions need admin");
+                let r = ui
+                    .add(egui::Label::new(RichText::new(icons::USER_CIRCLE).size(18.0).color(p.weak)).sense(Sense::click()))
+                    .on_hover_text("Running as a normal user: health, surface scan and partitions need admin. Click to restart as administrator.");
+                if r.clicked() && diskscope_core::elevate::available() {
+                    elevation::request();
+                }
             }
             None => {}
         }
@@ -881,15 +904,21 @@ impl App {
                 if item(ui, bottom - 98.0, false, icons::PALETTE, "Appearance", "appearance") {
                     appearance = true;
                 }
-                // Admin / user status.
-                let (icon, text, color) = match diskscope_core::is_elevated() {
-                    Some(true) => (icons::CROWN_SIMPLE, "Administrator", YELLOW),
-                    _ => (icons::USER_CIRCLE, "Normal user", p.weak),
-                };
-                let sy = bottom - 26.0;
-                painter.text(egui::pos2(cx, sy), Align2::CENTER_CENTER, icon, FontId::proportional(18.0), color);
-                if t > 0.05 {
-                    painter.text(egui::pos2(tx, sy), Align2::LEFT_CENTER, text, FontId::proportional(13.0), label_color(color));
+                // Admin / user status; as a user, a click restarts as admin.
+                if diskscope_core::is_elevated() == Some(false) && diskscope_core::elevate::available() {
+                    if item(ui, bottom - 48.0, false, icons::USER_CIRCLE, "Restart as admin", "elevate") {
+                        elevation::request();
+                    }
+                } else {
+                    let (icon, text, color) = match diskscope_core::is_elevated() {
+                        Some(true) => (icons::CROWN_SIMPLE, "Administrator", YELLOW),
+                        _ => (icons::USER_CIRCLE, "Normal user", p.weak),
+                    };
+                    let sy = bottom - 26.0;
+                    painter.text(egui::pos2(cx, sy), Align2::CENTER_CENTER, icon, FontId::proportional(18.0), color);
+                    if t > 0.05 {
+                        painter.text(egui::pos2(tx, sy), Align2::LEFT_CENTER, text, FontId::proportional(13.0), label_color(color));
+                    }
                 }
             });
 
@@ -1106,6 +1135,62 @@ impl App {
             self.path_input = dir.display().to_string();
             self.scan_path(dir);
         }
+    }
+
+    /// Starts a requested restart as administrator and follows it.
+    fn handle_elevation(&mut self, ctx: &egui::Context) {
+        if self.elevating.is_none()
+            && let Some(r) = elevation::Elevating::take_request(self.restart_args())
+        {
+            match r {
+                Ok(e) => self.elevating = Some(e),
+                Err(e) => self.toast(e),
+            }
+        }
+        let Some(e) = &mut self.elevating else { return };
+        match e.poll() {
+            elevation::Poll::Waiting => {
+                e.show(ctx);
+                ctx.request_repaint_after(Duration::from_millis(200));
+            }
+            elevation::Poll::Done => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            elevation::Poll::Failed(msg) => {
+                self.elevating = None;
+                self.toast(msg);
+            }
+        }
+    }
+
+    /// Command-line arguments that reopen this page (and folder).
+    fn restart_args(&self) -> Vec<String> {
+        let page = match self.tab {
+            Tab::Overview => "overview",
+            Tab::Usage => "usage",
+            Tab::Health => match self.health_page {
+                HealthPage::Smart => "health",
+                HealthPage::History => "history",
+                HealthPage::Info => "drive-info",
+                HealthPage::Map => "storage-map",
+            },
+            Tab::Surface => match self.test_page {
+                TestPage::Surface => "surface",
+                TestPage::Speed => "speed",
+                TestPage::Verify => "verify",
+            },
+            Tab::Partitions => "partitions",
+            Tab::Recovery => match self.recovery.page {
+                recovery::Page::Image => "image",
+                recovery::Page::Lost => "lost",
+                recovery::Page::Files => "files",
+                recovery::Page::Report => "report",
+                _ => "recovery",
+            },
+        };
+        let mut args = vec!["--tab".to_string(), page.to_string()];
+        if self.tree.is_some() && !self.root_path.as_os_str().is_empty() {
+            args.push(self.root_path.display().to_string());
+        }
+        args
     }
 
     /// While following the system, switches theme when its mode changes.
@@ -1821,6 +1906,7 @@ impl App {
             &mut self.health_page,
             &[
                 (HealthPage::Smart, icons::HEARTBEAT, "SMART"),
+                (HealthPage::History, icons::CHART_LINE_UP, "History"),
                 (HealthPage::Info, icons::IDENTIFICATION_CARD, "Drive info"),
                 (HealthPage::Map, icons::TREE_STRUCTURE, "Storage map"),
             ],
@@ -1829,6 +1915,10 @@ impl App {
         let Some(d) = self.disk().cloned() else { return };
         match self.health_page {
             HealthPage::Smart => {}
+            HealthPage::History => {
+                history_view::view(ui, &mut self.history, &d);
+                return;
+            }
             HealthPage::Info => {
                 let h = self.health.get(&d.name).and_then(|h| h.as_ref().ok()).cloned();
                 info::identity_view(ui, &mut self.info, &d, h.as_ref());
@@ -1843,6 +1933,7 @@ impl App {
             }
         }
         let d = &d;
+        let mut go_history = false;
         match self.health.get(&d.name) {
             None => {
                 ui.label(RichText::new("Not read yet.").color(p.weak));
@@ -1851,6 +1942,8 @@ impl App {
                 card(ui, |ui| {
                     ui.label(RichText::new(format!("{}  SMART unavailable", icons::LOCK_SIMPLE)).strong().color(YELLOW));
                     ui.label(RichText::new(e).color(p.weak));
+                    ui.add_space(6.0);
+                    elevation::button(ui);
                 });
             }
             Some(Ok(h)) => {
@@ -1872,6 +1965,21 @@ impl App {
                             }
                         });
                     });
+                    // Trends from the saved readings: a flat "Good" can hide
+                    // a counter that started rising.
+                    let (_, alerts) = self.history.data(d);
+                    if let Some(a) = alerts.first().cloned() {
+                        let more = alerts.len() - 1;
+                        ui.add_space(6.0);
+                        let (c, icon) = history_view::level_style(a.level);
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(RichText::new(format!("{icon}  Trend: {}", a.text)).color(c));
+                            let label = if more > 0 { format!("History (+{more} more)") } else { "History".into() };
+                            if ui.link(label).clicked() {
+                                go_history = true;
+                            }
+                        });
+                    }
                     ui.add_space(10.0);
                     egui::Grid::new("facts").num_columns(4).spacing([28.0, 8.0]).show(ui, |ui| {
                         for (k, (key, v)) in h.facts.iter().enumerate() {
@@ -1914,6 +2022,9 @@ impl App {
                     });
                 }
             }
+        }
+        if go_history {
+            self.health_page = HealthPage::History;
         }
     }
 

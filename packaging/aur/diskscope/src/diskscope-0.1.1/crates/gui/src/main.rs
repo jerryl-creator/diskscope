@@ -1,0 +1,2353 @@
+//! diskscope desktop app (egui).
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod checks;
+mod details;
+mod files_view;
+mod icons;
+mod info;
+mod parts;
+mod platform;
+mod recovery;
+mod report;
+mod settings;
+mod theme;
+mod treemap;
+mod widgets;
+
+use diskscope_core::surface::{self, Cell};
+use diskscope_core::units::human;
+use diskscope_core::{cleanup, drives, prealloc, scan, smart, trash, units};
+use std::collections::BTreeSet;
+use eframe::egui::{self, Align2, Color32, FontId, RichText, Sense, vec2};
+use theme::{GREEN, RED, YELLOW, card, pal};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::Ordering::Relaxed;
+use std::sync::mpsc::{Receiver, channel};
+use std::time::{Duration, Instant};
+
+/// Startup options from the command line.
+#[derive(Clone)]
+struct Startup {
+    /// Folder to scan at start; `None` opens the Overview.
+    root: Option<PathBuf>,
+    tab: Tab,
+    image: Option<PathBuf>,
+    theme: Option<theme::ThemeName>,
+    /// Sub-page from `--tab` (drive-info, storage-map, image, lost, files, report).
+    page: Option<String>,
+}
+
+fn main() {
+    report::install_panic_hook();
+    // diskscope-gui [PATH] [--tab usage|health|drive-info|storage-map|surface|partitions|
+    //                       tests|speed|verify|recovery|image|lost|files|report]
+    //               [--image FILE] [--renderer wgpu|glow]
+    //               [--theme midnight|graphite|frost|paper]
+    let mut root = None;
+    let mut tab = None;
+    let mut image = None;
+    let mut theme_pref = None;
+    let mut page = None;
+    let mut renderer = std::env::var("DISKSCOPE_RENDERER").ok();
+    let mut args = std::env::args().skip(1);
+    while let Some(a) = args.next() {
+        if a == "--theme" {
+            theme_pref = args.next().as_deref().and_then(theme::ThemeName::parse);
+        } else if a == "--image" {
+            image = args.next().map(PathBuf::from);
+        } else if a == "--renderer" {
+            renderer = args.next();
+        } else if a == "--tab" {
+            let v = args.next();
+            page = v.clone();
+            tab = Some(match v.as_deref() {
+                Some("drive-info" | "storage-map") => Tab::Health,
+                Some("speed" | "verify" | "tests") => Tab::Surface,
+                Some("image" | "lost" | "files" | "report" | "assistant") => Tab::Recovery,
+                Some("usage") => Tab::Usage,
+                Some("health") => Tab::Health,
+                Some("surface") => Tab::Surface,
+                Some("partitions") => Tab::Partitions,
+                Some("recovery") => Tab::Recovery,
+                _ => Tab::Overview,
+            });
+        } else {
+            root = Some(PathBuf::from(a));
+        }
+    }
+    let tab = tab.unwrap_or(if root.is_some() { Tab::Usage } else { Tab::Overview });
+    let forced = match renderer.as_deref() {
+        Some("glow" | "opengl" | "gl") => Some(eframe::Renderer::Glow),
+        Some("wgpu" | "dx12" | "vulkan") => Some(eframe::Renderer::Wgpu),
+        _ => None,
+    };
+    let s = Startup { root, tab, image, theme: theme_pref, page };
+    report::log(&format!("start: version {} root {:?}", env!("CARGO_PKG_VERSION"), s.root));
+
+    // Windows: OpenGL first (mature drivers, no shader compiler on the
+    // main thread), wgpu (DirectX 12 / Vulkan) second. Elsewhere wgpu first.
+    // If the previous launch died while starting a renderer, try the other
+    // one first.
+    let mut order = match forced {
+        Some(r) => vec![r],
+        None if cfg!(windows) => vec![eframe::Renderer::Glow, eframe::Renderer::Wgpu],
+        None => vec![eframe::Renderer::Wgpu, eframe::Renderer::Glow],
+    };
+    if let Some(dead) = report::crashed_renderer()
+        && forced.is_none()
+    {
+        report::log(&format!("previous launch died while starting {dead}; trying the other renderer first"));
+        order.sort_by_key(|r| format!("{r:?}") == dead);
+    }
+    let mut errors = Vec::new();
+    for r in order {
+        report::log(&format!("trying renderer {r:?}"));
+        report::set_state(&format!("trying:{r:?}"));
+        match run(&s, r) {
+            Ok(()) => {
+                report::log("exited normally");
+                return;
+            }
+            Err(e) => {
+                report::set_state(&format!("failed:{r:?}"));
+                report::log(&format!("renderer {r:?} failed: {e}"));
+                errors.push(format!("{r:?}: {e}"));
+            }
+        }
+    }
+    report::fatal(&format!(
+        "diskscope could not open its window.\n\n{}\n\nThis usually means the graphics driver is missing or too old. \
+         Updating the GPU driver normally fixes it.\n\nLog: {}",
+        errors.join("\n"),
+        report::log_path().display()
+    ));
+}
+
+fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
+    let options = eframe::NativeOptions {
+        renderer,
+        viewport: egui::ViewportBuilder::default()
+            .with_title("diskscope")
+            .with_app_id("diskscope")
+            .with_icon(std::sync::Arc::new(
+                eframe::icon_data::from_png_bytes(include_bytes!("../../../packaging/diskscope-256.png"))
+                    .expect("bundled icon is a valid PNG"),
+            ))
+            .with_inner_size([1120.0, 720.0])
+            .with_min_inner_size([640.0, 400.0]),
+        ..Default::default()
+    };
+    let s = s.clone();
+    eframe::run_native(
+        "diskscope",
+        options,
+        Box::new(move |cc| {
+            report::log(&format!("window created ({renderer:?})"));
+            report::set_state(&format!("ok:{renderer:?}"));
+            theme::install(&cc.egui_ctx);
+            let saved = settings::Settings::load();
+            if let Some(c) = saved.accent.as_deref().and_then(theme::from_hex) {
+                theme::set_accent(&cc.egui_ctx, Some(c));
+            }
+            if let Some(z) = saved.zoom.as_deref().and_then(|z| z.parse::<f32>().ok()) {
+                cc.egui_ctx.set_zoom_factor(z.clamp(ZOOM_MIN, ZOOM_MAX));
+            }
+            let mut app = App::new(s.root);
+            app.zoom_seen = cc.egui_ctx.zoom_factor();
+            app.theme_dark = saved.theme_dark.filter(|t| t.palette().dark).unwrap_or(theme::ThemeName::Aurora);
+            app.theme_light = saved.theme_light.filter(|t| !t.palette().dark).unwrap_or(theme::ThemeName::Paper);
+            // First run (nothing saved) follows the system; --theme wins for this run.
+            app.follow_system = s.theme.is_none()
+                && match saved.follow_system.as_deref() {
+                    Some(v) => v == "on",
+                    None => saved.theme.is_none(),
+                };
+            if app.follow_system {
+                app.sync_system_theme(&cc.egui_ctx);
+            } else {
+                theme::apply(&cc.egui_ctx, s.theme.or(saved.theme).unwrap_or(theme::ThemeName::Aurora));
+            }
+            app.sidebar = match saved.sidebar.as_deref() {
+                Some("full") => Sidebar::Full,
+                Some("top") => Sidebar::Top,
+                _ => Sidebar::Rail,
+            };
+            app.details = saved.details.as_deref() != Some("off");
+            theme::set_density(&cc.egui_ctx, saved.density.as_deref() == Some("compact"));
+            match saved.usage_mode.as_deref() {
+                Some("list") => app.usage_mode = UsageMode::List,
+                Some("files") => app.usage_mode = UsageMode::Files,
+                _ => {}
+            }
+            if app.path_input.is_empty()
+                && let Some(p) = &saved.last_path
+            {
+                app.path_input = p.clone();
+            }
+            // A scan started from the command line already set last_path.
+            let started = app.settings.last_path.take();
+            app.settings = saved;
+            if started.is_some() {
+                app.settings.last_path = started;
+                app.settings.save();
+            }
+            app.tab = s.tab;
+            if let Some(img) = s.image {
+                app.parts.set_image(img);
+            }
+            if s.tab == Tab::Health {
+                app.load_health(false);
+            }
+            match s.page.as_deref() {
+                Some("drive-info") => app.health_page = HealthPage::Info,
+                Some("storage-map") => app.health_page = HealthPage::Map,
+                Some("speed") => app.test_page = TestPage::Speed,
+                Some("verify") => app.test_page = TestPage::Verify,
+                Some("image") => app.recovery.page = recovery::Page::Image,
+                Some("lost") => app.recovery.page = recovery::Page::Lost,
+                Some("files") => app.recovery.page = recovery::Page::Files,
+                Some("report") => app.recovery.page = recovery::Page::Report,
+                Some("appearance") => app.appearance_open = true,
+                _ => {}
+            }
+            if s.tab == Tab::Partitions && app.disk_sel == 0 {
+                app.disk_sel = app.first_non_system();
+            }
+            report::log(&format!("ready: {} disk(s)", app.disks.len()));
+            Ok(Box::new(app))
+        }),
+    )
+}
+
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Tab {
+    Overview,
+    Usage,
+    Health,
+    Surface,
+    Partitions,
+    Recovery,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TestPage {
+    Surface,
+    Speed,
+    Verify,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HealthPage {
+    Smart,
+    Info,
+    Map,
+}
+
+enum Modal {
+    Trash { plan: trash::Plan, idx: Vec<usize> },
+    /// Several items (multi-select or cleanup); full index paths.
+    TrashMany { items: Vec<(trash::Plan, Vec<usize>)> },
+    Prealloc { path: String, size: String, plan: Option<prealloc::Plan>, error: Option<String> },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Sidebar {
+    Rail,
+    Full,
+    Top,
+}
+
+/// Collapsed and expanded width of the icon rail, and the hover delay.
+const RAIL_W: f32 = 64.0;
+const RAIL_OPEN_W: f32 = 210.0;
+const RAIL_DELAY: Duration = Duration::from_millis(150);
+
+const NAV: [(Tab, &str, &str); 6] = [
+    (Tab::Overview, icons::HOUSE, "Overview"),
+    (Tab::Usage, icons::CHART_PIE_SLICE, "Usage"),
+    (Tab::Health, icons::HEARTBEAT, "Health"),
+    (Tab::Surface, icons::GAUGE, "Tests"),
+    (Tab::Partitions, icons::SQUARES_FOUR, "Partitions"),
+    (Tab::Recovery, icons::LIFEBUOY, "Recovery"),
+];
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum UsageMode {
+    Treemap,
+    List,
+    Files,
+}
+
+struct Running {
+    progress: Arc<scan::Progress>,
+    rx: Receiver<std::io::Result<scan::Node>>,
+}
+
+struct App {
+    tab: Tab,
+    modal: Option<Modal>,
+    toast: Option<(String, Instant)>,
+
+    path_input: String,
+    root_path: PathBuf,
+    tree: Option<scan::Node>,
+    running: Option<Running>,
+    scan_error: Option<String>,
+    nav: Vec<usize>,
+    selected: Option<usize>,
+    usage_mode: UsageMode,
+    settings: settings::Settings,
+    files: files_view::FilesView,
+    sidebar: Sidebar,
+    /// Details panel beside the treemap.
+    details: bool,
+    details_cache: details::Cache,
+    /// Extra selected children of the current folder (Ctrl+click).
+    multi: BTreeSet<usize>,
+    /// Cleanup suggestions for the scanned tree, by tree generation.
+    cleanup: Option<(u64, Vec<cleanup::Suggestion>)>,
+    cleanup_open: bool,
+    cleanup_checked: BTreeSet<usize>,
+    appearance_open: bool,
+    /// Switch between `theme_dark` and `theme_light` with the system mode.
+    follow_system: bool,
+    theme_dark: theme::ThemeName,
+    theme_light: theme::ThemeName,
+    /// System mode last applied, to notice when it changes.
+    system_seen: Option<egui::Theme>,
+    /// Zoom factor last saved (Ctrl + / Ctrl - / Ctrl 0 change it).
+    zoom_seen: f32,
+    /// When the pointer started resting on the rail (for the open delay).
+    rail_hover_since: Option<Instant>,
+    /// Bumped whenever the tree changes (new scan, item trashed).
+    tree_gen: u64,
+    /// The last scan read the NTFS master file table directly.
+    scan_fast: bool,
+    /// Why the fast scan was not used, if it was tried.
+    scan_note: Option<String>,
+
+    disks: Vec<drives::Disk>,
+    disk_error: Option<String>,
+    disk_sel: usize,
+    health: HashMap<String, Result<smart::Health, String>>,
+    health_rx: Option<Receiver<(String, Result<smart::Health, String>)>>,
+    /// Disks whose SMART read is still running in the background.
+    health_pending: usize,
+    surface: Option<Arc<surface::Scan>>,
+    parts: parts::PartsUi,
+    health_page: HealthPage,
+    info: info::InfoCache,
+    recovery: recovery::RecoveryUi,
+    test_page: TestPage,
+    checks: checks::ChecksUi,
+}
+
+/// Zoom range for the Appearance dialog and saved settings.
+const ZOOM_MIN: f32 = 0.6;
+const ZOOM_MAX: f32 = 2.5;
+
+impl App {
+    fn new(root: Option<PathBuf>) -> Self {
+        let root = root.map(|r| diskscope_core::scan::clean_path(std::fs::canonicalize(&r).unwrap_or(r)));
+        let start_scan = root.is_some();
+        let root = root.unwrap_or_default();
+        let mut app = App {
+            tab: Tab::Overview,
+            modal: None,
+            toast: None,
+            path_input: root.display().to_string(),
+            root_path: root,
+            tree: None,
+            running: None,
+            scan_error: None,
+            nav: Vec::new(),
+            selected: None,
+            usage_mode: UsageMode::Treemap,
+            settings: settings::Settings::default(),
+            files: Default::default(),
+            sidebar: Sidebar::Rail,
+            details: true,
+            details_cache: None,
+            multi: BTreeSet::new(),
+            cleanup: None,
+            cleanup_open: false,
+            cleanup_checked: BTreeSet::new(),
+            appearance_open: false,
+            follow_system: false,
+            theme_dark: theme::ThemeName::Aurora,
+            theme_light: theme::ThemeName::Paper,
+            system_seen: None,
+            zoom_seen: 1.0,
+            rail_hover_since: None,
+            tree_gen: 0,
+            scan_fast: false,
+            scan_note: None,
+            disks: Vec::new(),
+            disk_error: None,
+            disk_sel: 0,
+            health: HashMap::new(),
+            health_rx: None,
+            health_pending: 0,
+            surface: None,
+            parts: Default::default(),
+            health_page: HealthPage::Smart,
+            info: Default::default(),
+            recovery: Default::default(),
+            test_page: TestPage::Surface,
+            checks: Default::default(),
+        };
+        app.path_input.clear();
+        app.reload_disks();
+        app.load_all_health();
+        if start_scan {
+            app.path_input = app.root_path.display().to_string();
+            app.start_scan();
+        }
+        app
+    }
+
+    /// Reads SMART for every disk on a background thread (Overview cards).
+    fn load_all_health(&mut self) {
+        let disks = self.disks.clone();
+        self.health_pending = disks.len();
+        let (tx, rx) = channel();
+        std::thread::spawn(move || {
+            for d in disks {
+                let r = smart::read(&d).map_err(|e| e.to_string());
+                if tx.send((d.name, r)).is_err() {
+                    return;
+                }
+            }
+        });
+        self.health_rx = Some(rx);
+    }
+
+    /// Index of the first disk that is not the system disk (or 0).
+    fn first_non_system(&self) -> usize {
+        self.disks.iter().position(|d| !d.is_system).unwrap_or(0)
+    }
+
+    fn scan_path(&mut self, path: PathBuf) {
+        self.root_path = path;
+        self.tab = Tab::Usage;
+        self.start_scan();
+    }
+
+    fn toast(&mut self, s: impl Into<String>) {
+        self.toast = Some((s.into(), Instant::now()));
+    }
+
+    /// Writes settings to disk if they changed.
+    fn persist(&mut self) {
+        let mut next = self.settings.clone();
+        next.usage_mode = Some(match self.usage_mode {
+            UsageMode::List => "list".into(),
+            UsageMode::Treemap => "treemap".into(),
+            UsageMode::Files => "files".into(),
+        });
+        if next != self.settings {
+            next.save();
+            self.settings = next;
+        }
+    }
+
+    fn start_scan(&mut self) {
+        if let Some(r) = &self.running {
+            r.progress.cancel();
+        }
+        let progress = Arc::new(scan::Progress::default());
+        let (tx, rx) = channel();
+        let (p, path) = (progress.clone(), self.root_path.clone());
+        std::thread::spawn(move || {
+            let _ = tx.send(scan::scan(&path, &scan::ScanOptions::default(), &p));
+        });
+        self.running = Some(Running { progress, rx });
+        self.settings.last_path = Some(self.root_path.display().to_string());
+        self.settings.save();
+        self.scan_error = None;
+        self.path_input = self.root_path.display().to_string();
+    }
+
+    fn poll(&mut self) {
+        if let Some(r) = &self.running
+            && let Ok(res) = r.rx.try_recv() {
+                self.scan_fast = r.progress.fast.load(Relaxed);
+                self.scan_note = r.progress.note.lock().unwrap().clone();
+                self.running = None;
+                match res {
+                    Ok(t) => {
+                        self.tree = Some(t);
+                        self.tree_gen += 1;
+                        self.multi.clear();
+                        self.nav.clear();
+                        self.selected = None;
+                    }
+                    Err(e) => self.scan_error = Some(e.to_string()),
+                }
+            }
+        if let Some(rx) = &self.health_rx {
+            while let Ok((name, r)) = rx.try_recv() {
+                self.health.insert(name, r);
+                self.health_pending = self.health_pending.saturating_sub(1);
+            }
+        }
+        if self.toast.as_ref().is_some_and(|(_, t)| t.elapsed() > Duration::from_secs(4)) {
+            self.toast = None;
+        }
+    }
+
+    fn reload_disks(&mut self) {
+        match drives::list() {
+            Ok(d) => {
+                self.disks = d;
+                self.disk_error = None;
+            }
+            Err(e) => self.disk_error = Some(e.to_string()),
+        }
+        self.disk_sel = self.disk_sel.min(self.disks.len().saturating_sub(1));
+    }
+
+    fn current(&self) -> Option<&scan::Node> {
+        self.tree.as_ref()?.at(&self.nav)
+    }
+
+    fn current_path(&self) -> PathBuf {
+        match &self.tree {
+            Some(t) => scan::path_of(&self.root_path, t, &self.nav),
+            None => self.root_path.clone(),
+        }
+    }
+
+    fn go_up(&mut self) {
+        self.multi.clear();
+        if let Some(i) = self.nav.pop() {
+            self.selected = Some(i);
+        } else if let Some(p) = self.root_path.parent().map(Path::to_path_buf) {
+            self.root_path = p;
+            self.start_scan();
+        }
+    }
+
+    fn open(&mut self, i: usize) {
+        if self.current().and_then(|n| n.children.get(i)).is_some_and(|c| c.is_dir && !c.children.is_empty()) {
+            self.nav.push(i);
+            self.selected = None;
+            self.multi.clear();
+        }
+    }
+
+    /// Opens the file manager at a node below the current folder.
+    fn reveal_rel(&mut self, rel: &[usize]) {
+        let Some(t) = &self.tree else { return };
+        let mut full = self.nav.clone();
+        full.extend_from_slice(rel);
+        let path = scan::path_of(&self.root_path, t, &full);
+        if let Err(e) = platform::reveal(&path) {
+            self.toast(e);
+        }
+    }
+
+    /// Children of the current folder to act on: the multi-selection if
+    /// `i` is part of it, else just `i`.
+    fn targets(&self, i: usize) -> Vec<usize> {
+        if self.multi.contains(&i) || (self.selected == Some(i) && !self.multi.is_empty()) {
+            let mut all = self.multi.clone();
+            all.extend(self.selected);
+            all.into_iter().collect()
+        } else {
+            vec![i]
+        }
+    }
+
+    /// Asks to trash children of the current folder (one or many).
+    fn ask_trash_children(&mut self, children: Vec<usize>) {
+        let paths = children
+            .into_iter()
+            .map(|c| {
+                let mut p = self.nav.clone();
+                p.push(c);
+                p
+            })
+            .collect();
+        self.ask_trash_paths(paths);
+    }
+
+    /// Asks to trash nodes at full index paths, one dialog for all.
+    fn ask_trash_paths(&mut self, mut paths: Vec<Vec<usize>>) {
+        if paths.len() == 1 {
+            self.ask_trash_path(paths.pop().unwrap());
+            return;
+        }
+        let Some(t) = &self.tree else { return };
+        let items = paths
+            .into_iter()
+            .filter_map(|idx| {
+                let n = t.at(&idx)?;
+                Some((trash::plan(&scan::path_of(&self.root_path, t, &idx), n.size, n.files), idx))
+            })
+            .collect();
+        self.modal = Some(Modal::TrashMany { items });
+    }
+
+    /// Handles a click on a child: Ctrl toggles it in the selection.
+    fn click_child(&mut self, i: usize, ctrl: bool) {
+        if ctrl {
+            if let Some(s) = self.selected.take() {
+                self.multi.insert(s);
+            }
+            if !self.multi.remove(&i) {
+                self.multi.insert(i);
+            }
+            self.selected = self.multi.iter().next_back().copied();
+            if let Some(s) = self.selected {
+                self.multi.remove(&s);
+            }
+        } else {
+            self.multi.clear();
+            self.selected = Some(i);
+        }
+    }
+
+    /// Asks to trash the node at a full index path from the root.
+    fn ask_trash_path(&mut self, idx: Vec<usize>) {
+        if let Some(t) = &self.tree
+            && let Some(n) = t.at(&idx) {
+                let path = scan::path_of(&self.root_path, t, &idx);
+                self.modal = Some(Modal::Trash { plan: trash::plan(&path, n.size, n.files), idx });
+            }
+    }
+
+    fn ask_prealloc(&mut self, dir: PathBuf) {
+        self.modal = Some(Modal::Prealloc {
+            path: dir.join("reserved.bin").display().to_string(),
+            size: "1G".into(),
+            plan: None,
+            error: None,
+        });
+    }
+
+    fn disk(&self) -> Option<&drives::Disk> {
+        self.disks.get(self.disk_sel)
+    }
+
+    fn load_health(&mut self, force: bool) {
+        let Some(d) = self.disk().cloned() else { return };
+        if force || !self.health.contains_key(&d.name) {
+            let r = smart::read(&d).map_err(|e| e.to_string());
+            self.health.insert(d.name, r);
+        }
+    }
+}
+
+impl eframe::App for App {
+    /// DISKSCOPE_SCREENSHOT=1 (docs/make-screenshots.sh): ignore the mouse,
+    /// so wherever the pointer happens to be, no tooltip or hover shows.
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        if std::env::var_os("DISKSCOPE_SCREENSHOT").is_some() {
+            raw.events.retain(|e| !matches!(e, egui::Event::PointerMoved(_) | egui::Event::MouseMoved(_)));
+        }
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.poll();
+        self.persist();
+        self.sync_system_theme(ui.ctx());
+        self.save_zoom(ui.ctx());
+        let busy = self.running.is_some()
+            || self.health_pending > 0
+            || self.surface.as_ref().is_some_and(|s| !s.is_finished())
+            || self.info.busy()
+            || self.recovery.busy()
+            || self.checks.busy();
+        if busy {
+            ui.ctx().request_repaint_after(Duration::from_millis(150));
+        }
+
+        let p = pal(ui);
+        match self.sidebar {
+            Sidebar::Rail => {
+                // The panel only reserves the 64 px; the rail itself is an
+                // overlay that widens on hover without moving the page.
+                let rect = egui::Panel::left("nav")
+                    .resizable(false)
+                    .exact_size(RAIL_W)
+                    .frame(egui::Frame::new().fill(p.sidebar))
+                    .show(ui, |_| {})
+                    .response
+                    .rect;
+                self.nav_rail(ui.ctx(), rect);
+            }
+            Sidebar::Full => {
+                egui::Panel::left("nav")
+                    .resizable(false)
+                    .exact_size(200.0)
+                    .frame(egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(14, 18)))
+                    .show(ui, |ui| self.nav_panel(ui));
+            }
+            Sidebar::Top => {
+                egui::Panel::top("nav")
+                    .resizable(false)
+                    .frame(egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(16, 8)))
+                    .show(ui, |ui| self.nav_top(ui));
+            }
+        }
+
+        egui::CentralPanel::default()
+            .frame(egui::Frame::new().fill(p.bg).inner_margin(egui::Margin::symmetric(28, 22)))
+            .show(ui, |ui| {
+            match self.tab {
+                Tab::Overview => self.overview(ui),
+                Tab::Usage => self.usage(ui),
+                Tab::Health => self.health_view(ui),
+                Tab::Surface => {
+                    theme::page_title(ui, icons::GAUGE, "Tests", "Check how a drive reads, writes and performs.");
+                    widgets::segmented(
+                        ui,
+                        &mut self.test_page,
+                        &[
+                            (TestPage::Surface, icons::GRID_FOUR, "Surface scan (read-only)"),
+                            (TestPage::Speed, icons::LIGHTNING, "Speed"),
+                            (TestPage::Verify, icons::SHIELD_CHECK, "Fill & verify"),
+                        ],
+                    );
+                    ui.add_space(10.0);
+                    match self.test_page {
+                        TestPage::Surface => self.surface_view(ui),
+                        TestPage::Speed => {
+                            egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| self.checks.speed(ui, &self.disks));
+                        }
+                        TestPage::Verify => {
+                            egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| self.checks.verify(ui, &self.disks, &self.health));
+                        }
+                    }
+                }
+                Tab::Partitions => {
+                    egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+                        self.parts.show(ui, &self.disks, &mut self.disk_sel)
+                    });
+                }
+                Tab::Recovery => {
+                    let trim = self.disk().and_then(|d| self.info.trim(&d.name));
+                    let mut extras = self.surface_extras();
+                    extras.extend(self.checks.extras());
+                    let out = self.recovery.show(ui, &self.disks, &mut self.disk_sel, &self.health, trim, &extras);
+                    if let Some(o) = out {
+                        self.recovery_out(o);
+                    }
+                }
+            }
+        });
+
+        self.modal(ui.ctx());
+        self.appearance(ui.ctx());
+        self.cleanup_dialog(ui.ctx());
+        self.drag_and_drop(ui.ctx());
+        if let Some((msg, _)) = &self.toast {
+            let p = pal(ui);
+            egui::Area::new(egui::Id::unique("toast"))
+                .anchor(Align2::CENTER_BOTTOM, vec2(0.0, -18.0))
+                .show(ui.ctx(), |ui| {
+                    egui::Frame::new()
+                        .fill(p.card)
+                        .stroke(egui::Stroke::new(1.0, p.border))
+                        .corner_radius(10)
+                        .inner_margin(egui::Margin::symmetric(14, 8))
+                        .show(ui, |ui| ui.label(RichText::new(msg).color(p.text)));
+                });
+        }
+        if self.tab == Tab::Partitions {
+            let disk = self.disks.get(self.disk_sel).cloned();
+            self.parts.modal(ui.ctx(), disk.as_ref());
+        }
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        if let Some(r) = &self.running {
+            r.progress.cancel();
+        }
+        if let Some(s) = &self.surface {
+            s.stop();
+        }
+        self.recovery.stop_all();
+        self.checks.stop_all();
+    }
+}
+
+// ------------------------------------------------------------------ views
+
+impl App {
+    fn select_tab(&mut self, t: Tab) {
+        self.tab = t;
+        if t == Tab::Health {
+            self.load_health(false);
+        }
+    }
+
+    fn admin_badge(&self, ui: &mut egui::Ui, with_text: bool) {
+        let p = pal(ui);
+        match diskscope_core::is_elevated() {
+            Some(true) if with_text => theme::pill(ui, &format!("{} admin", icons::CROWN_SIMPLE), YELLOW),
+            Some(false) if with_text => theme::pill(ui, &format!("{} user", icons::USER_CIRCLE), p.weak),
+            Some(true) => {
+                ui.label(RichText::new(icons::CROWN_SIMPLE).size(18.0).color(YELLOW))
+                    .on_hover_text("Running as administrator");
+            }
+            Some(false) => {
+                ui.label(RichText::new(icons::USER_CIRCLE).size(18.0).color(p.weak))
+                    .on_hover_text("Running as a normal user: health, surface scan and partitions need admin");
+            }
+            None => {}
+        }
+    }
+
+    /// Icon rail that slides open over the page while hovered.
+    fn nav_rail(&mut self, ctx: &egui::Context, panel: egui::Rect) {
+        let p = theme::palette();
+        // Debug builds: DISKSCOPE_RAIL_OPEN=1 keeps it open (for screenshots).
+        let forced = cfg!(debug_assertions) && std::env::var_os("DISKSCOPE_RAIL_OPEN").is_some();
+        let open_target = forced || self.rail_hover_since.is_some_and(|t| t.elapsed() >= RAIL_DELAY);
+        let t = ctx.animate_bool_with_time(egui::Id::unique("rail-open"), open_target, 0.14);
+        let w = RAIL_W + t * (RAIL_OPEN_W - RAIL_W);
+        let area = egui::Rect::from_min_size(panel.min, vec2(w, panel.height()));
+
+        // Hover tracking with a short delay, so passing over it does not open it.
+        let modal_open = self.modal.is_some() || self.appearance_open || self.cleanup_open;
+        let over = !modal_open && ctx.pointer_hover_pos().is_some_and(|pos| area.contains(pos));
+        match (over, self.rail_hover_since) {
+            (true, None) => self.rail_hover_since = Some(Instant::now()),
+            (false, Some(_)) => self.rail_hover_since = None,
+            _ => {}
+        }
+        if over && !open_target {
+            ctx.request_repaint_after(RAIL_DELAY);
+        }
+
+        let mut clicked_tab = None;
+        let mut appearance = false;
+        egui::Area::new(egui::Id::unique("rail-area"))
+            .order(egui::Order::Middle)
+            .fixed_pos(panel.min)
+            .show(ctx, |ui| {
+                let painter = ui.painter().with_clip_rect(area.expand2(vec2(12.0, 0.0)));
+                // Soft shadow on the right edge while open.
+                if t > 0.0 {
+                    for k in 0..10 {
+                        let a = (t * 34.0 * (1.0 - k as f32 / 10.0)) as u8;
+                        let r = egui::Rect::from_min_size(egui::pos2(area.right() + k as f32, area.top()), vec2(1.0, area.height()));
+                        painter.rect_filled(r, 0.0, egui::Color32::from_black_alpha(a));
+                    }
+                }
+                painter.rect_filled(area, 0.0, p.sidebar);
+                let label_color = |c: egui::Color32| c.gamma_multiply(t);
+                let cx = area.left() + RAIL_W / 2.0;
+                let tx = area.left() + RAIL_W - 4.0;
+
+                // Logo.
+                let logo_y = area.top() + 30.0;
+                painter.text(egui::pos2(cx, logo_y), Align2::CENTER_CENTER, icons::HARD_DRIVES, FontId::proportional(24.0), p.accent);
+                if t > 0.05 {
+                    painter.text(egui::pos2(tx, logo_y), Align2::LEFT_CENTER, "diskscope", FontId::proportional(18.0), label_color(p.text));
+                }
+
+                let item = |ui: &mut egui::Ui, y: f32, selected: bool, icon: &str, label: &str, id: &str| -> bool {
+                    let r = egui::Rect::from_min_size(egui::pos2(area.left() + 10.0, y), vec2(w - 20.0, 44.0));
+                    let resp = ui.interact(r, egui::Id::unique(("rail-item", id)), Sense::click());
+                    if selected {
+                        painter.rect_filled(r, 12.0, p.accent_soft);
+                    } else if resp.hovered() {
+                        painter.rect_filled(r, 12.0, p.track);
+                    }
+                    let fg = if selected { p.accent } else if t > 0.5 { p.text } else { p.weak };
+                    painter.text(egui::pos2(cx, r.center().y), Align2::CENTER_CENTER, icon, FontId::proportional(21.0), fg);
+                    if t > 0.05 {
+                        painter.text(egui::pos2(tx, r.center().y), Align2::LEFT_CENTER, label, FontId::proportional(14.5), label_color(fg));
+                    }
+                    resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
+                };
+
+                let mut y = area.top() + 72.0;
+                for (tab, icon, label) in NAV {
+                    if item(ui, y, self.tab == tab, icon, label, label) {
+                        clicked_tab = Some(tab);
+                    }
+                    y += 50.0;
+                }
+                let bottom = area.bottom() - 16.0;
+                if item(ui, bottom - 98.0, false, icons::PALETTE, "Appearance", "appearance") {
+                    appearance = true;
+                }
+                // Admin / user status.
+                let (icon, text, color) = match diskscope_core::is_elevated() {
+                    Some(true) => (icons::CROWN_SIMPLE, "Administrator", YELLOW),
+                    _ => (icons::USER_CIRCLE, "Normal user", p.weak),
+                };
+                let sy = bottom - 26.0;
+                painter.text(egui::pos2(cx, sy), Align2::CENTER_CENTER, icon, FontId::proportional(18.0), color);
+                if t > 0.05 {
+                    painter.text(egui::pos2(tx, sy), Align2::LEFT_CENTER, text, FontId::proportional(13.0), label_color(color));
+                }
+            });
+
+        if let Some(tab) = clicked_tab {
+            self.select_tab(tab);
+        }
+        if appearance {
+            self.appearance_open = true;
+            self.rail_hover_since = None;
+        }
+    }
+
+    /// Full sidebar with labels.
+    fn nav_panel(&mut self, ui: &mut egui::Ui) {
+        let p = pal(ui);
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(icons::HARD_DRIVES).size(22.0).color(p.accent));
+            ui.label(RichText::new("diskscope").size(19.0).strong().color(p.text));
+        });
+        ui.add_space(22.0);
+        for (t, icon, label) in NAV {
+            if nav_item(ui, self.tab == t, icon, label).clicked() {
+                self.select_tab(t);
+            }
+        }
+        ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+            ui.horizontal(|ui| self.admin_badge(ui, true));
+            ui.add_space(4.0);
+            if nav_item(ui, false, icons::PALETTE, "Appearance").clicked() {
+                self.appearance_open = true;
+            }
+        });
+    }
+
+    /// Navigation as tabs along the top.
+    fn nav_top(&mut self, ui: &mut egui::Ui) {
+        let p = pal(ui);
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(icons::HARD_DRIVES).size(20.0).color(p.accent));
+            ui.label(RichText::new("diskscope").size(16.0).strong().color(p.text));
+            ui.add_space(16.0);
+            for (t, icon, label) in NAV {
+                let text = RichText::new(format!("{icon}  {label}")).color(if self.tab == t { p.accent } else { p.text });
+                if ui.add(egui::Button::selectable(self.tab == t, text)).clicked() {
+                    self.select_tab(t);
+                }
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.button(RichText::new(icons::PALETTE).size(16.0)).on_hover_text("Appearance: theme and layout").clicked() {
+                    self.appearance_open = true;
+                }
+                self.admin_badge(ui, false);
+            });
+        });
+    }
+
+    /// Banner in Usage: how much can be cleaned up, with a Review button.
+    fn cleanup_banner(&mut self, ui: &mut egui::Ui) {
+        let Some(t) = &self.tree else { return };
+        if self.cleanup.as_ref().map(|c| c.0) != Some(self.tree_gen) {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs() as u32);
+            let list = cleanup::suggest(t, now);
+            self.cleanup_checked = (0..list.len()).collect();
+            self.cleanup = Some((self.tree_gen, list));
+        }
+        let list = &self.cleanup.as_ref().unwrap().1;
+        if list.is_empty() {
+            return;
+        }
+        let p = pal(ui);
+        let total: u64 = list.iter().map(|s| s.size).sum();
+        let mut kinds: Vec<&str> = Vec::new();
+        for s in list {
+            let k = s.kind.label();
+            if !kinds.contains(&k) {
+                kinds.push(k);
+            }
+        }
+        let mut review = false;
+        egui::Frame::new()
+            .fill(p.accent_soft)
+            .corner_radius(12)
+            .inner_margin(egui::Margin::symmetric(14, 8))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(icons::BROOM).size(20.0).color(p.accent));
+                    ui.label(RichText::new(format!("{} can be cleaned up", human(total))).strong().color(p.text));
+                    ui.label(
+                        RichText::new(format!(
+                            "· {} items: {}",
+                            list.len(),
+                            kinds.iter().take(3).map(|k| k.to_lowercase()).collect::<Vec<_>>().join(", ")
+                        ))
+                        .color(p.weak),
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let b = egui::Button::new(RichText::new("Review").strong().color(egui::Color32::WHITE)).fill(p.accent);
+                        if ui.add(b).clicked() {
+                            review = true;
+                        }
+                    });
+                });
+            });
+        ui.add_space(6.0);
+        if review {
+            self.cleanup_open = true;
+        }
+    }
+
+    /// Checklist of cleanup suggestions; trashing goes through the usual
+    /// dry-run confirmation.
+    fn cleanup_dialog(&mut self, ctx: &egui::Context) {
+        if !self.cleanup_open {
+            return;
+        }
+        let (Some(t), Some((_, list))) = (&self.tree, &self.cleanup) else {
+            self.cleanup_open = false;
+            return;
+        };
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.cleanup_open = false;
+            return;
+        }
+        let mut close = false;
+        let mut go = false;
+        let checked = &mut self.cleanup_checked;
+        egui::Modal::new(egui::Id::unique("cleanup")).show(ctx, |ui| {
+            let p = pal(ui);
+            ui.set_width(660.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(icons::BROOM).size(22.0).color(p.accent));
+                ui.heading("Cleanup suggestions");
+            });
+            ui.label(RichText::new("Caches, temp files, build output and old downloads. Selected items are moved to the trash, so they can be restored.").color(p.weak));
+            ui.add_space(8.0);
+            egui::ScrollArea::vertical().max_height(380.0).show(ui, |ui| {
+                egui::Grid::new("cleanup-list").num_columns(4).striped(true).spacing([10.0, 6.0]).show(ui, |ui| {
+                    for (k, sug) in list.iter().enumerate() {
+                        let mut on = checked.contains(&k);
+                        if ui.checkbox(&mut on, "").changed() {
+                            if on {
+                                checked.insert(k);
+                            } else {
+                                checked.remove(&k);
+                            }
+                        }
+                        theme::pill(ui, sug.kind.label(), p.accent);
+                        let path = scan::path_of(&self.root_path, t, &sug.path);
+                        ui.add(egui::Label::new(RichText::new(path.display().to_string()).color(p.text)).truncate())
+                            .on_hover_text(&sug.why);
+                        ui.label(RichText::new(human(sug.size)).color(p.text));
+                        ui.end_row();
+                    }
+                });
+            });
+            ui.add_space(8.0);
+            let sel_bytes: u64 = checked.iter().filter_map(|k| list.get(*k)).map(|s| s.size).sum();
+            ui.horizontal(|ui| {
+                if ui.link("Select all").clicked() {
+                    *checked = (0..list.len()).collect();
+                }
+                if ui.link("None").clicked() {
+                    checked.clear();
+                }
+                ui.label(RichText::new(format!("{} selected · {}", checked.len(), human(sel_bytes))).color(p.weak));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.button("Close").clicked() {
+                        close = true;
+                    }
+                    if ui.add_enabled(!checked.is_empty(), theme::icon_button(icons::TRASH, "Move selected to trash…")).clicked() {
+                        go = true;
+                    }
+                });
+            });
+        });
+        if go {
+            let paths: Vec<Vec<usize>> = self
+                .cleanup_checked
+                .iter()
+                .filter_map(|k| list.get(*k).map(|s| s.path.clone()))
+                .collect();
+            self.cleanup_open = false;
+            self.ask_trash_paths(paths);
+        } else if close {
+            self.cleanup_open = false;
+        }
+    }
+
+    /// Dropping a folder (or a file: its folder) onto the window scans it.
+    fn drag_and_drop(&mut self, ctx: &egui::Context) {
+        let p = theme::palette();
+        if ctx.input(|i| !i.raw.hovered_files.is_empty()) {
+            egui::Area::new(egui::Id::unique("drop"))
+                .order(egui::Order::Foreground)
+                .fixed_pos(egui::Pos2::ZERO)
+                .show(ctx, |ui| {
+                    let r = ctx.content_rect();
+                    ui.painter().rect_filled(r, 0.0, egui::Color32::from_black_alpha(150));
+                    ui.painter().text(
+                        r.center(),
+                        Align2::CENTER_CENTER,
+                        format!("{}  Drop a folder to scan it", icons::FOLDER_OPEN),
+                        FontId::proportional(24.0),
+                        p.text,
+                    );
+                });
+        }
+        let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
+        if let Some(path) = dropped.into_iter().next() {
+            let dir = if path.is_dir() { path } else { path.parent().map(Path::to_path_buf).unwrap_or(path) };
+            self.path_input = dir.display().to_string();
+            self.scan_path(dir);
+        }
+    }
+
+    /// While following the system, switches theme when its mode changes.
+    fn sync_system_theme(&mut self, ctx: &egui::Context) {
+        if !self.follow_system {
+            return;
+        }
+        let sys = ctx.system_theme();
+        if self.system_seen == sys && self.system_seen.is_some() {
+            return;
+        }
+        self.system_seen = sys;
+        let t = if sys == Some(egui::Theme::Light) { self.theme_light } else { self.theme_dark };
+        if t != theme::current() || sys.is_none() {
+            theme::apply(ctx, t);
+        }
+    }
+
+    /// Saves the zoom factor once it changes (keyboard shortcuts or dialog).
+    fn save_zoom(&mut self, ctx: &egui::Context) {
+        let z = ctx.zoom_factor();
+        if (z - self.zoom_seen).abs() > 0.001 {
+            self.zoom_seen = z;
+            self.settings.zoom = Some(format!("{z:.2}"));
+            self.settings.save();
+        }
+    }
+
+    /// Theme, sidebar style, density and details panel. Saved on change.
+    fn appearance(&mut self, ctx: &egui::Context) {
+        if !self.appearance_open {
+            return;
+        }
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.appearance_open = false;
+            return;
+        }
+        let mut close = false;
+        let mut changed = false;
+        egui::Modal::new(egui::Id::unique("appearance")).show(ctx, |ui| {
+            let p = pal(ui);
+            ui.set_width(560.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(icons::PALETTE).size(20.0).color(p.accent));
+                ui.heading("Appearance");
+            });
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Theme").strong());
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.checkbox(&mut self.follow_system, "Match system light/dark mode").changed() {
+                        if self.follow_system {
+                            let t = theme::current();
+                            if t.palette().dark {
+                                self.theme_dark = t;
+                            } else {
+                                self.theme_light = t;
+                            }
+                            self.system_seen = None;
+                            self.sync_system_theme(ui.ctx());
+                        }
+                        changed = true;
+                    }
+                });
+            });
+            if self.follow_system {
+                ui.label(
+                    RichText::new(format!(
+                        "Dark mode uses {}, light mode uses {}. Pick one dark and one light theme.",
+                        self.theme_dark.label(),
+                        self.theme_light.label()
+                    ))
+                    .small()
+                    .color(p.weak),
+                );
+            }
+            egui::Grid::new("themes").spacing([10.0, 10.0]).show(ui, |ui| {
+                for (k, t) in theme::ThemeName::ALL.iter().enumerate() {
+                    let selected = if self.follow_system {
+                        *t == self.theme_dark || *t == self.theme_light
+                    } else {
+                        *t == theme::current()
+                    };
+                    // While following the system, mark which theme serves which mode.
+                    let mode = if !self.follow_system {
+                        None
+                    } else if *t == self.theme_dark {
+                        Some(icons::MOON)
+                    } else if *t == self.theme_light {
+                        Some(icons::SUN)
+                    } else {
+                        None
+                    };
+                    let card = theme_card(ui, *t, selected, mode);
+                    if card.clicked() {
+                        if self.follow_system {
+                            if t.palette().dark {
+                                self.theme_dark = *t;
+                            } else {
+                                self.theme_light = *t;
+                            }
+                            // Show it now; the system mode takes over when it next changes.
+                            self.system_seen = ui.ctx().system_theme();
+                        }
+                        theme::apply(ui.ctx(), *t);
+                        self.settings.theme = Some(*t);
+                        changed = true;
+                    }
+                    if k % 4 == 3 {
+                        ui.end_row();
+                    }
+                }
+            });
+            ui.add_space(12.0);
+            egui::Grid::new("layoutopts").num_columns(2).spacing([16.0, 10.0]).show(ui, |ui| {
+                ui.label(RichText::new("Sidebar").strong());
+                ui.horizontal(|ui| {
+                    for (v, label) in [(Sidebar::Rail, "Icon rail (opens on hover)"), (Sidebar::Full, "Full sidebar"), (Sidebar::Top, "Top tabs")] {
+                        if ui.selectable_value(&mut self.sidebar, v, label).clicked() {
+                            changed = true;
+                        }
+                    }
+                });
+                ui.end_row();
+                ui.label(RichText::new("Density").strong());
+                ui.horizontal(|ui| {
+                    let mut compact = theme::compact();
+                    let a = ui.selectable_value(&mut compact, false, "Comfortable").clicked();
+                    let b = ui.selectable_value(&mut compact, true, "Compact").clicked();
+                    if a || b {
+                        theme::set_density(ui.ctx(), compact);
+                        changed = true;
+                    }
+                });
+                ui.end_row();
+                ui.label(RichText::new("Accent").strong());
+                ui.horizontal(|ui| {
+                    let now = theme::accent();
+                    if ui.selectable_label(now.is_none(), "Theme colour").clicked() {
+                        theme::set_accent(ui.ctx(), None);
+                        changed = true;
+                    }
+                    for c in theme::ACCENTS {
+                        if accent_swatch(ui, c, now == Some(c)).clicked() {
+                            theme::set_accent(ui.ctx(), Some(c));
+                            changed = true;
+                        }
+                    }
+                    let mut custom = now.unwrap_or(p.accent);
+                    if ui.color_edit_button_srgba(&mut custom).on_hover_text("Any colour").changed() {
+                        theme::set_accent(ui.ctx(), Some(custom));
+                        changed = true;
+                    }
+                });
+                ui.end_row();
+                ui.label(RichText::new("Text size").strong());
+                ui.horizontal(|ui| {
+                    let z = ui.ctx().zoom_factor();
+                    let mut set = None;
+                    if ui.add_enabled(z > ZOOM_MIN + 0.01, egui::Button::new(RichText::new(icons::MINUS))).clicked() {
+                        set = Some(z - 0.1);
+                    }
+                    ui.label(RichText::new(format!("{:.0}%", z * 100.0)).monospace());
+                    if ui.add_enabled(z < ZOOM_MAX - 0.01, egui::Button::new(RichText::new(icons::PLUS))).clicked() {
+                        set = Some(z + 0.1);
+                    }
+                    if ui.add_enabled((z - 1.0).abs() > 0.001, egui::Button::new("Reset")).clicked() {
+                        set = Some(1.0);
+                    }
+                    ui.label(RichText::new("Ctrl + / Ctrl − / Ctrl 0").small().color(p.weak));
+                    if let Some(z) = set {
+                        ui.ctx().set_zoom_factor(((z * 10.0).round() / 10.0).clamp(ZOOM_MIN, ZOOM_MAX));
+                    }
+                });
+                ui.end_row();
+                ui.label(RichText::new("Usage").strong());
+                if ui.checkbox(&mut self.details, "Details panel beside the treemap").changed() {
+                    changed = true;
+                }
+                ui.end_row();
+            });
+            ui.add_space(12.0);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.button("Done").clicked() {
+                    close = true;
+                }
+            });
+        });
+        if changed {
+            self.settings.sidebar = Some(match self.sidebar {
+                Sidebar::Rail => "rail",
+                Sidebar::Full => "full",
+                Sidebar::Top => "top",
+            }.into());
+            self.settings.density = Some(if theme::compact() { "compact" } else { "comfortable" }.into());
+            self.settings.details = Some(if self.details { "on" } else { "off" }.into());
+            self.settings.follow_system = Some(if self.follow_system { "on" } else { "off" }.into());
+            self.settings.theme_dark = Some(self.theme_dark);
+            self.settings.theme_light = Some(self.theme_light);
+            self.settings.accent = theme::accent().map(theme::to_hex);
+            self.settings.save();
+        }
+        if close {
+            self.appearance_open = false;
+        }
+    }
+
+    fn usage(&mut self, ui: &mut egui::Ui) {
+        theme::page_title(ui, icons::CHART_PIE_SLICE, "Usage", "What is using the space, largest first.");
+        ui.horizontal(|ui| {
+            if ui.button(RichText::new(icons::ARROW_UP)).on_hover_text("Parent folder").clicked() && self.tree.is_some() {
+                self.go_up();
+            }
+            let edit = ui.add(
+                egui::TextEdit::singleline(&mut self.path_input)
+                    .hint_text("Folder or drive to scan, e.g. C:\\ or /home")
+                    .desired_width(ui.available_width() - 250.0),
+            );
+            let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if (ui.add(theme::icon_button(icons::MAGNIFYING_GLASS, "Scan")).clicked() || enter)
+                && !self.path_input.trim().is_empty()
+            {
+                self.scan_path(PathBuf::from(self.path_input.trim()));
+            }
+            if ui.add(theme::icon_button(icons::FILE_PLUS, "Preallocate…")).clicked() {
+                let dir = if self.tree.is_some() { self.current_path() } else { home_dir() };
+                self.ask_prealloc(dir);
+            }
+        });
+        ui.add_space(10.0);
+
+        // Nothing scanned yet: offer the mounted drives.
+        if self.tree.is_none() && self.running.is_none() && self.scan_error.is_none() {
+            let mut pick = None;
+            card(ui, |ui| {
+                ui.label(RichText::new("Choose a drive to scan").strong());
+                ui.add_space(6.0);
+                ui.horizontal_wrapped(|ui| {
+                    for d in &self.disks {
+                        for part in &d.partitions {
+                            let (Some(m), Some(u)) = (&part.mount, part.used_fraction()) else { continue };
+                            let text = format!("{}  {}   {:.0}% used", icons::HARD_DRIVE, m, u * 100.0);
+                            if ui.add(egui::Button::new(text).min_size(vec2(180.0, 40.0))).clicked() {
+                                pick = Some(PathBuf::from(m));
+                            }
+                        }
+                    }
+                });
+            });
+            if let Some(m) = pick {
+                self.path_input = m.display().to_string();
+                self.scan_path(m);
+            }
+            return;
+        }
+
+        if let Some(r) = &self.running {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(format!(
+                    "Scanning…  {} files · {}",
+                    r.progress.files.load(Relaxed),
+                    human(r.progress.bytes.load(Relaxed))
+                ));
+                if ui.button("Cancel").clicked() {
+                    r.progress.cancel();
+                }
+            });
+            return;
+        }
+        if let Some(e) = &self.scan_error {
+            ui.colored_label(RED, format!("Could not scan {}: {e}", self.root_path.display()));
+            return;
+        }
+        self.cleanup_banner(ui);
+        let Some(node) = self.current() else { return };
+
+        // Breadcrumb.
+        let mut jump = None;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            if ui.link(self.root_path.display().to_string()).clicked() {
+                jump = Some(0);
+            }
+            let mut n = self.tree.as_ref().unwrap();
+            for (depth, &i) in self.nav.iter().enumerate() {
+                n = &n.children[i];
+                ui.label(RichText::new("/").weak());
+                if ui.link(&n.name).clicked() {
+                    jump = Some(depth + 1);
+                }
+            }
+            ui.label(RichText::new(format!("   {} · {} files", human(node.size), node.files)).weak());
+            if self.scan_fast {
+                theme::pill(ui, &format!("{} fast NTFS scan", icons::LIGHTNING), GREEN);
+            } else if let Some(n) = &self.scan_note {
+                ui.label(RichText::new(format!("{}  {n}", icons::WARNING)).small().weak()).on_hover_text(n);
+            }
+            if node.partial {
+                ui.colored_label(YELLOW, "  · some folders unreadable");
+            }
+        });
+        ui.add_space(6.0);
+
+        // Treemap / List / Files switch.
+        let mut mode = self.usage_mode;
+        ui.horizontal(|ui| {
+            ui.selectable_value(&mut mode, UsageMode::Treemap, format!("{}  Treemap", icons::SQUARES_FOUR));
+            ui.selectable_value(&mut mode, UsageMode::List, format!("{}  List", icons::ROWS));
+            ui.selectable_value(&mut mode, UsageMode::Files, format!("{}  Files", icons::MAGNIFYING_GLASS));
+        });
+        ui.add_space(4.0);
+        if mode == UsageMode::Files {
+            if let Some(d) = jump {
+                self.nav.truncate(d);
+                self.selected = None;
+                self.multi.clear();
+            }
+            let node = self.tree.as_ref().and_then(|t| t.at(&self.nav));
+            let act = match node {
+                Some(n) => self.files.show(ui, n, &self.nav, self.tree_gen),
+                None => None,
+            };
+            match act {
+                Some(files_view::Action::ShowInTreemap(path)) => {
+                    if let Some((last, dirs)) = path.split_last() {
+                        self.nav.extend_from_slice(dirs);
+                        self.selected = Some(*last);
+                        mode = UsageMode::Treemap;
+                    }
+                }
+                Some(files_view::Action::Trash(path)) => {
+                    let mut full = self.nav.clone();
+                    full.extend(path);
+                    self.ask_trash_path(full);
+                }
+                Some(files_view::Action::Reveal(path)) => self.reveal_rel(&path),
+                None => {}
+            }
+            self.usage_mode = mode;
+            return;
+        }
+        if mode == UsageMode::Treemap {
+            let Some(node) = self.tree.as_ref().and_then(|t| t.at(&self.nav)) else { return };
+            let h = (ui.available_height() - 44.0).max(160.0);
+            let sel: Vec<usize> = self.selected.iter().chain(self.multi.iter()).copied().collect();
+            let ctrl = ui.input(|i| i.modifiers.command);
+            let mut hit = None;
+            let mut panel = None;
+            if self.details {
+                let w = ui.available_width();
+                let panel_w = 300f32.min(w * 0.38);
+                ui.horizontal_top(|ui| {
+                    ui.allocate_ui_with_layout(vec2(w - panel_w - 12.0, h), egui::Layout::top_down(egui::Align::Min), |ui| {
+                        hit = treemap::show(ui, node, &sel, h);
+                    });
+                    ui.allocate_ui_with_layout(vec2(panel_w, h), egui::Layout::top_down(egui::Align::Min), |ui| {
+                        ui.set_height(h);
+                        panel = details::show(ui, node, &self.nav, self.selected, &self.multi, self.tree_gen, &mut self.details_cache);
+                    });
+                });
+            } else {
+                hit = treemap::show(ui, node, &sel, h);
+            }
+            ui.add_space(8.0);
+            treemap::legend(ui, node);
+            if let Some(d) = jump {
+                self.nav.truncate(d);
+                self.selected = None;
+                self.multi.clear();
+            }
+            let keys = self.modal.is_none() && !ui.ctx().egui_wants_keyboard_input();
+            if keys && ui.input(|i| i.key_pressed(egui::Key::Backspace)) {
+                self.go_up();
+            }
+            if keys && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                self.selected = None;
+                self.multi.clear();
+            }
+            if keys
+                && ui.input(|i| i.key_pressed(egui::Key::Delete))
+                && let Some(s) = self.selected
+            {
+                let t = self.targets(s);
+                self.ask_trash_children(t);
+            }
+            match hit {
+                // Ctrl+click on a folder selects it instead of opening it.
+                Some(treemap::Hit::Open(i)) if ctrl => self.click_child(i, true),
+                Some(treemap::Hit::Open(i)) => self.open(i),
+                Some(treemap::Hit::Select(i)) => self.click_child(i, ctrl),
+                Some(treemap::Hit::Trash(i)) => {
+                    let t = self.targets(i);
+                    self.ask_trash_children(t);
+                }
+                Some(treemap::Hit::Reveal(i)) => self.reveal_rel(&[i]),
+                None => {}
+            }
+            match panel {
+                Some(details::Act::Open(i)) => self.open(i),
+                Some(details::Act::Reveal(rel)) => self.reveal_rel(&rel),
+                Some(details::Act::Trash(children)) => self.ask_trash_children(children),
+                None => {}
+            }
+            self.usage_mode = mode;
+            return;
+        }
+
+        let total = node.size.max(1);
+        let len = node.children.len();
+        let mut sel = self.selected;
+        let multi = self.multi.clone();
+        let ctrl = ui.input(|i| i.modifiers.command);
+        let mut clicked: Option<usize> = None;
+        let mut action: Option<(&str, usize)> = None;
+
+        let accent = pal(ui).accent;
+        egui::ScrollArea::vertical().auto_shrink(false).show_rows(ui, 30.0, len, |ui, range| {
+            for i in range {
+                let c = &node.children[i];
+                let (name, size, is_dir) = (&c.name, &c.size, &c.is_dir);
+                let frac = *size as f32 / total as f32;
+                let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
+                let p = ui.painter();
+                let vis = ui.visuals();
+                if sel == Some(i) || multi.contains(&i) {
+                    p.rect_filled(rect, 8.0, vis.selection.bg_fill);
+                } else if resp.hovered() {
+                    p.rect_filled(rect, 8.0, vis.widgets.inactive.weak_bg_fill);
+                }
+                let bar_x = rect.left() + 80.0;
+                let bar_w = (rect.width() * 0.25).clamp(80.0, 240.0);
+                let bar = egui::Rect::from_min_size(egui::pos2(bar_x, rect.center().y - 5.0), vec2(bar_w, 10.0));
+                p.rect_filled(bar, 5.0, vis.extreme_bg_color);
+                p.rect_filled(
+                    egui::Rect::from_min_size(bar.min, vec2((bar_w * frac).max(if frac > 0.0 { 3.0 } else { 0.0 }), 10.0)),
+                    5.0,
+                    accent,
+                );
+                let font = FontId::proportional(14.0);
+                let text = vis.text_color();
+                p.text(egui::pos2(rect.left() + 72.0, rect.center().y), Align2::RIGHT_CENTER, human(*size), font.clone(), text);
+                p.text(
+                    egui::pos2(bar.right() + 10.0, rect.center().y),
+                    Align2::LEFT_CENTER,
+                    format!("{:>5.1}%", frac * 100.0),
+                    FontId::monospace(12.0),
+                    vis.weak_text_color(),
+                );
+                let label = format!("{}  {name}", if *is_dir { icons::FOLDER_SIMPLE } else { icons::FILE });
+                p.text(egui::pos2(bar.right() + 70.0, rect.center().y), Align2::LEFT_CENTER, label, font, text);
+
+                if resp.clicked() {
+                    clicked = Some(i);
+                }
+                if resp.double_clicked() {
+                    action = Some(("open", i));
+                }
+                resp.context_menu(|ui| {
+                    if *is_dir && ui.button(format!("{}  Open", icons::FOLDER_OPEN)).clicked() {
+                        action = Some(("open", i));
+                    }
+                    if ui.button(format!("{}  Show in {}", icons::ARROW_SQUARE_OUT, platform::file_manager_name())).clicked() {
+                        action = Some(("reveal", i));
+                    }
+                    if ui.button(format!("{}  Move to trash…", icons::TRASH)).clicked() {
+                        action = Some(("trash", i));
+                    }
+                });
+            }
+        });
+
+        // Keyboard: ↑↓ select, Enter/→ open, Backspace/← up, Delete trash.
+        if self.modal.is_none() && !ui.ctx().egui_wants_keyboard_input() {
+            ui.input(|inp| {
+                let cur = sel.unwrap_or(0);
+                if inp.key_pressed(egui::Key::ArrowDown) && len > 0 {
+                    sel = Some(sel.map_or(0, |s| (s + 1).min(len - 1)));
+                }
+                if inp.key_pressed(egui::Key::ArrowUp) {
+                    sel = Some(cur.saturating_sub(1));
+                }
+                if (inp.key_pressed(egui::Key::Enter) || inp.key_pressed(egui::Key::ArrowRight))
+                    && let Some(s) = sel
+                {
+                    action = Some(("open", s));
+                }
+                if inp.key_pressed(egui::Key::Backspace) || inp.key_pressed(egui::Key::ArrowLeft) {
+                    action = Some(("up", 0));
+                }
+                if inp.key_pressed(egui::Key::Delete)
+                    && let Some(s) = sel
+                {
+                    action = Some(("trash", s));
+                }
+            });
+        }
+        self.selected = sel;
+        if let Some(i) = clicked {
+            self.click_child(i, ctrl);
+        }
+
+        if let Some(d) = jump {
+            self.nav.truncate(d);
+            self.selected = None;
+        }
+        match action {
+            Some(("open", i)) => self.open(i),
+            Some(("trash", i)) => {
+                let t = self.targets(i);
+                self.ask_trash_children(t);
+            }
+            Some(("reveal", i)) => self.reveal_rel(&[i]),
+            Some(("up", _)) => self.go_up(),
+            _ => {}
+        }
+        self.usage_mode = mode;
+    }
+
+    fn overview(&mut self, ui: &mut egui::Ui) {
+        let p = pal(ui);
+        let total: u64 = self.disks.iter().map(|d| d.size).sum();
+        let free: u64 = self.disks.iter().flat_map(|d| &d.partitions).filter_map(|x| x.fs_free).sum();
+        let subtitle = format!("{} drive(s) · {} total · {} free on mounted volumes", self.disks.len(), human(total), human(free));
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(icons::HOUSE).size(24.0).color(p.accent));
+            ui.heading(RichText::new("Overview").strong());
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.add(theme::icon_button(icons::ARROW_CLOCKWISE, "Refresh")).clicked() {
+                    self.reload_disks();
+                    self.load_all_health();
+                }
+            });
+        });
+        ui.label(RichText::new(subtitle).color(p.weak));
+        ui.add_space(12.0);
+        if let Some(e) = &self.disk_error {
+            ui.colored_label(RED, e);
+        }
+
+        let mut action: Option<(usize, Tab)> = None;
+        let mut scan: Option<PathBuf> = None;
+        let mut prealloc_dir = None;
+        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            let cols = ((ui.available_width() + 16.0) / 476.0).floor().clamp(1.0, 3.0) as usize;
+            let w = (ui.available_width() - 16.0 * (cols as f32 - 1.0)) / cols as f32;
+            for row in self.disks.chunks(cols).enumerate() {
+                ui.horizontal_top(|ui| {
+                    ui.spacing_mut().item_spacing.x = 16.0;
+                    for (j, d) in row.1.iter().enumerate() {
+                        let i = row.0 * cols + j;
+                        ui.allocate_ui_with_layout(vec2(w, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+                            card(ui, |ui| self.disk_card(ui, i, d, &mut action, &mut scan, &mut prealloc_dir));
+                        });
+                    }
+                });
+                ui.add_space(16.0);
+            }
+        });
+        if let Some((i, t)) = action {
+            self.disk_sel = i;
+            self.tab = t;
+            if t == Tab::Health {
+                self.load_health(false);
+            }
+        }
+        if let Some(m) = scan {
+            self.path_input = m.display().to_string();
+            self.scan_path(m);
+        }
+        if let Some(d) = prealloc_dir {
+            self.ask_prealloc(d);
+        }
+    }
+
+    fn disk_card(
+        &self,
+        ui: &mut egui::Ui,
+        i: usize,
+        d: &drives::Disk,
+        action: &mut Option<(usize, Tab)>,
+        scan: &mut Option<PathBuf>,
+        prealloc_dir: &mut Option<PathBuf>,
+    ) {
+        let p = pal(ui);
+        let (used, cap) = d
+            .partitions
+            .iter()
+            .filter_map(|x| Some((x.fs_total? - x.fs_free?, x.fs_total?)))
+            .fold((0u64, 0u64), |a, b| (a.0 + b.0, a.1 + b.1));
+        let frac = (cap > 0).then(|| used as f32 / cap as f32);
+        ui.horizontal(|ui| {
+            let color = widgets::fill_color(frac.unwrap_or(0.0), p.accent);
+            let center = frac.map_or("—".into(), |f| format!("{:.0}%", f * 100.0));
+            widgets::ring(ui, frac, 96.0, color, &center, if frac.is_some() { "used" } else { "not mounted" });
+            ui.add_space(6.0);
+            ui.vertical(|ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(&d.name).strong().size(17.0).color(p.text));
+                    if d.is_system {
+                        theme::pill(ui, "system", p.accent);
+                    }
+                    if d.removable {
+                        theme::pill(ui, &format!("{} removable", icons::USB), p.weak);
+                    }
+                });
+                ui.label(RichText::new(&d.model).color(p.text));
+                ui.label(RichText::new(format!("{} · {} · {} B sectors", human(d.size), d.kind(), d.logical_sector)).small().color(p.weak));
+                if cap > 0 {
+                    ui.label(RichText::new(format!("{} free of {}", human(cap - used), human(cap))).small().color(p.weak));
+                }
+                ui.add_space(2.0);
+                match self.health.get(&d.name) {
+                    Some(Ok(h)) => {
+                        let (c, icon) = match h.status {
+                            smart::Status::Good => (GREEN, icons::SHIELD_CHECK),
+                            smart::Status::Warning => (YELLOW, icons::WARNING),
+                            smart::Status::Failing => (RED, icons::X_CIRCLE),
+                        };
+                        let temp = h.temperature_c.map_or(String::new(), |t| format!(" · {} {t}°C", icons::THERMOMETER));
+                        theme::pill(ui, &format!("{icon} {}{temp}", h.status.label()), c);
+                    }
+                    Some(Err(_)) => theme::pill(ui, &format!("{} health needs admin", icons::LOCK_SIMPLE), p.weak),
+                    None => theme::pill(ui, "reading health…", p.weak),
+                }
+            });
+        });
+        ui.add_space(12.0);
+        widgets::layout_bar(ui, &widgets::segs_from_disk(d), 22.0);
+        ui.add_space(8.0);
+        ui.spacing_mut().interact_size.y = 20.0;
+        ui.spacing_mut().item_spacing.y = 4.0;
+        for part in &d.partitions {
+            ui.horizontal(|ui| {
+                let label = part.fs.clone().unwrap_or_default();
+                let (r, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
+                ui.painter().rect_filled(r, 3.0, if label.is_empty() { p.weak } else { theme::part_color(&label) });
+                ui.label(RichText::new(&part.name).small().color(p.text));
+                ui.label(RichText::new(format!("{} · {}", if label.is_empty() { "-" } else { &label }, human(part.size))).small().color(p.weak));
+                if let Some(m) = &part.mount {
+                    let mut text = RichText::new(m.as_str()).small().color(p.weak);
+                    if let Some(f) = part.fs_free {
+                        text = RichText::new(format!("{m} · {} free", human(f))).small().color(p.weak);
+                    }
+                    let r = ui.label(text);
+                    if m != "[swap]" {
+                        let m = m.clone();
+                        r.context_menu(|ui| {
+                            if ui.button(format!("{}  Scan usage", icons::MAGNIFYING_GLASS)).clicked() {
+                                *scan = Some(PathBuf::from(&m));
+                            }
+                            if ui.button(format!("{}  Preallocate here…", icons::FILE_PLUS)).clicked() {
+                                *prealloc_dir = Some(PathBuf::from(&m));
+                            }
+                        });
+                    }
+                }
+            });
+        }
+        ui.add_space(12.0);
+        ui.spacing_mut().interact_size.y = 30.0;
+        ui.horizontal(|ui| {
+            let mount = d.partitions.iter().filter(|x| x.fs_total.is_some()).max_by_key(|x| x.size).and_then(|x| x.mount.clone());
+            if ui.add_enabled(mount.is_some(), theme::icon_button(icons::CHART_PIE_SLICE, "Usage")).clicked() {
+                *scan = mount.map(PathBuf::from);
+            }
+            if ui.add(theme::icon_button(icons::HEARTBEAT, "Health")).clicked() {
+                *action = Some((i, Tab::Health));
+            }
+            if ui.add(theme::icon_button(icons::GRID_FOUR, "Surface")).clicked() {
+                *action = Some((i, Tab::Surface));
+            }
+            if ui.add(theme::icon_button(icons::SQUARES_FOUR, "Partitions")).clicked() {
+                *action = Some((i, Tab::Partitions));
+            }
+        });
+    }
+
+    /// Disk picker; returns true when the selection changed.
+    fn disk_picker(&mut self, ui: &mut egui::Ui, enabled: bool) -> bool {
+        let before = self.disk_sel;
+        let label = self.disk().map_or("—".into(), |d| format!("{}  {}  {}", d.name, d.model, human(d.size)));
+        ui.add_enabled_ui(enabled, |ui| {
+            egui::ComboBox::from_id_salt("disk")
+                .width(360.0)
+                .selected_text(label)
+                .show_ui(ui, |ui| {
+                    for (i, d) in self.disks.iter().enumerate() {
+                        ui.selectable_value(&mut self.disk_sel, i, format!("{}  {}  {}", d.name, d.model, human(d.size)));
+                    }
+                });
+        });
+        before != self.disk_sel
+    }
+
+    fn health_view(&mut self, ui: &mut egui::Ui) {
+        let p = pal(ui);
+        theme::page_title(ui, icons::HEARTBEAT, "Health", "What the drive reports about itself, and how it is laid out. Read-only.");
+        ui.horizontal(|ui| {
+            if self.disk_picker(ui, true) {
+                self.load_health(false);
+            }
+            if ui.add(theme::icon_button(icons::ARROW_CLOCKWISE, "Read again")).clicked() {
+                self.load_health(true);
+                if let Some(d) = self.disk().map(|d| d.name.clone()) {
+                    self.info.forget(&d);
+                }
+            }
+        });
+        ui.add_space(8.0);
+        widgets::segmented(
+            ui,
+            &mut self.health_page,
+            &[
+                (HealthPage::Smart, icons::HEARTBEAT, "SMART"),
+                (HealthPage::Info, icons::IDENTIFICATION_CARD, "Drive info"),
+                (HealthPage::Map, icons::TREE_STRUCTURE, "Storage map"),
+            ],
+        );
+        ui.add_space(10.0);
+        let Some(d) = self.disk().cloned() else { return };
+        match self.health_page {
+            HealthPage::Smart => {}
+            HealthPage::Info => {
+                let h = self.health.get(&d.name).and_then(|h| h.as_ref().ok()).cloned();
+                info::identity_view(ui, &mut self.info, &d, h.as_ref());
+                return;
+            }
+            HealthPage::Map => {
+                if let Some(info::InfoAction::FindLost) = info::map_view(ui, &mut self.info, &d) {
+                    self.recovery.open_lost_for_disk();
+                    self.tab = Tab::Recovery;
+                }
+                return;
+            }
+        }
+        let d = &d;
+        match self.health.get(&d.name) {
+            None => {
+                ui.label(RichText::new("Not read yet.").color(p.weak));
+            }
+            Some(Err(e)) => {
+                card(ui, |ui| {
+                    ui.label(RichText::new(format!("{}  SMART unavailable", icons::LOCK_SIMPLE)).strong().color(YELLOW));
+                    ui.label(RichText::new(e).color(p.weak));
+                });
+            }
+            Some(Ok(h)) => {
+                let (color, icon) = match h.status {
+                    smart::Status::Good => (GREEN, icons::SHIELD_CHECK),
+                    smart::Status::Warning => (YELLOW, icons::WARNING),
+                    smart::Status::Failing => (RED, icons::X_CIRCLE),
+                };
+                card(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(icon).size(40.0).color(color));
+                        ui.vertical(|ui| {
+                            ui.label(RichText::new(h.status.label()).size(24.0).strong().color(color));
+                            if h.notes.is_empty() {
+                                ui.label(RichText::new("No problems reported.").color(p.weak));
+                            }
+                            for n in &h.notes {
+                                ui.label(RichText::new(n).color(color));
+                            }
+                        });
+                    });
+                    ui.add_space(10.0);
+                    egui::Grid::new("facts").num_columns(4).spacing([28.0, 8.0]).show(ui, |ui| {
+                        for (k, (key, v)) in h.facts.iter().enumerate() {
+                            ui.label(RichText::new(*key).color(p.weak));
+                            ui.label(RichText::new(v).strong().color(p.text));
+                            if k % 2 == 1 {
+                                ui.end_row();
+                            }
+                        }
+                    });
+                });
+                if !h.attributes.is_empty() {
+                    ui.add_space(12.0);
+                    card(ui, |ui| {
+                        ui.label(RichText::new("Attributes").strong());
+                        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+                            egui::Grid::new("attrs").striped(true).num_columns(6).spacing([18.0, 6.0]).show(ui, |ui| {
+                                for h in ["ID", "Attribute", "Value", "Worst", "Threshold", "Raw"] {
+                                    ui.label(RichText::new(h).color(p.weak));
+                                }
+                                ui.end_row();
+                                for a in &h.attributes {
+                                    let c = if a.failing {
+                                        RED
+                                    } else if a.watch && a.raw > 0 {
+                                        YELLOW
+                                    } else {
+                                        p.text
+                                    };
+                                    ui.colored_label(c, a.id.to_string());
+                                    ui.colored_label(c, a.name);
+                                    ui.colored_label(c, a.current.to_string());
+                                    ui.colored_label(c, a.worst.to_string());
+                                    ui.colored_label(c, a.threshold.map_or("-".into(), |t| t.to_string()));
+                                    ui.colored_label(c, a.raw.to_string());
+                                    ui.end_row();
+                                }
+                            });
+                        });
+                    });
+                }
+            }
+        }
+    }
+
+    /// Surface-scan results for the diagnostics report.
+    fn surface_extras(&self) -> Vec<diskscope_core::report::Extra> {
+        let Some(s) = &self.surface else { return Vec::new() };
+        if !s.is_finished() {
+            return Vec::new();
+        }
+        let bad = s.bad.lock().unwrap();
+        let mut lines = vec![format!(
+            "{}: {} of {} read in {}, {} block(s) with read errors, {} slow (>200 ms)",
+            s.disk_name,
+            human(s.done.load(Relaxed)),
+            human(s.total),
+            fmt_dur(s.elapsed().as_secs()),
+            s.count(Cell::Error),
+            s.count(Cell::VerySlow)
+        )];
+        if !bad.is_empty() {
+            let list: Vec<String> = bad.iter().take(50).map(u64::to_string).collect();
+            lines.push(format!("Unreadable LBAs ({}): {}", bad.len(), list.join(", ")));
+        }
+        vec![diskscope_core::report::Extra { title: "Surface scan".into(), lines }]
+    }
+
+    /// Acts on what the Recovery tab asked for.
+    fn recovery_out(&mut self, o: recovery::Out) {
+        use diskscope_core::assistant::Tool;
+        match o {
+            recovery::Out::Restore { image, ops } => {
+                let disk = self.disk().cloned();
+                self.parts.queue(disk.as_ref(), image, ops);
+                self.tab = Tab::Partitions;
+            }
+            recovery::Out::Tool(t) => match t {
+                Tool::Health => {
+                    self.health_page = HealthPage::Smart;
+                    self.select_tab(Tab::Health);
+                }
+                Tool::DriveInfo => {
+                    self.health_page = HealthPage::Info;
+                    self.select_tab(Tab::Health);
+                }
+                Tool::StorageMap => {
+                    self.health_page = HealthPage::Map;
+                    self.select_tab(Tab::Health);
+                }
+                Tool::Surface => {
+                    self.test_page = TestPage::Surface;
+                    self.select_tab(Tab::Surface);
+                }
+                Tool::Overview => self.select_tab(Tab::Overview),
+                Tool::Image => self.recovery.page = recovery::Page::Image,
+                Tool::LostPartitions => self.recovery.open_lost_for_disk(),
+                Tool::Recover => self.recovery.page = recovery::Page::Files,
+                Tool::Report => self.recovery.page = recovery::Page::Report,
+            },
+        }
+    }
+
+    fn surface_view(&mut self, ui: &mut egui::Ui) {
+        let p = pal(ui);
+        let running = self.surface.as_ref().is_some_and(|s| !s.is_finished());
+        ui.label(RichText::new("Read-only: every 1 MiB block of the whole disk is read and timed; failed blocks are re-read per sector. Nothing is written.").color(p.weak));
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            if self.disk_picker(ui, !running) {
+                self.surface = None;
+            }
+            if running {
+                if ui.add(theme::icon_button(icons::STOP, "Stop")).clicked() {
+                    self.surface.as_ref().unwrap().stop();
+                }
+            } else if ui
+                .add(egui::Button::new(RichText::new(format!("{}  Start scan", icons::PLAY)).color(egui::Color32::WHITE)).fill(p.accent))
+                .clicked()
+                && let Some(d) = self.disk()
+            {
+                self.surface = Some(surface::start(d));
+            }
+        });
+        ui.add_space(10.0);
+        let Some(s) = self.surface.clone() else { return };
+
+        if let Some(e) = s.error.lock().unwrap().clone() {
+            ui.colored_label(RED, format!("Failed: {e}"));
+            return;
+        }
+        let bad = s.count(Cell::Error);
+        let (state, color) = if !s.is_finished() {
+            ("Scanning…".to_string(), ui.visuals().text_color())
+        } else if s.fraction() < 1.0 {
+            ("Stopped".into(), YELLOW)
+        } else if bad == 0 {
+            ("Done — no read errors".into(), GREEN)
+        } else {
+            (format!("Done — {bad} block(s) with read errors"), RED)
+        };
+        ui.horizontal(|ui| {
+            ui.colored_label(color, state);
+            let eta = s.eta().map_or(String::new(), |d| format!(" · {} left", fmt_dur(d.as_secs())));
+            ui.label(
+                RichText::new(format!(
+                    "{} of {} · {}/s · {}{eta}",
+                    human(s.done.load(Relaxed)),
+                    human(s.total),
+                    human(s.speed() as u64),
+                    fmt_dur(s.elapsed().as_secs())
+                ))
+                .weak(),
+            );
+        });
+        ui.add(egui::ProgressBar::new(s.fraction() as f32).show_percentage().fill(p.accent).corner_radius(6));
+        ui.add_space(8.0);
+
+        // Block map.
+        let cell = 10.0;
+        let gap = 2.0;
+        let width = ui.available_width();
+        let cols = ((width + gap) / (cell + gap)).floor().max(1.0) as usize;
+        let rows = ((ui.available_height() - 90.0) / (cell + gap)).floor().clamp(4.0, 60.0) as usize;
+        let per = s.chunks().div_ceil(cols * rows).max(1);
+        let used_rows = s.chunks().div_ceil(per).div_ceil(cols);
+        let (rect, _) = ui.allocate_exact_size(vec2(width, used_rows as f32 * (cell + gap)), Sense::hover());
+        let p = ui.painter();
+        for k in 0..s.chunks().div_ceil(per) {
+            let (r, c) = (k / cols, k % cols);
+            let min = rect.min + vec2(c as f32 * (cell + gap), r as f32 * (cell + gap));
+            p.rect_filled(egui::Rect::from_min_size(min, vec2(cell, cell)), 2.0, cell_color(s.worst(k * per, (k + 1) * per), ui));
+        }
+        ui.add_space(8.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(format!("1 square ≈ {}", human(per as u64 * surface::CHUNK))).weak());
+            for c in &Cell::ALL[1..] {
+                let (r, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
+                ui.painter().rect_filled(r, 2.0, cell_color(*c, ui));
+                ui.label(format!("{} {}", c.label(), s.count(*c)));
+            }
+        });
+        let bad = s.bad.lock().unwrap();
+        if !bad.is_empty() {
+            let list: Vec<String> = bad.iter().take(20).map(u64::to_string).collect();
+            ui.colored_label(RED, format!("Unreadable LBAs ({}): {}", bad.len(), list.join(", ")));
+        }
+    }
+
+    // ------------------------------------------------------------------ dialogs
+
+    fn modal(&mut self, ctx: &egui::Context) {
+        let Some(m) = self.modal.take() else { return };
+        let esc = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        let mut keep = !esc;
+        let mut next = None;
+        match m {
+            Modal::TrashMany { items } => {
+                let total: u64 = items.iter().map(|(p, _)| p.size).sum();
+                let problems: Vec<String> = items
+                    .iter()
+                    .filter(|(p, _)| !p.ok())
+                    .map(|(p, _)| format!("{}: {}", p.path.display(), p.problems.join("; ")))
+                    .collect();
+                let mut confirm = false;
+                egui::Modal::new(egui::Id::unique("trashmany")).show(ctx, |ui| {
+                    let p = pal(ui);
+                    ui.set_width(560.0);
+                    ui.heading(format!("Move {} items to trash?", items.len()));
+                    ui.label(RichText::new(format!("{} in total. Everything can be restored from the trash.", human(total))).color(p.weak));
+                    ui.add_space(6.0);
+                    egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+                        for (plan, _) in &items {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(human(plan.size)).color(p.weak));
+                                ui.add(egui::Label::new(RichText::new(plan.path.display().to_string()).color(p.text)).truncate());
+                            });
+                        }
+                    });
+                    for pr in &problems {
+                        ui.colored_label(RED, format!("✗ {pr}"));
+                    }
+                    ui.add_space(10.0);
+                    ui.horizontal(|ui| {
+                        if ui.add_enabled(problems.is_empty(), egui::Button::new(format!("{}  Move to trash", icons::TRASH))).clicked() {
+                            confirm = true;
+                        }
+                        if ui.button("Cancel").clicked() {
+                            keep = false;
+                        }
+                    });
+                });
+                if !confirm && keep {
+                    next = Some(Modal::TrashMany { items });
+                } else if confirm {
+                    // Remove later siblings first so earlier index paths stay valid.
+                    let mut items = items;
+                    items.sort_by(|a, b| b.1.cmp(&a.1));
+                    let (mut ok, mut freed, mut failed) = (0, 0u64, Vec::new());
+                    for (plan, idx) in &items {
+                        match trash::apply(plan) {
+                            Ok(()) => {
+                                if let Some(t) = &mut self.tree {
+                                    t.remove(idx);
+                                }
+                                ok += 1;
+                                freed += plan.size;
+                            }
+                            Err(e) => failed.push(e),
+                        }
+                    }
+                    self.tree_gen += 1;
+                    self.selected = None;
+                    self.multi.clear();
+                    self.toast(if failed.is_empty() {
+                        format!("Moved {ok} items to trash · {} freed", human(freed))
+                    } else {
+                        format!("Moved {ok}, {} failed: {}", failed.len(), failed[0])
+                    });
+                }
+            }
+            Modal::Trash { plan, idx } => {
+                let mut confirm = false;
+                egui::Modal::new(egui::Id::unique("trash")).show(ctx, |ui| {
+                    ui.set_width(460.0);
+                    ui.heading("Move to trash?");
+                    ui.add_space(6.0);
+                    plan_text(ui, &plan.describe());
+                    ui.add_space(10.0);
+                    ui.horizontal(|ui| {
+                        if ui.add_enabled(plan.ok(), egui::Button::new("Move to trash")).clicked() {
+                            confirm = true;
+                        }
+                        if ui.button("Cancel").clicked() {
+                            keep = false;
+                        }
+                    });
+                });
+                if confirm {
+                    keep = false;
+                    match trash::apply(&plan) {
+                        Ok(()) => {
+                            if let Some(t) = &mut self.tree {
+                                t.remove(&idx);
+                            }
+                            self.tree_gen += 1;
+                            self.selected = None;
+                            self.toast(format!("Moved to trash: {}", plan.path.display()));
+                        }
+                        Err(e) => self.toast(format!("Trash failed: {e}")),
+                    }
+                }
+                if keep {
+                    next = Some(Modal::Trash { plan, idx });
+                }
+            }
+            Modal::Prealloc { mut path, mut size, mut plan, mut error } => {
+                let mut create = false;
+                egui::Modal::new(egui::Id::unique("prealloc")).show(ctx, |ui| {
+                    ui.set_width(520.0);
+                    ui.heading("Preallocate");
+                    ui.label(RichText::new("Reserve disk blocks for a new file. You see a dry run before anything is created.").weak());
+                    ui.add_space(8.0);
+                    egui::Grid::new("pf").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
+                        ui.label("Path");
+                        if ui.add(egui::TextEdit::singleline(&mut path).desired_width(420.0)).changed() {
+                            plan = None;
+                        }
+                        ui.end_row();
+                        ui.label("Size");
+                        if ui.add(egui::TextEdit::singleline(&mut size).hint_text("10G, 512M…").desired_width(120.0)).changed() {
+                            plan = None;
+                        }
+                        ui.end_row();
+                    });
+                    ui.add_space(8.0);
+                    if let Some(e) = &error {
+                        ui.colored_label(RED, e);
+                    }
+                    if let Some(p) = &plan {
+                        egui::Frame::group(ui.style()).show(ui, |ui| {
+                            ui.label(RichText::new("Dry run").strong());
+                            plan_text(ui, &p.describe());
+                        });
+                        ui.add_space(8.0);
+                    }
+                    ui.horizontal(|ui| {
+                        if ui.button("Preview").clicked() {
+                            match units::parse(&size) {
+                                Some(sz) => {
+                                    error = None;
+                                    plan = Some(prealloc::plan(Path::new(path.trim()), sz));
+                                }
+                                None => error = Some("Size not understood (try 10G or 512M).".into()),
+                            }
+                        }
+                        let can = plan.as_ref().is_some_and(prealloc::Plan::ok);
+                        if ui.add_enabled(can, egui::Button::new("Create file")).clicked() {
+                            create = true;
+                        }
+                        if ui.button("Cancel").clicked() {
+                            keep = false;
+                        }
+                    });
+                });
+                if create {
+                    keep = false;
+                    let p = plan.clone().unwrap();
+                    match prealloc::apply(&p) {
+                        Ok(()) => {
+                            self.toast(format!("Reserved {} at {}", human(p.size), p.path.display()));
+                            self.reload_disks();
+                        }
+                        Err(e) => self.toast(format!("Preallocate failed: {e}")),
+                    }
+                }
+                if keep {
+                    next = Some(Modal::Prealloc { path, size, plan, error });
+                }
+            }
+        }
+        self.modal = next;
+    }
+}
+
+fn plan_text(ui: &mut egui::Ui, text: &str) {
+    for line in text.lines() {
+        if line.starts_with('✗') {
+            ui.colored_label(RED, line);
+        } else {
+            ui.label(line);
+        }
+    }
+}
+
+fn cell_color(c: Cell, ui: &egui::Ui) -> Color32 {
+    match c {
+        Cell::Unread => ui.visuals().extreme_bg_color,
+        Cell::Fast => GREEN,
+        Cell::Ok => Color32::from_rgb(0x8f, 0xc9, 0x6b),
+        Cell::Slow => YELLOW,
+        Cell::VerySlow => Color32::from_rgb(0xe8, 0x7a, 0x3c),
+        Cell::Error => RED,
+    }
+}
+
+fn fmt_dur(s: u64) -> String {
+    if s >= 3600 {
+        format!("{}h{:02}m", s / 3600, s % 3600 / 60)
+    } else {
+        format!("{}m{:02}s", s / 60, s % 60)
+    }
+}
+
+
+/// Sidebar entry: icon + label, accent tint when selected.
+fn nav_item(ui: &mut egui::Ui, selected: bool, icon: &str, label: &str) -> egui::Response {
+    let p = pal(ui);
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 38.0), Sense::click());
+    let painter = ui.painter();
+    if selected {
+        painter.rect_filled(rect, 10.0, p.accent_soft);
+    } else if resp.hovered() {
+        painter.rect_filled(rect, 10.0, p.track);
+    }
+    let fg = if selected { p.accent } else { p.text };
+    painter.text(rect.left_center() + vec2(14.0, 0.0), Align2::LEFT_CENTER, icon, FontId::proportional(18.0), fg);
+    painter.text(rect.left_center() + vec2(44.0, 0.0), Align2::LEFT_CENTER, label, FontId::proportional(14.5), fg);
+    ui.add_space(2.0);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+
+fn home_dir() -> PathBuf {
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+/// A round colour choice for the accent row.
+fn accent_swatch(ui: &mut egui::Ui, c: Color32, selected: bool) -> egui::Response {
+    let p = pal(ui);
+    let (rect, resp) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::click());
+    let painter = ui.painter();
+    painter.circle_filled(rect.center(), 9.0, c);
+    if selected {
+        painter.circle_stroke(rect.center(), 11.0, egui::Stroke::new(2.0, p.text));
+    } else if resp.hovered() {
+        painter.circle_stroke(rect.center(), 11.0, egui::Stroke::new(1.0, p.weak));
+    }
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// A small preview card of a theme for the Appearance dialog.
+fn theme_card(ui: &mut egui::Ui, t: theme::ThemeName, selected: bool, mode: Option<&str>) -> egui::Response {
+    let p = pal(ui);
+    let tp = t.palette();
+    let (rect, resp) = ui.allocate_exact_size(vec2(126.0, 78.0), Sense::click());
+    let painter = ui.painter();
+    let preview = egui::Rect::from_min_size(rect.min, vec2(rect.width(), 54.0));
+    painter.rect_filled(preview, 8.0, tp.bg);
+    let side = egui::Rect::from_min_size(preview.min, vec2(18.0, preview.height()));
+    painter.rect_filled(side, egui::CornerRadius { nw: 8, sw: 8, ne: 0, se: 0 }, tp.sidebar);
+    painter.circle_filled(side.center_top() + vec2(0.0, 11.0), 4.0, tp.accent);
+    // Mini treemap in the theme's colours.
+    let x0 = side.right() + 6.0;
+    let w = preview.right() - 6.0 - x0;
+    let tiles = [
+        (egui::Rect::from_min_size(egui::pos2(x0, preview.top() + 6.0), vec2(w * 0.5, 42.0)), tp.cat[0]),
+        (egui::Rect::from_min_size(egui::pos2(x0 + w * 0.52, preview.top() + 6.0), vec2(w * 0.48, 24.0)), tp.cat[1]),
+        (egui::Rect::from_min_size(egui::pos2(x0 + w * 0.52, preview.top() + 32.0), vec2(w * 0.23, 16.0)), tp.cat[3]),
+        (egui::Rect::from_min_size(egui::pos2(x0 + w * 0.77, preview.top() + 32.0), vec2(w * 0.23, 16.0)), tp.cat[2]),
+    ];
+    for (r, c) in tiles {
+        painter.rect_filled(r, 3.0, c);
+    }
+    if selected {
+        painter.rect_stroke(preview.expand(2.0), 9.0, egui::Stroke::new(2.0, p.accent), egui::StrokeKind::Outside);
+    } else if resp.hovered() {
+        painter.rect_stroke(preview.expand(1.0), 9.0, egui::Stroke::new(1.0, p.weak), egui::StrokeKind::Outside);
+    }
+    painter.text(
+        egui::pos2(rect.left() + 2.0, preview.bottom() + 12.0),
+        Align2::LEFT_CENTER,
+        t.label(),
+        FontId::proportional(13.0),
+        if selected { p.accent } else { p.text },
+    );
+    if let Some(icon) = mode {
+        painter.text(
+            egui::pos2(rect.right() - 2.0, preview.bottom() + 12.0),
+            Align2::RIGHT_CENTER,
+            icon,
+            FontId::proportional(14.0),
+            p.accent,
+        );
+    }
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}

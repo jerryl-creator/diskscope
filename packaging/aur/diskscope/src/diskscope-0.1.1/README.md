@@ -1,0 +1,314 @@
+# diskscope
+
+[![CI](https://github.com/jerryl-creator/diskscope/actions/workflows/ci.yml/badge.svg)](https://github.com/jerryl-creator/diskscope/actions/workflows/ci.yml)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
+
+Disk usage, drive health, speed tests, partition editing and data
+recovery for **Linux and Windows**, written in Rust.
+One core library, two front ends:
+
+| binary          | what                                    |
+|-----------------|-----------------------------------------|
+| `diskscope`     | terminal UI (ratatui), keyboard-driven  |
+| `diskscope-gui` | desktop app (egui): Overview home, treemap of usage, 11 themes |
+
+![diskscope: treemap of a folder, with cleanup suggestions and a details panel](docs/images/usage.png)
+
+## Download
+
+Prebuilt binaries are on the
+[Releases](https://github.com/jerryl-creator/diskscope/releases) page:
+
+- **Windows:** `diskscope-<ver>-windows-x64.zip`. Unzip and run
+  `install.cmd` (per-user, no admin needed), or run the `.exe` files directly.
+- **Linux:** `diskscope-<ver>-linux-x64.tar.gz`. Unpack and run
+  `sh packaging/install-linux.sh`. Runs on distros with glibc 2.35 or newer
+  (Ubuntu 22.04+, Debian 12+, Fedora 36+, current Arch and openSUSE).
+
+`SHA256SUMS.txt` lists the checksums. To build from source, see
+[Build & run](#build--run).
+
+> **Read this first.** diskscope can rewrite partition tables and fill a
+> drive with test data. Every such action is a dry run first and is guarded
+> (see [Safety](#safety)), but no tool replaces a backup. If a drive holds
+> data you cannot lose and it is failing, **image it first** (Recovery →
+> Image) and work on the image.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td><img src="docs/images/files.png" alt="Files: the largest files below a folder, with search and filters"></td>
+    <td><img src="docs/images/partitions.png" alt="Partition editor on a disk image: edits are queued as a dry run"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Files</b>: largest files, search, type and age filters</td>
+    <td align="center"><b>Partitions</b>: queued edits, nothing written until you confirm</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/assistant.png" alt="Recovery assistant: pick what happened"></td>
+    <td><img src="docs/images/appearance.png" alt="Appearance: themes, follow system mode, accent and text size"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Recovery</b>: an assistant picks the right tool</td>
+    <td align="center"><b>Appearance</b>: 11 themes, system light/dark, accent, text size</td>
+  </tr>
+</table>
+
+The terminal UI has the same tabs and works over SSH:
+
+![diskscope TUI: browsing folders, drives, tests, recovery and themes](docs/images/tui.gif)
+
+Same window in Aurora, Paper, Ocean, Ember and High contrast:
+
+![Five themes](docs/images/themes.png)
+
+Screenshots are made from a demo folder and disk image by
+[`docs/make-screenshots.sh`](docs/make-screenshots.sh).
+
+## Features
+
+- **Usage** – parallel folder-size scan shown as a treemap (tiles sized by
+  space, coloured by file type, click to zoom), a sorted list, or **Files**:
+  the largest files below a folder with name search and type / age filters.
+  On Windows, as Administrator, NTFS drives are scanned by reading the
+  master file table directly (much faster), falling back to a normal scan;
+  drill down,
+  move to trash. Counts on-disk blocks, never follows symlinks, counts
+  hard links once, stays on one filesystem.
+- **Cleanup** – a banner in Usage shows what can safely go: temp folders,
+  browser and app caches, crash dumps, build output (`target/` next to
+  `Cargo.toml`, `node_modules/` next to `package.json`), and installers or
+  archives in Downloads untouched for 30 days. Review with checkboxes; items
+  go to the trash after a dry-run summary.
+- **Selection** – Ctrl+click tiles or rows to select several, then trash
+  them together; "Show in Explorer / file manager"; drop a folder on the
+  window to scan it. A details panel beside the treemap shows the selection's
+  size, file types and largest files.
+- **Drives** – disks, partitions, filesystem, mount, free space,
+  logical/physical sector size, bus (NVMe/SATA/USB), system-disk tag.
+- **Health** – native SMART: NVMe health log and ATA attributes and thresholds.
+  No smartctl needed.
+- **Tests** tab:
+  - **Surface scan** – read-only scan of a whole disk. Each 1 MiB block is
+    read uncached and timed, and failed blocks are re-read per sector to
+    list bad LBAs.
+  - **Speed** – sequential 1 MiB and random 4 KiB read/write (1 and 8
+    threads) on a temporary test file, bypassing the OS cache, with a
+    write-speed curve that shows when an SSD's fast cache runs out.
+  - **Fill & verify** – fills free space with position-dependent test data,
+    reads it all back and checks every byte. Catches fake-capacity USB
+    sticks and SD cards, bad areas and data that changes after writing.
+    Existing files are never touched; the test files are deleted afterwards.
+- **Preallocate** – reserve blocks for a new file (`fallocate` /
+  `FileAllocationInfo`).
+- **Partitions** (v2) – edit GPT and MBR tables on a disk or a disk-image
+  file: new table, create, delete, grow, change type, rename, boot flag.
+  You can restore any earlier table from its backup.
+- **Drive info** (Health tab) – firmware, TRIM, write cache, link speed
+  (PCIe / SATA / USB, with a warning when the link runs slower than the
+  drive supports), NVMe namespaces, block formats and power states, ATA
+  rotation rate, NCQ and security state, and endurance: life used, data
+  written and a projection of the life left.
+- **Storage map** (Health tab) – the partition table, every partition's
+  filesystem (found from its first bytes), label, ID and alignment, the
+  layers above it (LUKS, LVM, RAID, BitLocker), unallocated gaps, and
+  warnings such as a filesystem larger than its partition.
+
+### Recovery tab
+
+- **Assistant** – pick what happened (deleted files, a partition
+  disappeared, a failing drive, a drive that does not show up, checking a
+  drive) and follow safe steps in the right order. The steps adapt to the
+  disk, for example an SSD with TRIM or a drive with SMART warnings.
+- **Image disk** – ddrescue-style copy of a disk or partition to an image
+  file: readable areas first, then failed blocks sector by sector, then
+  retries. Stop and resume at any time; the `.map` file uses GNU ddrescue's
+  format. Refuses to save onto the disk being copied.
+- **Lost partitions** – reads the backup GPT and looks for filesystem
+  headers (NTFS, FAT, exFAT, ext2/3/4, XFS, Btrfs, F2FS, swap, LUKS, LVM,
+  BitLocker, ReFS, HFS+, APFS) at every 1 MiB and at old cylinder
+  boundaries. It also finds an NTFS partition whose first sector is gone
+  from its backup boot sector. Restoring is queued in the Partitions view,
+  with the usual dry run and table backup. The original disk ID is kept so
+  Windows boot entries stay valid.
+- **Recover files** – NTFS: lists every file the master file table still
+  describes, deleted or not, and rates each deleted one by checking its
+  clusters against the volume bitmap (good, partly or fully overwritten).
+  Copies the chosen files to a folder on another drive, keeping folders and
+  dates. Works on disks and on images made with Image disk.
+- **Report** – one self-contained HTML file with every drive's health,
+  SMART attributes, details and storage map, plus this session's scans.
+
+## Safety
+
+Every operation that writes is a two-step **dry run → confirm**:
+
+- *Trash* shows path, size and file count. It refuses filesystem roots and
+  your home folder, and items can be restored from the trash.
+- *Preallocate* shows the free space before and after. It never overwrites
+  an existing file and always leaves max(1 %, 256 MiB) free.
+- *Speed* and *Fill & verify* only create their own files in a new folder
+  and delete them at the end, also when stopped. Boot / EFI partitions and
+  drives SMART reports as failing are refused; a safety margin of free
+  space is always kept.
+- *Surface scan*, *SMART*, *drive info*, *storage map*, *imaging*, the
+  *lost-partition scan* and *file recovery* only read the source disk.
+  Images and recovered files must go to a different drive; this is checked
+  before starting. On an SSD with TRIM, deleted files are usually gone for
+  good, and diskscope says so.
+- *Partitions*: edits are queued and shown as a list. Nothing is written
+  until you review the plan and confirm it. Before writing, diskscope checks:
+  - **Blocked:** the system disk, any mounted partition (swap and drive
+    letters included), and partitions used by LVM, LUKS or RAID. On Linux
+    the device is also opened with `O_EXCL`, so the kernel refuses if
+    anything holds it.
+  - **Refused:** writing if the table on disk changed since you read it,
+    shrinking (it would cut off data), and overwriting sector 0 when it
+    holds unknown data.
+  - **Backup:** the first and last MiB of the disk (MBR plus both GPT
+    copies) are saved to a `.ptbak` file before every write and every
+    restore. Backups are kept in `~/.local/share/diskscope/backups` or
+    `%LOCALAPPDATA%\diskscope\backups`.
+  - **Verify:** the new table is checked in memory, written, re-read by
+    the OS, then read back from disk and compared.
+  - **Scope:** only the table changes. Partitions are never moved and
+    filesystems are never created or resized, so after growing a
+    partition you still have to grow its filesystem.
+
+## Build & run
+
+```bash
+cargo build --release
+./target/release/diskscope [PATH]
+./target/release/diskscope-gui [PATH] [--tab overview|usage|health|tests|partitions|recovery|…]
+                              [--image FILE] [--theme aurora|midnight|ocean|…] [--renderer glow|wgpu]
+```
+
+Install for your user on Linux (binaries in `~/.local/bin`, icon and menu
+entries for KDE/GNOME; no sudo):
+
+```bash
+sh packaging/install-linux.sh              # or --uninstall
+```
+
+Windows package (zip with a per-user installer: Start menu shortcuts and an
+entry in Installed apps, no admin needed), built from Linux:
+
+```bash
+sh packaging/make-windows-zip.sh           # -> target/dist/diskscope-<ver>-windows-x64.zip
+```
+
+NTFS reader check against a real NTFS image (needs `ntfs-3g` for `mkntfs`):
+
+```bash
+sh packaging/test-ntfs-real.sh
+```
+
+Appearance (palette icon, or `--tab appearance`): 11 themes (Aurora,
+Midnight, Graphite, Frost, Ocean, Forest, Ember, Paper, Sand, Mint, High
+contrast), **Match system light/dark mode** (pick one dark and one light
+theme; on by default on first run), an accent colour (theme's own, 8
+presets or any colour), text size (also Ctrl + / Ctrl − / Ctrl 0),
+icon rail / full sidebar / top tabs, comfortable or compact, details panel
+on/off.
+
+TUI themes: Terminal (your terminal's colours), Dark, Light, High contrast
+and No colour. **Ctrl+T** cycles and saves them (`~/.config/diskscope/tui`);
+`diskscope --theme light` picks one for a single run. With `NO_COLOR` set
+and nothing saved, the TUI starts without colour.
+
+Settings (theme, accent, text size, layout, Usage view mode, last folder) are saved as soon as they
+change in `~/.config/diskscope/settings` or `%APPDATA%\diskscope\settings`.
+
+SMART, drive info, the storage map, the surface scan and the recovery
+tools need raw disk access: *Run as administrator* on Windows; on Linux,
+`sudo ~/.local/bin/diskscope` for the TUI and, for the GUI, keep the
+display variables so it can open a window:
+
+```bash
+sudo --preserve-env=WAYLAND_DISPLAY,XDG_RUNTIME_DIR,DISPLAY,XAUTHORITY ~/.local/bin/diskscope-gui
+```
+
+Windows cross-build from Linux: `rustup target add x86_64-pc-windows-gnu`
+and then `cargo build --release --target x86_64-pc-windows-gnu`. This needs
+the mingw-w64 toolchain.
+
+## TUI keys
+
+`1-6`/`Tab` switch view · `?` help · `q` quit · `Ctrl+T` colour theme ·
+Usage: `↑↓ → ←`, `d` trash, `n` sort, `r` rescan ·
+Drives: `⏎` health, `s` surface · Tests: `s` surface, `b` speed,
+`v` fill & verify, `⏎` dry run then `⏎` start, `x` stop ·
+`p` preallocate (anywhere) ·
+Partitions: `n` new (on free space), `d` delete, `g` grow, `t` type,
+`e` name, `b` boot flag, `T` new table, `u` undo, `c` clear, `w` write…,
+`o` open image, `O` back to disks, `R` restore backup ·
+Recovery: `a` assistant, `i` drive info, `m` storage map, `d` image disk,
+`l` lost partitions, `f` recover files, `r` report.
+
+GUI shortcuts: `--tab speed|verify|drive-info|storage-map|recovery|image|lost|files|report|appearance`.
+
+### Self-test
+
+```bash
+sudo ./target/release/diskscope --selftest
+```
+
+Tries every feature on this machine (SMART, drive info, storage map, raw
+reads, imaging of the first 32 MiB, lost-partition scan, NTFS file
+listing, a real NTFS delete-and-recover round trip, speed test, fill &
+verify, report) and saves a pass/fail list to Documents. Disks are only
+read; temporary files are removed. On Windows run `diskscope.exe
+--selftest` from a Command Prompt opened as Administrator.
+
+### Practise on an image first
+
+```bash
+truncate -s 2G practice.img          # sparse, uses no space
+./target/release/diskscope-gui --tab partitions --image practice.img
+```
+
+## Tests
+
+```bash
+cargo test --workspace                        # unit and integration tests
+cargo clippy --workspace --all-targets -- -D warnings
+```
+
+The tests build small disk images in `target/ptest` and never touch real
+disks. `crates/core/src/fuzz.rs` feeds random and corrupted bytes to every
+parser that reads from a disk (NTFS, partition tables, filesystem headers,
+drive identify data, imaging maps, backups) and fails on any panic; set
+`DISKSCOPE_FUZZ_SEED=<n>` to try other inputs. CI runs everything on Linux
+and Windows; pushing a `v*` tag builds and publishes a release.
+
+## Layout
+
+```
+crates/core   scan, drives, smart, surface, prealloc, trash, units (+ win.rs FFI)
+              identity, fsprobe, layout, imaging, lost, recover, report,
+              assistant, bench, verify, selftest, rawio (shared raw I/O),
+              task, fuzz.rs (robustness tests)
+              partition/  mod.rs (model, ops, editor), io.rs (read/write,
+                          backup, restore), safety.rs (blockers), tests.rs
+crates/tui    app.rs (state/keys), parts.rs (partitions tab), rescue.rs
+              (recovery tab), checks.rs (speed, verify), ui.rs (drawing)
+crates/gui    main.rs, parts.rs (partitions view), recovery.rs, info.rs, checks.rs, theme.rs (palette, fonts),
+              widgets.rs (layout bar, ring), icons.rs + assets/ (Phosphor, MIT)
+```
+
+## Roadmap
+
+- Bad-sector remapping (write to weak sectors so the drive remaps them).
+- File recovery for FAT, exFAT and ext4 (NTFS only for now).
+- Filesystem-aware grow (resize2fs / NTFS extend) after growing a partition.
+
+## License
+
+Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE),
+at your option. The bundled Phosphor icon font is MIT licensed.
+
+Unless you explicitly state otherwise, any contribution you submit for
+inclusion in this project shall be dual licensed as above, without any
+additional terms or conditions.

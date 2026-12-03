@@ -20,9 +20,11 @@ pub mod bench;
 pub mod category;
 pub mod cleanup;
 pub mod drives;
+pub mod elevate;
 #[cfg(test)]
 mod fuzz;
 pub mod fsprobe;
+pub mod history;
 pub mod identity;
 pub mod imaging;
 pub mod layout;
@@ -40,6 +42,7 @@ pub mod surface;
 pub mod task;
 pub mod trash;
 pub mod units;
+pub mod userdirs;
 pub mod verify;
 
 #[cfg(windows)]

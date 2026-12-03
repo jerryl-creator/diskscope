@@ -29,14 +29,9 @@ pub struct Settings {
     pub zoom: Option<String>,
 }
 
+/// The user's config folder, also when running as administrator.
 fn dir() -> Option<PathBuf> {
-    #[cfg(windows)]
-    let base = std::env::var_os("APPDATA").map(PathBuf::from);
-    #[cfg(not(windows))]
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")));
-    base.map(|b| b.join("diskscope"))
+    Some(diskscope_core::userdirs::config_dir())
 }
 
 impl Settings {
@@ -99,10 +94,7 @@ impl Settings {
         if let Some(p) = &self.last_path {
             out.push_str(&format!("last_path={}\n", p.replace('\n', "")));
         }
-        let _ = std::fs::create_dir_all(&dir);
-        let tmp = dir.join("settings.tmp");
-        if std::fs::write(&tmp, out).is_ok() {
-            let _ = std::fs::rename(tmp, dir.join("settings"));
-        }
+        // Written as the user even when running as administrator.
+        let _ = diskscope_core::userdirs::write(&dir.join("settings"), out.as_bytes());
     }
 }

@@ -6,6 +6,7 @@ pub const HOUSE: &str = "\u{E2C2}";
 pub const HARD_DRIVES: &str = "\u{E2A0}";
 pub const HARD_DRIVE: &str = "\u{E29E}";
 pub const CHART_PIE_SLICE: &str = "\u{E15A}";
+pub const CHART_LINE_UP: &str = "\u{E156}";
 pub const FOLDER: &str = "\u{E24A}";
 pub const FOLDER_SIMPLE: &str = "\u{E25A}";
 pub const FILE: &str = "\u{E230}";

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=diskscope
+GenericName=Disk Analyzer
+Comment=Disk usage treemap, drive health, surface scan and partitions
+Exec=diskscope-gui %f
+Icon=diskscope
+Terminal=false
+Categories=System;Filesystem;
+Keywords=disk;usage;space;treemap;smart;partition;
+StartupWMClass=diskscope

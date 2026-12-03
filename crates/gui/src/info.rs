@@ -213,6 +213,7 @@ pub fn map_view(ui: &mut egui::Ui, cache: &mut InfoCache, d: &Disk) -> Option<In
                         .small()
                         .color(p.weak),
                 );
+                crate::elevation::button(ui);
             }
         });
         ui.add_space(12.0);

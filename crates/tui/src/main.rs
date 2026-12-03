@@ -95,6 +95,13 @@ fn main() -> anyhow::Result<()> {
     })();
     ratatui::restore();
     app.on_quit();
+    // "!" pressed: the terminal goes to sudo, which asks for the password.
+    #[cfg(unix)]
+    if app.restart_admin && result.is_ok() {
+        println!("Restarting diskscope with sudo…");
+        let e = diskscope_core::elevate::exec_sudo(&app.restart_args());
+        return Err(anyhow::anyhow!("could not start sudo: {e}"));
+    }
     result
 }
 

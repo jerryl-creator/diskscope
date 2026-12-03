@@ -55,7 +55,25 @@ pub struct Health {
     pub life_used: Option<u32>,
     /// Bytes written over the drive's life, when reported.
     pub written: Option<u64>,
+    /// Error counters that should stay flat, by name (for the history).
+    pub counters: Vec<(&'static str, u64)>,
+    /// NVMe available spare, in percent.
+    pub spare: Option<u32>,
 }
+
+/// Error counters the history follows, with whether a rise means the
+/// medium itself is wearing out (true) or something else, like a cable.
+pub const COUNTERS: [(&str, bool); 9] = [
+    ("Reallocated sectors", true),
+    ("Pending sectors", true),
+    ("Uncorrectable", true),
+    ("Reported uncorrectable", true),
+    ("Runtime bad blocks", true),
+    ("Media errors", true),
+    ("Error log entries", false),
+    ("UDMA CRC errors", false),
+    ("Unsafe shutdowns", false),
+];
 
 /// Reads SMART data for `disk`.
 pub fn read(disk: &Disk) -> io::Result<Health> {
@@ -152,6 +170,12 @@ pub fn parse_nvme(log: &[u8]) -> Health {
         attributes: Vec::new(),
         life_used: Some(used as u32),
         written: Some(data_written.saturating_mul(512_000).min(u64::MAX as u128) as u64),
+        counters: vec![
+            ("Media errors", media_errors),
+            ("Error log entries", error_log),
+            ("Unsafe shutdowns", unsafe_shutdowns),
+        ],
+        spare: Some(spare as u32),
     }
 }
 
@@ -284,6 +308,18 @@ pub fn parse_ata(data: &[u8], thresholds: Option<&[u8]>) -> Health {
     // 241 Total LBAs written, in 512-byte units on most drives.
     let written = get(241).map(|a| a.raw.saturating_mul(512)).filter(|&w| w > 0);
 
+    let counters = [
+        ("Reallocated sectors", 5u8),
+        ("Pending sectors", 197),
+        ("Uncorrectable", 198),
+        ("Reported uncorrectable", 187),
+        ("Runtime bad blocks", 183),
+        ("UDMA CRC errors", 199),
+    ]
+    .into_iter()
+    .filter_map(|(name, id)| get(id).map(|a| (name, a.raw & 0xffff_ffff)))
+    .collect();
+
     Health {
         status,
         notes,
@@ -293,6 +329,8 @@ pub fn parse_ata(data: &[u8], thresholds: Option<&[u8]>) -> Health {
         attributes,
         life_used,
         written,
+        counters,
+        spare: None,
     }
 }
 

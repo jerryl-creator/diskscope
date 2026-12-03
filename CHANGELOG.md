@@ -7,6 +7,16 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Health history**: each SMART read is saved per drive; the Health tab's
+  new History page charts temperature, wear, spare and error counters, and
+  warns when a counter starts rising, spare drops or wear will run out
+  soon. The SMART page shows the top trend; the TUI shows a summary,
+  a temperature sparkline and the warnings.
+- **Restart as administrator** (GUI sidebar and admin-only pages, `!` in the
+  TUI): UAC on Windows, `pkexec` (GUI) or `sudo` (TUI) on Linux, reopening
+  the same page and folder.
+- Settings, themes, history and reports go to the invoking user's folders
+  and stay owned by them when running under `sudo` or `pkexec`.
 - Bug report and feature request templates; the bug report asks for the
   `--selftest` report.
 - Dependabot for Rust crates and GitHub Actions, and a `cargo audit`

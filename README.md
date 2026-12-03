@@ -89,6 +89,12 @@ Screenshots are made from a demo folder and disk image by
   logical/physical sector size, bus (NVMe/SATA/USB), system-disk tag.
 - **Health** – native SMART: NVMe health log and ATA attributes and thresholds.
   No smartctl needed.
+  - **History** – every SMART read is saved (at most hourly unless something
+    changed), per drive by model and serial, in `~/.local/share/diskscope/history`
+    or `%LOCALAPPDATA%\diskscope\history`. Charts of temperature, wear,
+    spare and each error counter, and warnings when a counter starts rising
+    (reallocated / pending sectors, media errors: back up; CRC errors: check
+    the cable), when spare drops, or when wear will run out within two years.
 - **Tests** tab:
   - **Surface scan** – read-only scan of a whole disk. Each 1 MiB block is
     read uncached and timed, and failed blocks are re-read per sector to
@@ -222,7 +228,13 @@ Settings (theme, accent, text size, layout, Usage view mode, last folder) are sa
 change in `~/.config/diskscope/settings` or `%APPDATA%\diskscope\settings`.
 
 SMART, drive info, the storage map, the surface scan and the recovery
-tools need raw disk access: *Run as administrator* on Windows; on Linux,
+tools need raw disk access. **Restart as admin** (sidebar, or the button
+where admin is needed) reopens the GUI on the same page with administrator
+rights: the UAC prompt on Windows, the desktop password dialog (`pkexec`)
+on Linux. In the TUI, press `!` (sudo in the same terminal, or UAC).
+Settings, history and reports still go to your own folders.
+
+By hand: *Run as administrator* on Windows; on Linux,
 `sudo ~/.local/bin/diskscope` for the TUI and, for the GUI, keep the
 display variables so it can open a window:
 
@@ -237,6 +249,7 @@ the mingw-w64 toolchain.
 ## TUI keys
 
 `1-6`/`Tab` switch view · `?` help · `q` quit · `Ctrl+T` colour theme ·
+`!` restart as administrator ·
 Usage: `↑↓ → ←`, `d` trash, `n` sort, `r` rescan ·
 Drives: `⏎` health, `s` surface · Tests: `s` surface, `b` speed,
 `v` fill & verify, `⏎` dry run then `⏎` start, `x` stop ·

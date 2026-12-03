@@ -57,6 +57,9 @@ pub struct PreallocForm {
 pub struct App {
     pub tab: Tab,
     pub quit: bool,
+    /// Quit, then start again with sudo (Linux; Windows uses UAC directly).
+    #[cfg_attr(windows, allow(dead_code))]
+    pub restart_admin: bool,
     pub modal: Option<Modal>,
     pub flash: Option<(String, Instant)>,
     /// Colour theme (Ctrl+T cycles it).
@@ -79,6 +82,8 @@ pub struct App {
     pub disk_error: Option<String>,
     pub disk_sel: usize,
     pub health: HashMap<String, Result<smart::Health, String>>,
+    /// Saved readings and trend alerts per disk, loaded with its health.
+    pub history: HashMap<String, (Vec<diskscope_core::history::Sample>, Vec<diskscope_core::history::Alert>)>,
     pub surface: Option<Arc<surface::Scan>>,
     pub parts: crate::parts::Parts,
     /// Recovery tab (caches what it reads while drawing).
@@ -92,6 +97,7 @@ impl App {
         let mut app = App {
             tab: Tab::Usage,
             quit: false,
+            restart_admin: false,
             modal: None,
             flash: None,
             look: crate::look::Look::Terminal,
@@ -107,6 +113,7 @@ impl App {
             disk_error: None,
             disk_sel: 0,
             health: HashMap::new(),
+            history: HashMap::new(),
             surface: None,
             parts: Default::default(),
             rescue: Default::default(),
@@ -275,8 +282,35 @@ impl App {
     fn load_health(&mut self, force: bool) {
         let Some(d) = self.disk().cloned() else { return };
         if force || !self.health.contains_key(&d.name) {
-            let r = smart::read(&d).map_err(|e| e.to_string());
+            let r = diskscope_core::history::read_smart(&d).map_err(|e| e.to_string());
+            let samples = diskscope_core::history::read(&d);
+            let alerts = diskscope_core::history::alerts(&samples);
+            self.history.insert(d.name.clone(), (samples, alerts));
             self.health.insert(d.name, r);
+        }
+    }
+
+    /// Arguments that reopen the same folder.
+    pub fn restart_args(&self) -> Vec<String> {
+        vec![self.root_path.display().to_string()]
+    }
+
+    /// "!": restart as administrator (sudo in this terminal, or UAC).
+    fn request_admin(&mut self) {
+        use diskscope_core::elevate;
+        if !elevate::available() {
+            self.flash(format!("Run as administrator: {}", elevate::manual_command(false)));
+            return;
+        }
+        #[cfg(windows)]
+        match elevate::runas(&self.restart_args()) {
+            Ok(()) => self.quit = true,
+            Err(e) => self.flash(format!("Not restarted: {e}")),
+        }
+        #[cfg(not(windows))]
+        {
+            self.restart_admin = true;
+            self.quit = true;
         }
     }
 
@@ -332,6 +366,10 @@ impl App {
             }
             KeyCode::Char('?') => {
                 self.modal = Some(Modal::Help);
+                return;
+            }
+            KeyCode::Char('!') if diskscope_core::is_elevated() == Some(false) => {
+                self.request_admin();
                 return;
             }
             KeyCode::Char(c @ '1'..='6') => {

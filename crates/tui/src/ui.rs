@@ -4,7 +4,7 @@
 use crate::app::{App, Modal, Tab};
 use diskscope_core::surface::Cell;
 use diskscope_core::units::human;
-use diskscope_core::{smart, surface};
+use diskscope_core::{history, smart, surface};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Style, Stylize};
@@ -60,11 +60,14 @@ fn draw_header(f: &mut Frame, area: Rect, app: &App) {
         spans.push(Span::raw(" "));
     }
     let who = match diskscope_core::is_elevated() {
-        Some(true) => Span::from("root ").fg(Color::Yellow),
-        Some(false) => Span::styled("user ", DIM),
-        None => Span::raw(""),
+        Some(true) => Line::from(Span::from("root ").fg(Color::Yellow)),
+        Some(false) if diskscope_core::elevate::available() => {
+            Line::from(vec![Span::styled("user · ", DIM), Span::from("!").fg(ACCENT).bold(), Span::styled(" admin ", DIM)])
+        }
+        Some(false) => Line::from(Span::styled("user ", DIM)),
+        None => Line::raw(""),
     };
-    let [l, r] = Layout::horizontal([Constraint::Min(0), Constraint::Length(6)]).areas(area);
+    let [l, r] = Layout::horizontal([Constraint::Min(0), Constraint::Length(15)]).areas(area);
     f.render_widget(Paragraph::new(Line::from(spans)), l);
     f.render_widget(Paragraph::new(who).right_aligned(), r);
 }
@@ -310,6 +313,7 @@ fn draw_health(f: &mut Frame, area: Rect, app: &App) {
                     Span::raw(v.clone()),
                 ]));
             }
+
             if !h.attributes.is_empty() {
                 lines.push(Line::raw(""));
                 lines.push(Line::styled(
@@ -336,7 +340,45 @@ fn draw_health(f: &mut Frame, area: Rect, app: &App) {
             }
         }
     }
-    f.render_widget(Paragraph::new(lines), area);
+    // Saved readings are useful even when SMART can't be read right now.
+    history_lines(&mut lines, app.history.get(&d.name));
+    f.render_widget(Paragraph::new(lines).wrap(ratatui::widgets::Wrap { trim: false }), area);
+}
+
+/// History summary, trend alerts and a temperature sparkline.
+fn history_lines(lines: &mut Vec<Line<'static>>, hist: Option<&(Vec<history::Sample>, Vec<history::Alert>)>) {
+    let Some((samples, alerts)) = hist else { return };
+    lines.push(Line::raw(""));
+    lines.push(Line::from(vec![
+        Span::styled(format!("  {:<20}", "History"), DIM),
+        Span::raw(history::summary(samples)),
+    ]));
+    let temps = history::series(samples, history::Metric::Temperature);
+    if temps.len() >= 2 {
+        let recent = &temps[temps.len().saturating_sub(48)..];
+        let (lo, hi) = recent.iter().fold((f64::MAX, f64::MIN), |(a, b), (_, v)| (a.min(*v), b.max(*v)));
+        const BARS: [char; 8] = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
+        let spark: String = recent
+            .iter()
+            .map(|(_, v)| BARS[if hi > lo { ((v - lo) / (hi - lo) * 7.0).round() as usize } else { 3 }])
+            .collect();
+        lines.push(Line::from(vec![
+            Span::styled(format!("  {:<20}", "Temperature"), DIM),
+            Span::from(spark).fg(ACCENT),
+            Span::styled(format!("  {lo:.0}–{hi:.0} °C over {} readings", recent.len()), DIM),
+        ]));
+    }
+    if samples.len() >= 2 && alerts.is_empty() {
+        lines.push(Line::from("  No worrying trends: error counters are flat.").fg(Color::Green));
+    }
+    for a in alerts {
+        let c = match a.level {
+            smart::Status::Failing => Color::Red,
+            smart::Status::Warning => Color::Yellow,
+            smart::Status::Good => Color::Green,
+        };
+        lines.push(Line::from(format!("  ▲ {}", a.text)).fg(c));
+    }
 }
 
 // ---------------------------------------------------------------- surface
@@ -547,6 +589,7 @@ fn draw_help(f: &mut Frame) {
     let text = "\
 1-6 / Tab     switch view
 ?             this help        q  quit        Ctrl+T  colour theme
+!             restart as administrator (sudo / UAC), same folder
 
 Usage         ↑↓ jk  move      → ⏎ l  open folder     ← h  up
               d  move to trash (asks first)     n  sort by name/size

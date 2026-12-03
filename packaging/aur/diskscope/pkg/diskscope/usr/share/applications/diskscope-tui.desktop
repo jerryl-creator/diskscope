@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=diskscope (terminal)
+GenericName=Disk Analyzer
+Comment=Keyboard-driven disk analyzer in the terminal
+Exec=diskscope
+Icon=diskscope
+Terminal=true
+Categories=System;Filesystem;ConsoleOnly;
+Keywords=disk;usage;space;smart;partition;
