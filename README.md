@@ -304,6 +304,14 @@ crates/gui    main.rs, parts.rs (partitions view), recovery.rs, info.rs, checks.
 - File recovery for FAT, exFAT and ext4 (NTFS only for now).
 - Filesystem-aware grow (resize2fs / NTFS extend) after growing a partition.
 
+## Contributing
+
+Bug reports and ideas are welcome: [open an issue](https://github.com/jerryl-creator/diskscope/issues/new/choose).
+For bugs, please attach the `--selftest` report. Security problems
+(anything that could damage data) go through
+[private reporting](SECURITY.md), not public issues. Changes between
+versions are in the [changelog](CHANGELOG.md).
+
 ## License
 
 Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE),

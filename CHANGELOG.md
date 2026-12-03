@@ -1,0 +1,52 @@
+# Changelog
+
+All notable changes to diskscope. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
+follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+- Bug report and feature request templates; the bug report asks for the
+  `--selftest` report.
+- Dependabot for Rust crates and GitHub Actions, and a `cargo audit`
+  security check in CI (also run weekly).
+- `SECURITY.md` with private vulnerability reporting.
+
+### Changed
+- `pin-project-lite` 0.2.18 (yanked) updated to 0.2.19.
+
+## [0.1.1] - 2026-12-03
+
+### Fixed
+- The Linux release binaries are built on Ubuntu 22.04 and need glibc 2.35
+  or newer, so they run on Ubuntu 22.04+, Debian 12+ and Fedora 36+.
+  0.1.0's Linux build needed glibc 2.43 and was withdrawn.
+
+## [0.1.0] - 2026-12-03
+
+First release (withdrawn; use 0.1.1).
+
+### Added
+- **Usage**: parallel folder scan shown as a treemap, a sorted list, or the
+  largest files with search and filters; cleanup suggestions; move to
+  trash. Fast NTFS scans on Windows by reading the master file table.
+- **Health**: SMART for NVMe and ATA, drive information (firmware, TRIM,
+  link speed, wear) and a storage map of partitions and filesystems.
+- **Tests**: read-only surface scan, speed test (sequential and random,
+  cache bypassed) and free-space fill & verify, which also detects
+  fake-capacity drives.
+- **Partitions**: GPT/MBR editor with a dry run, safety checks, automatic
+  backups and restore.
+- **Recovery**: recovery assistant, disk imaging with a ddrescue-style map,
+  lost-partition scan and restore, NTFS deleted-file recovery, and an HTML
+  diagnostics report.
+- `--selftest`: tries every feature on the real machine and saves a report.
+- GUI: 11 themes, follow system light/dark mode, accent colour, text size,
+  three sidebar layouts, two densities.
+- TUI: the same tabs, keyboard-driven, with five colour themes.
+- Fuzz tests for every parser that reads from a disk.
+
+[Unreleased]: https://github.com/jerryl-creator/diskscope/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/jerryl-creator/diskscope/releases/tag/v0.1.1
+[0.1.0]: https://github.com/jerryl-creator/diskscope/commit/38fed0a

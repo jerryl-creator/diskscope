@@ -1,0 +1,64 @@
+name: Bug report
+description: Something went wrong, crashed, or gave a wrong result.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. If the bug could cost someone data (a wrong
+        partition write, a recovery that damaged files), please say so in the
+        title. For security problems, use the private report on the
+        Security tab instead of a public issue.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: frontend
+    attributes:
+      label: Which app?
+      options:
+        - GUI (diskscope-gui)
+        - TUI (diskscope)
+        - Both
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and OS
+      description: "`diskscope --version`, and your OS (for example: 0.1.1, Windows 11 23H2 / Ubuntu 24.04 / Arch)."
+      placeholder: 0.1.1 on Ubuntu 24.04
+    validations:
+      required: true
+  - type: dropdown
+    id: admin
+    attributes:
+      label: Was it running as administrator / root?
+      options:
+        - "Yes"
+        - "No"
+        - Not sure
+  - type: textarea
+    id: selftest
+    attributes:
+      label: Self-test report
+      description: |
+        Run the self-test and paste the text file it saves in your Documents
+        folder. It only reads disks and lists drive models, sizes and results;
+        look it over and remove anything you'd rather not share.
+
+        - Linux: `sudo diskscope --selftest`
+        - Windows: `diskscope.exe --selftest` from a Command Prompt opened as Administrator
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: |
+        Screenshots, the drive involved, or crash details. The GUI logs
+        errors and crashes to `diskscope-gui.log` in the temp folder
+        (`%TEMP%` on Windows, usually `/tmp` on Linux).
