@@ -12,7 +12,21 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  release:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check the tag matches Cargo.toml
+        id: v
+        run: |
+          VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          test "v$VERSION" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME but Cargo.toml says $VERSION"; exit 1; }
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: version
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -20,35 +34,70 @@ jobs:
         with:
           targets: x86_64-pc-windows-gnu
       - run: sudo apt-get update && sudo apt-get install -y mingw-w64
-
-      - name: Check the tag matches Cargo.toml
-        run: |
-          VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          test "v$VERSION" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME but Cargo.toml says $VERSION"; exit 1; }
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-
       - name: Test
         run: cargo test --workspace
-
       - name: Windows zip
         run: sh packaging/make-windows-zip.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: target/dist/*.zip
 
+  # Built on Ubuntu 22.04 (glibc 2.35) in a container, so the binaries run
+  # on Ubuntu 22.04+, Debian 12+, Fedora 36+ and other distros of that age.
+  # The default runner's newer glibc would lock out older systems.
+  linux:
+    needs: version
+    runs-on: ubuntu-latest
+    container: ubuntu:22.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      MAX_GLIBC: "2.35"
+    steps:
+      - name: Build tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y curl ca-certificates build-essential git
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test
+        run: cargo test --workspace
+      - name: Build
+        run: cargo build --release
+      - name: Check the glibc version the binaries need
+        run: |
+          for b in diskscope diskscope-gui; do
+            need=$(objdump -T "target/release/$b" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -V | tail -1)
+            echo "$b needs glibc $need"
+            test "$(printf '%s\n%s\n' "$need" "$MAX_GLIBC" | sort -V | tail -1)" = "$MAX_GLIBC" \
+              || { echo "$b needs glibc $need, newer than $MAX_GLIBC"; exit 1; }
+          done
       - name: Linux tarball
         run: |
-          cargo build --release
           OUT=diskscope-$VERSION-linux-x64
           mkdir -p "target/dist/$OUT/packaging"
           cp target/release/diskscope target/release/diskscope-gui README.md LICENSE-MIT LICENSE-APACHE "target/dist/$OUT/"
           cp packaging/install-linux.sh packaging/diskscope.svg packaging/diskscope.desktop packaging/diskscope-tui.desktop "target/dist/$OUT/packaging/"
           tar -C target/dist -czf "target/dist/$OUT.tar.gz" "$OUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: target/dist/*.tar.gz
 
+  publish:
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
       - name: Checksums
-        run: cd target/dist && sha256sum *.zip *.tar.gz > SHA256SUMS.txt
-
+        run: cd dist && sha256sum *.zip *.tar.gz > SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           files: |
-            target/dist/*.zip
-            target/dist/*.tar.gz
-            target/dist/SHA256SUMS.txt
+            dist/*.zip
+            dist/*.tar.gz
+            dist/SHA256SUMS.txt

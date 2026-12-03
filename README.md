@@ -22,7 +22,8 @@ Prebuilt binaries are on the
 - **Windows:** `diskscope-<ver>-windows-x64.zip`. Unzip and run
   `install.cmd` (per-user, no admin needed), or run the `.exe` files directly.
 - **Linux:** `diskscope-<ver>-linux-x64.tar.gz`. Unpack and run
-  `sh packaging/install-linux.sh`.
+  `sh packaging/install-linux.sh`. Runs on distros with glibc 2.35 or newer
+  (Ubuntu 22.04+, Debian 12+, Fedora 36+, current Arch and openSUSE).
 
 `SHA256SUMS.txt` lists the checksums. To build from source, see
 [Build & run](#build--run).
