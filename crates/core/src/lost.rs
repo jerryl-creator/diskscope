@@ -198,6 +198,14 @@ pub fn search(
         found.push(f);
     }
 
+    // Partitions a readable table lists are intact: their insides hold
+    // files (disk images, backups) whose headers would be false finds.
+    let listed: Vec<(u64, u64)> = if damaged || !skip_inside {
+        Vec::new()
+    } else {
+        table.entries.iter().map(|e| (e.start * ss, (e.end + 1) * ss)).collect()
+    };
+    let overlaps_listed = |a: u64, b: u64| listed.iter().any(|&(s, e)| a < e && s < b);
     let mut skip_until = 0u64;
     let mut sec = vec![0u8; ss as usize];
     for pos in candidates(total, ss) {
@@ -205,6 +213,9 @@ pub fn search(
             break;
         }
         done.store(pos, Relaxed);
+        if listed.iter().any(|&(s, e)| pos > s && pos < e) {
+            continue;
+        }
         // An NTFS backup boot sector right before this boundary means a
         // partition ended here; find its start from the recorded size.
         if pos >= ss && vol.read_at(pos - ss, &mut sec).is_ok() {
@@ -215,7 +226,7 @@ pub fn search(
                 && size <= pos
             {
                 let start = pos - size;
-                if !found.iter().any(|f| f.start == start) && fsprobe::probe(vol, start).is_none_or(|q| q.fs != Fs::Ntfs) {
+                if !found.iter().any(|f| f.start == start) && !overlaps_listed(start, pos) && fsprobe::probe(vol, start).is_none_or(|q| q.fs != Fs::Ntfs) {
                     let f = Found { start, size, probe: Some(p), by: FoundBy::NtfsBackup, size_guessed: false, listed: false, entry: None };
                     on_found(&f);
                     found.push(f);
@@ -229,6 +240,11 @@ pub fn search(
         // A size that runs past the end of the disk means a stale or
         // foreign header; ignore it.
         if p.size.is_some_and(|s| s == 0 || pos + s > total + ss) {
+            continue;
+        }
+        // A stale header overlapping a listed partition (e.g. left by an
+        // older install just before the current one).
+        if overlaps_listed(pos, pos + p.size.unwrap_or(ss)) {
             continue;
         }
         let f = Found { start: pos, size: p.size.unwrap_or(0), probe: Some(p), by: FoundBy::Header, size_guessed: false, listed: false, entry: None };
@@ -523,6 +539,37 @@ mod tests {
         assert_eq!(&t.disk_id[..4], &[0xDE, 0xAD, 0xBE, 0xEF]);
         assert_eq!(t.entries[0].ptype, PartType::Mbr(0x07));
         assert_eq!(t.entries[0].start, 2048);
+        std::fs::remove_file(&p).unwrap();
+    }
+
+    /// A healthy disk: headers inside or overlapping listed partitions
+    /// (disk images stored as files, leftovers of an older install) are
+    /// not offered. Found on a real disk by the self-test.
+    #[test]
+    fn ignores_headers_inside_listed_partitions() {
+        let size = 128 * MIB;
+        let p = image("inside", size);
+        let mut ed = Editor::open(Target::image(&p).unwrap()).unwrap();
+        ed.push(Op::NewTable(Style::Gpt)).unwrap();
+        let k = *KINDS.iter().find(|k| k.label == "Linux filesystem").unwrap();
+        ed.push(Op::Create { start: 4096, sectors: 100 * 2048, kind: k, name: String::new() }).unwrap();
+        io::apply(&ed.plan()).unwrap();
+        write_at(&p, 2 * MIB, &make(Fs::Ext4, 100 * MIB));
+        // A stale FAT32 at 1 MiB overlapping the partition at 2 MiB.
+        write_at(&p, MIB, &make(Fs::Fat32, 50 * MIB));
+        // Files inside the ext4: an NTFS image and an NTFS backup sector.
+        write_at(&p, 40 * MIB, &make(Fs::Ntfs, 10 * MIB));
+        write_at(&p, 70 * MIB - 512, &make(Fs::Ntfs, 10 * MIB)[..512]);
+        // A really missing partition after the listed one.
+        write_at(&p, 110 * MIB, &make(Fs::Ext4, 10 * MIB));
+        let (table, found) = scan(&p);
+        assert_eq!(table.entries.len(), 1);
+        let got: Vec<(u64, bool)> = found.iter().map(|f| (f.start, f.listed)).collect();
+        assert_eq!(got, vec![(2 * MIB, true), (110 * MIB, false)]);
+        // A deep scan still sees everything.
+        let f = std::fs::File::open(&p).unwrap();
+        let deep = search(&f, size, &table, false, &AtomicU64::new(0), &AtomicBool::new(false), |_| {});
+        assert!(deep.iter().any(|x| x.start == 40 * MIB) && deep.iter().any(|x| x.start == MIB));
         std::fs::remove_file(&p).unwrap();
     }
 

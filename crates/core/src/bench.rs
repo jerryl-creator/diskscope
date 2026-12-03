@@ -305,16 +305,18 @@ fn run(b: &Bench) -> std::io::Result<()> {
         });
         Ok(())
     };
-    timed("Random 4K write", 0, 1, true, &f)?;
-    if b.cancelled() {
-        return Ok(());
-    }
-    timed("Random 4K read", 1, 1, false, &f)?;
+    // Reads first: random writes leave an SSD busy with background
+    // cleanup that would slow the reads measured after them.
+    timed("Random 4K read", 0, 1, false, &f)?;
     if b.cancelled() {
         return Ok(());
     }
     let name: &'static str = "Random 4K read, 8 threads";
-    timed(name, 2, THREADS, false, &f)?;
+    timed(name, 1, THREADS, false, &f)?;
+    if b.cancelled() {
+        return Ok(());
+    }
+    timed("Random 4K write", 2, 1, true, &f)?;
     b.done.store(b.total.load(Relaxed), Relaxed);
     Ok(())
 }
