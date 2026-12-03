@@ -435,8 +435,39 @@ pub fn text(checks: &[Check]) -> String {
     s
 }
 
-/// Where the self-test report is saved.
+/// Where the self-test report is saved: Documents of the user who
+/// started it (also under sudo, where HOME may be root's).
 pub fn report_path() -> PathBuf {
     let p = crate::report::default_path();
-    p.with_file_name(p.file_name().unwrap().to_string_lossy().replace("diskscope-report", "diskscope-selftest").replace(".html", ".txt"))
+    let name = p.file_name().unwrap().to_string_lossy().replace("diskscope-report", "diskscope-selftest").replace(".html", ".txt");
+    #[cfg(unix)]
+    if let Some(home) = sudo_home() {
+        let docs = home.join("Documents");
+        return if docs.is_dir() { docs } else { home }.join(name);
+    }
+    p.with_file_name(name)
+}
+
+/// Home folder of the user behind `sudo`, from SUDO_USER.
+#[cfg(unix)]
+fn sudo_home() -> Option<PathBuf> {
+    let user = std::env::var("SUDO_USER").ok().filter(|u| !u.is_empty() && u != "root")?;
+    let passwd = fs::read_to_string("/etc/passwd").ok()?;
+    passwd.lines().find_map(|l| {
+        let f: Vec<&str> = l.split(':').collect();
+        (f.len() >= 6 && f[0] == user).then(|| PathBuf::from(f[5]))
+    })
+}
+
+/// Gives a file written under sudo to the user who ran sudo.
+pub fn give_to_sudo_user(path: &Path) {
+    #[cfg(unix)]
+    {
+        let id = |k: &str| std::env::var(k).ok().and_then(|v| v.parse::<u32>().ok());
+        if let (Some(uid), Some(gid)) = (id("SUDO_UID"), id("SUDO_GID")) {
+            let _ = std::os::unix::fs::chown(path, Some(uid), Some(gid));
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = path;
 }

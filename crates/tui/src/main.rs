@@ -25,7 +25,10 @@ fn selftest() -> anyhow::Result<()> {
     let text = selftest::text(&checks);
     let path = selftest::report_path();
     match std::fs::write(&path, &text) {
-        Ok(()) => println!("\n{}\nSaved to {}", text.lines().nth(1).unwrap_or(""), path.display()),
+        Ok(()) => {
+            selftest::give_to_sudo_user(&path);
+            println!("\n{}\nSaved to {}", text.lines().nth(1).unwrap_or(""), path.display())
+        }
         Err(e) => println!("\nCould not save the report to {}: {e}", path.display()),
     }
     // Double-clicked on Windows: keep the window open.
