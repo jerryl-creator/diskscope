@@ -7,7 +7,7 @@ repository.workspace = true
 
 [dependencies]
 anyhow = "1.0.105"
-diskscope-core = { version = "0.1.0", path = "../core" }
+diskscope-core = { path = "../core" }
 ratatui = "0.30.2"
 
 [build-dependencies]

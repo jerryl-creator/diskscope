@@ -1025,7 +1025,7 @@ dependencies = [
 
 [[package]]
 name = "diskscope"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "diskscope-core",
@@ -1035,7 +1035,7 @@ dependencies = [
 
 [[package]]
 name = "diskscope-core"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "gptman",
  "libc",
@@ -1047,7 +1047,7 @@ dependencies = [
 
 [[package]]
 name = "diskscope-gui"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "diskscope-core",
  "eframe",

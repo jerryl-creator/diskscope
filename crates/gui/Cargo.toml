@@ -6,7 +6,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-diskscope-core = { version = "0.1.0", path = "../core" }
+diskscope-core = { path = "../core" }
 eframe = { version = "0.38.0", features = ["glow", "persistence"] }
 
 [target."cfg(windows)".dependencies]

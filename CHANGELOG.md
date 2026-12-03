@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-03
+
 ### Added
 - **Health history**: each SMART read is saved per drive; the Health tab's
   new History page charts temperature, wear, spare and error counters, and
@@ -57,6 +59,7 @@ First release (withdrawn; use 0.1.1).
 - TUI: the same tabs, keyboard-driven, with five colour themes.
 - Fuzz tests for every parser that reads from a disk.
 
-[Unreleased]: https://github.com/jerryl-creator/diskscope/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/jerryl-creator/diskscope/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/jerryl-creator/diskscope/releases/tag/v0.2.0
 [0.1.1]: https://github.com/jerryl-creator/diskscope/releases/tag/v0.1.1
 [0.1.0]: https://github.com/jerryl-creator/diskscope/commit/38fed0a
