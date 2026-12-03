@@ -3,13 +3,16 @@
 [![CI](https://github.com/jerryl-creator/diskscope/actions/workflows/ci.yml/badge.svg)](https://github.com/jerryl-creator/diskscope/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 
-Minimal disk analyzer for **Linux and Windows**, written in Rust.
+Disk usage, drive health, speed tests, partition editing and data
+recovery for **Linux and Windows**, written in Rust.
 One core library, two front ends:
 
 | binary          | what                                    |
 |-----------------|-----------------------------------------|
 | `diskscope`     | terminal UI (ratatui), keyboard-driven  |
 | `diskscope-gui` | desktop app (egui): Overview home, treemap of usage, 11 themes |
+
+![diskscope: treemap of a folder, with cleanup suggestions and a details panel](docs/images/usage.png)
 
 ## Download
 
@@ -29,6 +32,38 @@ Prebuilt binaries are on the
 > (see [Safety](#safety)), but no tool replaces a backup. If a drive holds
 > data you cannot lose and it is failing, **image it first** (Recovery →
 > Image) and work on the image.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td><img src="docs/images/files.png" alt="Files: the largest files below a folder, with search and filters"></td>
+    <td><img src="docs/images/partitions.png" alt="Partition editor on a disk image: edits are queued as a dry run"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Files</b>: largest files, search, type and age filters</td>
+    <td align="center"><b>Partitions</b>: queued edits, nothing written until you confirm</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/assistant.png" alt="Recovery assistant: pick what happened"></td>
+    <td><img src="docs/images/appearance.png" alt="Appearance: themes, follow system mode, accent and text size"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Recovery</b>: an assistant picks the right tool</td>
+    <td align="center"><b>Appearance</b>: 11 themes, system light/dark, accent, text size</td>
+  </tr>
+</table>
+
+The terminal UI has the same tabs and works over SSH:
+
+![diskscope TUI: browsing folders, drives, tests, recovery and themes](docs/images/tui.gif)
+
+Same window in Aurora, Paper, Ocean, Ember and High contrast:
+
+![Five themes](docs/images/themes.png)
+
+Screenshots are made from a demo folder and disk image by
+[`docs/make-screenshots.sh`](docs/make-screenshots.sh).
 
 ## Features
 

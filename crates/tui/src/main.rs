@@ -289,4 +289,120 @@ mod tests {
         println!("{}\n", render(&app));
         std::fs::remove_file(img).unwrap();
     }
+
+    /// Frames for the README animation (docs/make-screenshots.sh tui).
+    /// Renders a scripted session to SVG files named NNN-<tenths>.svg.
+    #[test]
+    #[ignore]
+    fn demo_frames() {
+        use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+        let (Some(dir), Some(out)) = (std::env::var_os("DISKSCOPE_DEMO_DIR"), std::env::var_os("DISKSCOPE_FRAMES")) else {
+            return;
+        };
+        let out = PathBuf::from(out);
+        std::fs::create_dir_all(&out).unwrap();
+        let mut app = app::App::new(PathBuf::from(dir));
+        app.look = look::Look::Dark;
+        while app.running.is_some() {
+            std::thread::sleep(Duration::from_millis(20));
+            app.tick();
+        }
+        app.flash = None;
+        let mut n = 0;
+        let mut frame = |app: &app::App, tenths: u32| {
+            let mut t = Terminal::new(TestBackend::new(104, 26)).unwrap();
+            t.draw(|f| {
+                ui::draw(f, app);
+                app.look.paint(f.buffer_mut());
+            })
+            .unwrap();
+            let svg = to_svg(t.backend().buffer());
+            std::fs::write(out.join(format!("{n:03}-{tenths}.svg")), svg).unwrap();
+            n += 1;
+        };
+        let key = |app: &mut app::App, c: KeyCode| app.key(KeyEvent::from(c));
+        frame(&app, 22);
+        for _ in 0..2 {
+            key(&mut app, KeyCode::Down);
+            frame(&app, 7);
+        }
+        key(&mut app, KeyCode::Enter);
+        frame(&app, 18);
+        key(&mut app, KeyCode::Down);
+        frame(&app, 7);
+        key(&mut app, KeyCode::Left);
+        frame(&app, 9);
+        for c in ['2', '4', '6'] {
+            key(&mut app, KeyCode::Char(c));
+            frame(&app, 16);
+        }
+        key(&mut app, KeyCode::Char('1'));
+        // Ctrl+T through the themes, without saving them to the user's config.
+        for look in [look::Look::Light, look::Look::HighContrast, look::Look::Dark] {
+            app.look = look;
+            app.flash(format!("Theme: {} (Ctrl+T for the next one)", look.label()));
+            frame(&app, 14);
+        }
+        let _ = KeyModifiers::CONTROL;
+    }
+
+    /// One terminal frame as an SVG "window" (cells laid out on a grid).
+    fn to_svg(buf: &ratatui::buffer::Buffer) -> String {
+        use ratatui::style::{Color, Modifier};
+        let (cw, ch, pad, bar) = (9.6f32, 20.0f32, 18.0f32, 34.0f32);
+        let hex = |c: Color| match c {
+            Color::Rgb(r, g, b) => format!("#{r:02x}{g:02x}{b:02x}"),
+            _ => "#e6e8ee".into(),
+        };
+        let bg0 = hex(buf[(0, 0)].bg);
+        let w = buf.area.width as f32 * cw + 2.0 * pad;
+        let h = buf.area.height as f32 * ch + 2.0 * pad + bar;
+        let mut s = format!(
+            "<svg xmlns='http://www.w3.org/2000/svg' width='{w}' height='{h}' font-family='JetBrainsMono Nerd Font, DejaVu Sans Mono, monospace' font-size='16'>\
+             <rect width='{w}' height='{h}' rx='12' fill='{bg0}'/>\
+             <rect width='{w}' height='{bar}' rx='12' fill='#0d0f13'/><rect y='{}' width='{w}' height='12' fill='#0d0f13'/>\
+             <circle cx='22' cy='17' r='6' fill='#ff5f57'/><circle cx='42' cy='17' r='6' fill='#febc2e'/><circle cx='62' cy='17' r='6' fill='#28c840'/>\
+             <text x='{}' y='22' fill='#7d8494' font-size='13' text-anchor='middle'>diskscope</text>",
+            bar - 12.0,
+            w / 2.0
+        );
+        for y in 0..buf.area.height {
+            for x in 0..buf.area.width {
+                let c = &buf[(x, y)];
+                let rev = c.modifier.contains(Modifier::REVERSED);
+                let (fg, bg) = if rev { (c.bg, c.fg) } else { (c.fg, c.bg) };
+                let (px, py) = (pad + x as f32 * cw, bar + pad + y as f32 * ch);
+                let bgc = hex(bg);
+                if bgc != bg0 {
+                    s.push_str(&format!("<rect x='{px}' y='{py}' width='{}' height='{ch}' fill='{bgc}'/>", cw + 0.4));
+                }
+                let sym = c.symbol();
+                if sym.trim().is_empty() {
+                    continue;
+                }
+                // Block elements as rectangles: glyphs leave seams between cells.
+                let part = match sym {
+                    "█" => Some(1.0),
+                    "▉" => Some(0.875),
+                    "▊" => Some(0.75),
+                    "▋" => Some(0.625),
+                    "▌" => Some(0.5),
+                    "▍" => Some(0.375),
+                    "▎" => Some(0.25),
+                    "▏" => Some(0.125),
+                    _ => None,
+                };
+                if let Some(frac) = part {
+                    let extra = if frac == 1.0 { 0.4 } else { 0.0 };
+                    s.push_str(&format!("<rect x='{px}' y='{py}' width='{}' height='{ch}' fill='{}'/>", cw * frac + extra, hex(fg)));
+                    continue;
+                }
+                let sym = sym.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+                let weight = if c.modifier.contains(Modifier::BOLD) { " font-weight='bold'" } else { "" };
+                s.push_str(&format!("<text x='{px}' y='{}' fill='{}'{weight}>{sym}</text>", py + ch * 0.75, hex(fg)));
+            }
+        }
+        s.push_str("</svg>");
+        s
+    }
 }

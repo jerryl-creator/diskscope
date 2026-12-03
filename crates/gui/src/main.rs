@@ -645,6 +645,14 @@ impl App {
 }
 
 impl eframe::App for App {
+    /// DISKSCOPE_SCREENSHOT=1 (docs/make-screenshots.sh): ignore the mouse,
+    /// so wherever the pointer happens to be, no tooltip or hover shows.
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        if std::env::var_os("DISKSCOPE_SCREENSHOT").is_some() {
+            raw.events.retain(|e| !matches!(e, egui::Event::PointerMoved(_) | egui::Event::MouseMoved(_)));
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.poll();
         self.persist();
