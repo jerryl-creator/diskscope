@@ -88,6 +88,9 @@ pub fn plan(dir: &Path, size: u64) -> Plan {
     if let Err(e) = crate::verify::writable(dir) {
         p.problems.push(e);
     }
+    if crate::rawio::is_ram_fs(dir) {
+        p.warnings.push("This folder is on a RAM disk (tmpfs): the test measures memory, not a drive.".into());
+    }
     if crate::verify::is_boot_dir(dir) {
         p.warnings.push("This is the boot partition, which is usually small and rarely used for data.".into());
     }

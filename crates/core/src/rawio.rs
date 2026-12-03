@@ -332,3 +332,25 @@ pub fn pattern(buf: &mut [u8], abs_off: u64, seed: u64) {
         w.copy_from_slice(&z.to_le_bytes());
     }
 }
+
+/// True when `dir` is on a RAM filesystem (Linux tmpfs / ramfs), where
+/// speed and write tests measure memory, not a drive.
+pub fn is_ram_fs(dir: &std::path::Path) -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let Ok(c) = std::ffi::CString::new(dir.as_os_str().as_bytes()) else { return false };
+        let mut st: libc::statfs = unsafe { std::mem::zeroed() };
+        if unsafe { libc::statfs(c.as_ptr(), &mut st) } != 0 {
+            return false;
+        }
+        const TMPFS: i64 = 0x0102_1994;
+        const RAMFS: i64 = 0x8584_58f6;
+        matches!(st.f_type as i64, TMPFS | RAMFS)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = dir;
+        false
+    }
+}

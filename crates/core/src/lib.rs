@@ -32,6 +32,7 @@ pub mod rawio;
 pub mod recover;
 pub mod report;
 pub mod scan;
+pub mod selftest;
 pub mod smart;
 pub mod surface;
 pub mod task;

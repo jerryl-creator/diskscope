@@ -111,6 +111,9 @@ pub fn plan(dir: &Path, amount: Option<u64>, disks: &[crate::drives::Disk], heal
     if let Err(e) = writable(dir) {
         p.problems.push(e);
     }
+    if crate::rawio::is_ram_fs(dir) {
+        p.problems.push("this folder is on a RAM disk (tmpfs), not a drive".into());
+    }
     if is_boot_dir(dir) {
         p.problems.push("this is the boot partition; filling it could stop the computer from starting. Test another drive.".into());
     }

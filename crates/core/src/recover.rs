@@ -546,6 +546,44 @@ pub fn recover(
     Ok(out)
 }
 
+/// Reads a file's data into memory (at most `max` bytes): for previews
+/// and checks. Unreadable clusters become zeros; the flag says if any did.
+pub fn read_item(vol: &(impl Volume + ?Sized), listing: &Listing, i: usize, max: u64) -> io::Result<(Vec<u8>, bool)> {
+    let item = listing.items.get(i).ok_or_else(|| io::Error::other("no such file"))?;
+    let want = item.size.min(max) as usize;
+    let c = listing.cluster;
+    match &item.data {
+        Data::Resident(v) => Ok((v[..want.min(v.len())].to_vec(), false)),
+        Data::Missing => Err(io::Error::other("its cluster list is incomplete")),
+        Data::Runs(runs) => {
+            let mut out = Vec::with_capacity(want);
+            let mut damaged = false;
+            for run in runs {
+                if out.len() >= want {
+                    break;
+                }
+                let n = ((run.clusters * c) as usize).min(want - out.len());
+                match run.lcn {
+                    None => out.resize(out.len() + n, 0),
+                    Some(lcn) => {
+                        let mut buf = vec![0u8; (n as u64).div_ceil(c) as usize * c as usize];
+                        if vol.read_at(lcn * c, &mut buf).is_err() {
+                            for (k, part) in buf.chunks_mut(c as usize).enumerate() {
+                                if vol.read_at((lcn + k as u64) * c, part).is_err() {
+                                    part.fill(0);
+                                    damaged = true;
+                                }
+                            }
+                        }
+                        out.extend_from_slice(&buf[..n]);
+                    }
+                }
+            }
+            Ok((out, damaged))
+        }
+    }
+}
+
 // ------------------------------------------------------------------ sources
 
 /// An NTFS volume to recover from: a partition of a disk or disk image.
@@ -560,6 +598,8 @@ pub struct Source {
     pub disk: Option<String>,
     /// Solid-state disk (TRIM makes deleted data unrecoverable).
     pub ssd: bool,
+    /// Where the volume is mounted, if it is.
+    pub mount: Option<String>,
 }
 
 impl Source {
@@ -597,6 +637,7 @@ pub fn sources(disks: &[Disk]) -> Vec<Source> {
                 label: format!("{}{at} · {} · {}", p.name, human(p.size), d.model),
                 disk: Some(d.name.clone()),
                 ssd: d.rotational == Some(false) || d.bus == crate::drives::Bus::Nvme,
+                mount: p.mount.clone(),
             });
         }
     }
@@ -616,6 +657,7 @@ pub fn sources_in_image(path: &Path) -> io::Result<Vec<Source>> {
         label: format!("{name} · {what} · {}", human(size)),
         disk: None,
         ssd: false,
+        mount: None,
     };
     if fsprobe::probe(&file, 0).is_some_and(|p| p.fs == Fs::Ntfs) {
         out.push(mk(0, len, "whole image".into()));
@@ -782,6 +824,19 @@ mod tests {
         ));
         assert!(again.exists(), "{}", again.display());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn reads_items_into_memory() {
+        let vol = volume();
+        let l = list(vol.as_slice(), |_, _| true).unwrap();
+        let i = l.items.iter().position(|x| x.name == "report.txt").unwrap();
+        let (data, damaged) = read_item(vol.as_slice(), &l, i, u64::MAX).unwrap();
+        assert!(!damaged);
+        assert_eq!(&data[..], &vol[40 * CLUSTER..40 * CLUSTER + 6000]);
+        assert_eq!(read_item(vol.as_slice(), &l, i, 100).unwrap().0.len(), 100);
+        let j = l.items.iter().position(|x| x.name == "pic.png").unwrap();
+        assert_eq!(read_item(vol.as_slice(), &l, j, u64::MAX).unwrap().0, b"PNGDATA");
     }
 
     #[test]

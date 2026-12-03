@@ -176,6 +176,19 @@ Recovery: `a` assistant, `i` drive info, `m` storage map, `d` image disk,
 
 GUI shortcuts: `--tab speed|verify|drive-info|storage-map|recovery|image|lost|files|report`.
 
+### Self-test
+
+```bash
+sudo ./target/release/diskscope --selftest
+```
+
+Tries every feature on this machine (SMART, drive info, storage map, raw
+reads, imaging of the first 32 MiB, lost-partition scan, NTFS file
+listing, a real NTFS delete-and-recover round trip, speed test, fill &
+verify, report) and saves a pass/fail list to Documents. Disks are only
+read; temporary files are removed. On Windows run `diskscope.exe
+--selftest` from a Command Prompt opened as Administrator.
+
 ### Practise on an image first
 
 ```bash

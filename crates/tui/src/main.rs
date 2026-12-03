@@ -13,8 +13,28 @@ diskscope — disk usage, drives, SMART health and surface scan
 
 USAGE:
     diskscope [PATH]      browse disk usage of PATH (default: current folder)
+    diskscope --selftest  try every feature on this machine and save a report
+                          (disks are only read; run as root / Administrator)
 
 Press ? inside the app for keys. SMART and surface scans need root / Administrator.";
+
+fn selftest() -> anyhow::Result<()> {
+    use diskscope_core::selftest;
+    println!("diskscope self-test: disks are only read; temporary test files are removed at the end.\n");
+    let checks = selftest::run(|c| println!("[{}] {} ({:.1} s)\n       {}", c.outcome.tag(), c.name, c.secs, c.detail));
+    let text = selftest::text(&checks);
+    let path = selftest::report_path();
+    match std::fs::write(&path, &text) {
+        Ok(()) => println!("\n{}\nSaved to {}", text.lines().nth(1).unwrap_or(""), path.display()),
+        Err(e) => println!("\nCould not save the report to {}: {e}", path.display()),
+    }
+    // Double-clicked on Windows: keep the window open.
+    if cfg!(windows) {
+        println!("\nPress Enter to close.");
+        let _ = std::io::stdin().read_line(&mut String::new());
+    }
+    Ok(())
+}
 
 fn main() -> anyhow::Result<()> {
     let mut root = None;
@@ -24,6 +44,7 @@ fn main() -> anyhow::Result<()> {
                 println!("{USAGE}");
                 return Ok(());
             }
+            "--selftest" => return selftest(),
             "-V" | "--version" => {
                 println!("diskscope {}", env!("CARGO_PKG_VERSION"));
                 return Ok(());
