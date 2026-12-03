@@ -225,11 +225,16 @@ pub fn parse_ata_identify(b: &[u8]) -> Option<AtaIdentity> {
     };
     let w106 = w(106);
     let logical = if w106 & 0xc000 == 0x4000 && w106 & (1 << 12) != 0 {
-        2 * (w(117) as u32 | (w(118) as u32) << 16)
+        // Words to bytes; nonsense values (a damaged or odd drive) fall back to 512.
+        (w(117) as u32 | (w(118) as u32) << 16).checked_mul(2).filter(|&v| v >= 512).unwrap_or(512)
     } else {
         512
     };
-    let physical = if w106 & 0xc000 == 0x4000 && w106 & (1 << 13) != 0 { logical << (w106 & 0x0f) } else { logical };
+    let physical = if w106 & 0xc000 == 0x4000 && w106 & (1 << 13) != 0 {
+        u32::try_from((logical as u64) << (w106 & 0x0f)).unwrap_or(logical)
+    } else {
+        logical
+    };
     let sec = w(128);
     let security = (sec & 1 != 0).then_some(if sec & 4 != 0 {
         "locked"

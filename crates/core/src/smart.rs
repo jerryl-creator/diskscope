@@ -127,7 +127,7 @@ pub fn parse_nvme(log: &[u8]) -> Health {
     }
 
     // One "data unit" is 1000 × 512 bytes.
-    let units = |u: u128| crate::units::human((u * 512_000).min(u64::MAX as u128) as u64);
+    let units = |u: u128| crate::units::human(u.saturating_mul(512_000).min(u64::MAX as u128) as u64);
     let temperature_c = (temp_k > 0).then_some(temp_k - 273);
     let mut facts = vec![
         ("Temperature", temperature_c.map_or("-".into(), |t| format!("{t} °C"))),
@@ -151,7 +151,7 @@ pub fn parse_nvme(log: &[u8]) -> Health {
         facts,
         attributes: Vec::new(),
         life_used: Some(used as u32),
-        written: Some((data_written * 512_000).min(u64::MAX as u128) as u64),
+        written: Some(data_written.saturating_mul(512_000).min(u64::MAX as u128) as u64),
     }
 }
 

@@ -129,40 +129,7 @@ struct Rec {
 
 /// Data runs including sparse ones.
 fn runs_with_holes(a: &[u8]) -> io::Result<Vec<Run>> {
-    let mut p = u16_at(a, 0x20).ok_or_else(|| ntfs::bad("bad data runs"))? as usize;
-    let mut lcn: i64 = 0;
-    let mut out = Vec::new();
-    while let Some(&h) = a.get(p) {
-        if h == 0 {
-            break;
-        }
-        let (nl, no) = ((h & 0x0F) as usize, (h >> 4) as usize);
-        if nl == 0 || nl > 8 || no > 8 || p + 1 + nl + no > a.len() {
-            return Err(ntfs::bad("bad data run"));
-        }
-        let mut len: u64 = 0;
-        for i in 0..nl {
-            len |= (a[p + 1 + i] as u64) << (8 * i);
-        }
-        if no == 0 {
-            out.push(Run { lcn: None, clusters: len });
-        } else {
-            let mut delta: i64 = 0;
-            for i in 0..no {
-                delta |= (a[p + 1 + nl + i] as i64) << (8 * i);
-            }
-            if a[p + nl + no] & 0x80 != 0 && no < 8 {
-                delta |= -1i64 << (8 * no);
-            }
-            lcn += delta;
-            if lcn < 0 {
-                return Err(ntfs::bad("negative cluster in data run"));
-            }
-            out.push(Run { lcn: Some(lcn as u64), clusters: len });
-        }
-        p += 1 + nl + no;
-    }
-    Ok(out)
+    Ok(ntfs::runs(a)?.into_iter().map(|(lcn, clusters)| Run { lcn, clusters }).collect())
 }
 
 fn parse_record(rec: &mut [u8], recno: u64, sector: usize, recs: &mut Vec<Rec>) {
@@ -316,10 +283,16 @@ pub fn list(vol: &(impl Volume + ?Sized), mut progress: impl FnMut(u64, u64) -> 
     // Volume bitmap ($Bitmap, record 6): which clusters are in use.
     let mut note = None;
     let bitmap = recs.get(6).map(|r| assemble(r, b.cluster)).and_then(|(size, data, _)| match data {
+        // One bit per cluster: never more than MAX_CLUSTERS / 8 (512 MiB).
+        // A larger size means the record is damaged; don't allocate it.
+        Data::Runs(_) if size > ntfs::MAX_CLUSTERS / 8 => None,
         Data::Runs(runs) => {
             let mut out = Vec::with_capacity(size as usize);
             for run in runs {
-                let len = (run.clusters * b.cluster) as usize;
+                if out.len() as u64 >= size {
+                    break;
+                }
+                let len = (run.clusters * b.cluster).min(size - out.len() as u64) as usize;
                 let mut buf = vec![0u8; len];
                 if let Some(lcn) = run.lcn
                     && vol.read_at(lcn * b.cluster, &mut buf).is_err()

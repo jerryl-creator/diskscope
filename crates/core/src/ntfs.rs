@@ -42,16 +42,22 @@ pub(crate) fn parse_boot(b: &[u8]) -> io::Result<Boot> {
         return Err(bad("not an NTFS volume"));
     }
     let sector = u16_at(b, 0x0B).unwrap_or(0) as usize;
-    let spc = b[0x0D];
-    let spc: u64 = if spc > 0x80 { 1 << (256 - spc as u32) } else { spc as u64 };
-    let cluster = sector as u64 * spc;
+    // Damaged boot sectors hold any value here: every step is checked, and
+    // an impossible size becomes 0, which the range checks below reject.
+    let spc = b.get(0x0D).copied().unwrap_or(0);
+    let spc: u64 = if spc > 0x80 { 1u64.checked_shl(256 - spc as u32).unwrap_or(0) } else { spc as u64 };
+    let cluster = (sector as u64).checked_mul(spc).unwrap_or(0);
     let mft_lcn = u64_at(b, 0x30).unwrap_or(0);
-    let cpr = b[0x40] as i8;
-    let record = if cpr < 0 { 1usize << (-(cpr as i32)) } else { cpr as usize * cluster as usize };
+    let cpr = b.get(0x40).copied().unwrap_or(0) as i8;
+    let record = if cpr < 0 {
+        1usize.checked_shl(-(cpr as i32) as u32).unwrap_or(0)
+    } else {
+        (cpr as usize).checked_mul(cluster as usize).unwrap_or(0)
+    };
     if !(256..=4096).contains(&sector) || !sector.is_power_of_two() || cluster == 0 || cluster > 2 << 20 {
         return Err(bad("unusual sector or cluster size"));
     }
-    if !(256..=65536).contains(&record) || record % sector != 0 || mft_lcn == 0 {
+    if !(256..=65536).contains(&record) || record % sector != 0 || mft_lcn == 0 || mft_lcn >= MAX_CLUSTERS {
         return Err(bad("unusual MFT record size"));
     }
     Ok(Boot { sector, cluster, mft_lcn, record })
@@ -105,9 +111,14 @@ pub(crate) fn resident_value(a: &[u8]) -> Option<&[u8]> {
     a.get(off..off + len)
 }
 
-/// Data runs of a non-resident attribute: (first cluster, cluster count).
-/// Sparse runs have no clusters and are skipped.
-pub(crate) fn data_runs(a: &[u8]) -> io::Result<Vec<(u64, u64)>> {
+/// NTFS addresses at most 2^32 - 1 clusters. Run values beyond that come
+/// from damaged records; rejecting them keeps every `cluster * size`
+/// product far below u64 overflow (2^32 clusters of at most 2 MiB).
+pub(crate) const MAX_CLUSTERS: u64 = 1 << 32;
+
+/// Data runs of a non-resident attribute: (first cluster, cluster count),
+/// with `None` as the first cluster for sparse runs (holes).
+pub(crate) fn runs(a: &[u8]) -> io::Result<Vec<(Option<u64>, u64)>> {
     let mut p = u16_at(a, 0x20).ok_or_else(|| bad("bad data runs"))? as usize;
     let mut lcn: i64 = 0;
     let mut out = Vec::new();
@@ -123,7 +134,12 @@ pub(crate) fn data_runs(a: &[u8]) -> io::Result<Vec<(u64, u64)>> {
         for i in 0..nl {
             len |= (a[p + 1 + i] as u64) << (8 * i);
         }
-        if no > 0 {
+        if len > MAX_CLUSTERS {
+            return Err(bad("data run too long"));
+        }
+        if no == 0 {
+            out.push((None, len));
+        } else {
             let mut delta: i64 = 0;
             for i in 0..no {
                 delta |= (a[p + 1 + nl + i] as i64) << (8 * i);
@@ -131,15 +147,23 @@ pub(crate) fn data_runs(a: &[u8]) -> io::Result<Vec<(u64, u64)>> {
             if a[p + nl + no] & 0x80 != 0 && no < 8 {
                 delta |= -1i64 << (8 * no); // sign-extend
             }
-            lcn += delta;
+            lcn = lcn.checked_add(delta).ok_or_else(|| bad("bad data run"))?;
             if lcn < 0 {
                 return Err(bad("negative cluster in data run"));
             }
-            out.push((lcn as u64, len));
+            if lcn as u64 + len > MAX_CLUSTERS {
+                return Err(bad("data run beyond the end of any NTFS volume"));
+            }
+            out.push((Some(lcn as u64), len));
         }
         p += 1 + nl + no;
     }
     Ok(out)
+}
+
+/// Data runs without the sparse ones.
+pub(crate) fn data_runs(a: &[u8]) -> io::Result<Vec<(u64, u64)>> {
+    Ok(runs(a)?.into_iter().filter_map(|(lcn, n)| lcn.map(|l| (l, n))).collect())
 }
 
 /// Windows FILETIME (100 ns since 1601) → Unix seconds as u32.
@@ -253,7 +277,7 @@ pub(crate) fn walk_mft(
     if total < 16 || runs.is_empty() {
         return Err(bad("MFT too small"));
     }
-    let run_bytes: u64 = runs.iter().map(|r| r.1 * b.cluster).sum();
+    let run_bytes = runs.iter().fold(0u64, |a, r| a.saturating_add(r.1 * b.cluster));
     if run_bytes < mft_bytes {
         return Err(bad("MFT data runs are incomplete (attribute list not supported)"));
     }

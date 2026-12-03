@@ -103,6 +103,8 @@ pub fn probe(vol: &(impl Volume + ?Sized), off: u64) -> Option<Probe> {
 }
 
 /// Recognises a filesystem from its first 4 KiB (everything but Btrfs).
+/// Sizes are read from the header as stored: a damaged one can hold any
+/// value, so every product is checked and an overflow means "size unknown".
 pub fn probe_head(b: &[u8]) -> Option<Probe> {
     if b.len() < HEAD {
         return None;
@@ -118,7 +120,7 @@ pub fn probe_head(b: &[u8]) -> Option<Probe> {
         }
         let mut p = Probe::new(Fs::Ntfs);
         // The total excludes the backup boot sector in the last sector.
-        p.size = Some((sectors + 1) * bps);
+        p.size = sectors.checked_add(1).and_then(|n| n.checked_mul(bps));
         p.sector = Some(bps as u32);
         p.id = Some(hex(&b[0x48..0x50], true));
         return Some(p);
@@ -134,7 +136,7 @@ pub fn probe_head(b: &[u8]) -> Option<Probe> {
         let sectors = u64_le(b, 0x18);
         let bps = u32_le(b, 0x20) as u64;
         if bps.is_power_of_two() && bps >= 512 && sectors > 0 {
-            p.size = Some(sectors * bps);
+            p.size = sectors.checked_mul(bps);
             p.sector = Some(bps as u32);
         }
         p.id = Some(hex(&b[0x38..0x40], true));
@@ -173,7 +175,7 @@ pub fn probe_head(b: &[u8]) -> Option<Probe> {
             return None;
         }
         let mut p = Probe::new(Fs::Xfs);
-        p.size = Some(u64_be(b, 8) * bs);
+        p.size = u64_be(b, 8).checked_mul(bs);
         p.id = uuid_be(&b[32..48]);
         p.label = text(&b[108..120]);
         p.sector = Some(u16::from_be_bytes([b[102], b[103]]) as u32).filter(|&s| s >= 512);
@@ -209,7 +211,7 @@ pub fn probe_head(b: &[u8]) -> Option<Probe> {
             Fs::Ext2
         };
         let mut p = Probe::new(fs);
-        p.size = Some(blocks * bs);
+        p.size = blocks.checked_mul(bs);
         p.id = uuid_be(&sb[0x68..0x78]);
         p.label = text(&sb[0x78..0x88]);
         return Some(p);
@@ -234,7 +236,7 @@ pub fn probe_head(b: &[u8]) -> Option<Probe> {
         let bs = u32_le(b, 36) as u64;
         let mut p = Probe::new(Fs::Apfs);
         if bs.is_power_of_two() && bs >= 4096 {
-            p.size = Some(u64_le(b, 40) * bs);
+            p.size = u64_le(b, 40).checked_mul(bs);
         }
         p.id = uuid_be(&b[72..88]);
         return Some(p);

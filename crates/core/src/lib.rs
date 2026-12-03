@@ -20,6 +20,8 @@ pub mod bench;
 pub mod category;
 pub mod cleanup;
 pub mod drives;
+#[cfg(test)]
+mod fuzz;
 pub mod fsprobe;
 pub mod identity;
 pub mod imaging;

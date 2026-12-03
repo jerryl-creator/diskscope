@@ -366,7 +366,7 @@ pub fn same(a: &Table, b: &Table) -> bool {
 
 // ------------------------------------------------------------------ backup
 
-const MAGIC: &[u8; 8] = b"DSPTBAK1";
+pub(crate) const MAGIC: &[u8; 8] = b"DSPTBAK1";
 
 pub fn backup_dir() -> PathBuf {
     if let Some(d) = std::env::var_os("DISKSCOPE_BACKUP_DIR") {
