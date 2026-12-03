@@ -18,6 +18,15 @@ pub struct Settings {
     pub density: Option<String>,
     /// Details panel beside the treemap: "on" / "off".
     pub details: Option<String>,
+    /// Match the system light/dark mode: "on" / "off".
+    pub follow_system: Option<String>,
+    /// Themes used in dark and light mode while following the system.
+    pub theme_dark: Option<ThemeName>,
+    pub theme_light: Option<ThemeName>,
+    /// Custom accent colour, "#rrggbb".
+    pub accent: Option<String>,
+    /// UI zoom factor, e.g. "1.25".
+    pub zoom: Option<String>,
 }
 
 fn dir() -> Option<PathBuf> {
@@ -45,6 +54,11 @@ impl Settings {
                     "sidebar" => s.sidebar = Some(v),
                     "density" => s.density = Some(v),
                     "details" => s.details = Some(v),
+                    "follow_system" => s.follow_system = Some(v),
+                    "theme_dark" => s.theme_dark = ThemeName::parse(&v),
+                    "theme_light" => s.theme_light = ThemeName::parse(&v),
+                    "accent" => s.accent = Some(v),
+                    "zoom" => s.zoom = Some(v),
                     _ => {}
                 }
             }
@@ -62,10 +76,22 @@ impl Settings {
         if let Some(t) = self.theme {
             out.push_str(&format!("theme={}\n", t.label()));
         }
+        for (k, t) in [("theme_dark", self.theme_dark), ("theme_light", self.theme_light)] {
+            if let Some(t) = t {
+                out.push_str(&format!("{k}={}\n", t.label()));
+            }
+        }
         if let Some(m) = &self.usage_mode {
             out.push_str(&format!("usage_mode={m}\n"));
         }
-        for (k, v) in [("sidebar", &self.sidebar), ("density", &self.density), ("details", &self.details)] {
+        for (k, v) in [
+            ("sidebar", &self.sidebar),
+            ("density", &self.density),
+            ("details", &self.details),
+            ("follow_system", &self.follow_system),
+            ("accent", &self.accent),
+            ("zoom", &self.zoom),
+        ] {
             if let Some(v) = v {
                 out.push_str(&format!("{k}={v}\n"));
             }

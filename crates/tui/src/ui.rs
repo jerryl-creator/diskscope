@@ -546,7 +546,7 @@ fn draw_prealloc(f: &mut Frame, form: &crate::app::PreallocForm) {
 fn draw_help(f: &mut Frame) {
     let text = "\
 1-6 / Tab     switch view
-?             this help        q  quit
+?             this help        q  quit        Ctrl+T  colour theme
 
 Usage         ↑↓ jk  move      → ⏎ l  open folder     ← h  up
               d  move to trash (asks first)     n  sort by name/size

@@ -27,6 +27,7 @@ pub const CHECK_CIRCLE: &str = "\u{E184}";
 pub const X_CIRCLE: &str = "\u{E4F8}";
 pub const LOCK_SIMPLE: &str = "\u{E308}";
 pub const PLUS: &str = "\u{E3D4}";
+pub const MINUS: &str = "\u{E32A}";
 pub const ARROW_U_UP_LEFT: &str = "\u{E08A}";
 pub const FLOPPY_DISK: &str = "\u{E248}";
 pub const CLOCK_COUNTER_CLOCKWISE: &str = "\u{E1A0}";

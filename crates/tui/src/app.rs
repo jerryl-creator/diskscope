@@ -59,6 +59,8 @@ pub struct App {
     pub quit: bool,
     pub modal: Option<Modal>,
     pub flash: Option<(String, Instant)>,
+    /// Colour theme (Ctrl+T cycles it).
+    pub look: crate::look::Look,
 
     // Usage
     pub root_path: PathBuf,
@@ -92,6 +94,7 @@ impl App {
             quit: false,
             modal: None,
             flash: None,
+            look: crate::look::Look::Terminal,
             root_path: root,
             tree: None,
             running: None,
@@ -293,6 +296,12 @@ impl App {
     pub fn key(&mut self, k: KeyEvent) {
         if k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('c') {
             self.quit = true;
+            return;
+        }
+        if k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('t') {
+            self.look = self.look.next();
+            crate::look::save(self.look);
+            self.flash(format!("Theme: {} (Ctrl+T for the next one)", self.look.label()));
             return;
         }
         if self.modal.is_some() {

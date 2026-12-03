@@ -169,11 +169,20 @@ NTFS reader check against a real NTFS image (needs `ntfs-3g` for `mkntfs`):
 sh packaging/test-ntfs-real.sh
 ```
 
-Appearance (palette icon): 11 themes (Aurora, Midnight, Graphite, Frost,
-Ocean, Forest, Ember, Paper, Sand, Mint, High contrast), icon rail / full
-sidebar / top tabs, comfortable or compact, details panel on/off.
+Appearance (palette icon, or `--tab appearance`): 11 themes (Aurora,
+Midnight, Graphite, Frost, Ocean, Forest, Ember, Paper, Sand, Mint, High
+contrast), **Match system light/dark mode** (pick one dark and one light
+theme; on by default on first run), an accent colour (theme's own, 8
+presets or any colour), text size (also Ctrl + / Ctrl − / Ctrl 0),
+icon rail / full sidebar / top tabs, comfortable or compact, details panel
+on/off.
 
-Settings (theme, layout, Usage view mode, last folder) are saved as soon as they
+TUI themes: Terminal (your terminal's colours), Dark, Light, High contrast
+and No colour. **Ctrl+T** cycles and saves them (`~/.config/diskscope/tui`);
+`diskscope --theme light` picks one for a single run. With `NO_COLOR` set
+and nothing saved, the TUI starts without colour.
+
+Settings (theme, accent, text size, layout, Usage view mode, last folder) are saved as soon as they
 change in `~/.config/diskscope/settings` or `%APPDATA%\diskscope\settings`.
 
 SMART, drive info, the storage map, the surface scan and the recovery
@@ -191,7 +200,7 @@ the mingw-w64 toolchain.
 
 ## TUI keys
 
-`1-6`/`Tab` switch view · `?` help · `q` quit ·
+`1-6`/`Tab` switch view · `?` help · `q` quit · `Ctrl+T` colour theme ·
 Usage: `↑↓ → ←`, `d` trash, `n` sort, `r` rescan ·
 Drives: `⏎` health, `s` surface · Tests: `s` surface, `b` speed,
 `v` fill & verify, `⏎` dry run then `⏎` start, `x` stop ·
@@ -202,7 +211,7 @@ Partitions: `n` new (on free space), `d` delete, `g` grow, `t` type,
 Recovery: `a` assistant, `i` drive info, `m` storage map, `d` image disk,
 `l` lost partitions, `f` recover files, `r` report.
 
-GUI shortcuts: `--tab speed|verify|drive-info|storage-map|recovery|image|lost|files|report`.
+GUI shortcuts: `--tab speed|verify|drive-info|storage-map|recovery|image|lost|files|report|appearance`.
 
 ### Self-test
 

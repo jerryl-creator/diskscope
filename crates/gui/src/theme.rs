@@ -279,6 +279,65 @@ impl ThemeName {
 }
 
 static CURRENT: RwLock<ThemeName> = RwLock::new(ThemeName::Aurora);
+/// Custom accent colour replacing the theme's own.
+static ACCENT: RwLock<Option<Color32>> = RwLock::new(None);
+
+/// Accent presets offered in the Appearance dialog.
+pub const ACCENTS: [Color32; 8] = [
+    rgb(0x3b, 0x82, 0xf6), // blue
+    rgb(0x8b, 0x5c, 0xf6), // violet
+    rgb(0xec, 0x48, 0x99), // pink
+    rgb(0xef, 0x44, 0x44), // red
+    rgb(0xf9, 0x73, 0x16), // orange
+    rgb(0xea, 0xb3, 0x08), // amber
+    rgb(0x22, 0xc5, 0x5e), // green
+    rgb(0x14, 0xb8, 0xa6), // teal
+];
+
+impl Palette {
+    /// The palette with `c` as its accent; the soft accent is mixed into
+    /// the background so it stays a quiet highlight in dark and light themes.
+    pub fn with_accent(mut self, c: Color32) -> Palette {
+        let mix = |a: u8, b: u8, t: f32| (a as f32 + (b as f32 - a as f32) * t).round() as u8;
+        let t = if self.dark { 0.30 } else { 0.20 };
+        self.accent = c;
+        self.accent_soft = rgb(mix(self.bg.r(), c.r(), t), mix(self.bg.g(), c.g(), t), mix(self.bg.b(), c.b(), t));
+        self
+    }
+}
+
+pub fn accent() -> Option<Color32> {
+    *ACCENT.read().unwrap()
+}
+
+/// Sets or clears the custom accent and restyles egui.
+pub fn set_accent(ctx: &egui::Context, c: Option<Color32>) {
+    *ACCENT.write().unwrap() = c;
+    apply(ctx, current());
+}
+
+/// "#rrggbb" for the settings file.
+pub fn to_hex(c: Color32) -> String {
+    format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b())
+}
+
+pub fn from_hex(s: &str) -> Option<Color32> {
+    let h = s.trim().strip_prefix('#')?;
+    if h.len() != 6 {
+        return None;
+    }
+    let v = u32::from_str_radix(h, 16).ok()?;
+    Some(rgb((v >> 16) as u8, (v >> 8) as u8, v as u8))
+}
+
+/// Palette in use: the current theme with the custom accent, if any.
+pub fn palette() -> Palette {
+    let p = current().palette();
+    match accent() {
+        Some(c) => p.with_accent(c),
+        None => p,
+    }
+}
 static COMPACT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 pub fn compact() -> bool {
@@ -303,7 +362,7 @@ pub fn current() -> ThemeName {
 
 /// Palette of the active theme.
 pub fn pal(_ui: &egui::Ui) -> Palette {
-    current().palette()
+    palette()
 }
 
 /// Tile colour for a file-type category.
@@ -372,7 +431,7 @@ pub fn install(ctx: &egui::Context) {
 /// Switches to `name` and restyles egui.
 pub fn apply(ctx: &egui::Context, name: ThemeName) {
     *CURRENT.write().unwrap() = name;
-    let p = name.palette();
+    let p = palette();
     let theme = if p.dark { Theme::Dark } else { Theme::Light };
     ctx.style_mut_of(theme, |s| {
         let v = &mut s.visuals;

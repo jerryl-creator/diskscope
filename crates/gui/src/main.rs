@@ -150,15 +150,27 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
             report::set_state(&format!("ok:{renderer:?}"));
             theme::install(&cc.egui_ctx);
             let saved = settings::Settings::load();
-            let name = s.theme.or(saved.theme).unwrap_or(
-                if cc.egui_ctx.system_theme() == Some(egui::Theme::Light) {
-                    theme::ThemeName::Paper
-                } else {
-                    theme::ThemeName::Aurora
-                },
-            );
-            theme::apply(&cc.egui_ctx, name);
+            if let Some(c) = saved.accent.as_deref().and_then(theme::from_hex) {
+                theme::set_accent(&cc.egui_ctx, Some(c));
+            }
+            if let Some(z) = saved.zoom.as_deref().and_then(|z| z.parse::<f32>().ok()) {
+                cc.egui_ctx.set_zoom_factor(z.clamp(ZOOM_MIN, ZOOM_MAX));
+            }
             let mut app = App::new(s.root);
+            app.zoom_seen = cc.egui_ctx.zoom_factor();
+            app.theme_dark = saved.theme_dark.filter(|t| t.palette().dark).unwrap_or(theme::ThemeName::Aurora);
+            app.theme_light = saved.theme_light.filter(|t| !t.palette().dark).unwrap_or(theme::ThemeName::Paper);
+            // First run (nothing saved) follows the system; --theme wins for this run.
+            app.follow_system = s.theme.is_none()
+                && match saved.follow_system.as_deref() {
+                    Some(v) => v == "on",
+                    None => saved.theme.is_none(),
+                };
+            if app.follow_system {
+                app.sync_system_theme(&cc.egui_ctx);
+            } else {
+                theme::apply(&cc.egui_ctx, s.theme.or(saved.theme).unwrap_or(theme::ThemeName::Aurora));
+            }
             app.sidebar = match saved.sidebar.as_deref() {
                 Some("full") => Sidebar::Full,
                 Some("top") => Sidebar::Top,
@@ -199,6 +211,7 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
                 Some("lost") => app.recovery.page = recovery::Page::Lost,
                 Some("files") => app.recovery.page = recovery::Page::Files,
                 Some("report") => app.recovery.page = recovery::Page::Report,
+                Some("appearance") => app.appearance_open = true,
                 _ => {}
             }
             if s.tab == Tab::Partitions && app.disk_sel == 0 {
@@ -301,6 +314,14 @@ struct App {
     cleanup_open: bool,
     cleanup_checked: BTreeSet<usize>,
     appearance_open: bool,
+    /// Switch between `theme_dark` and `theme_light` with the system mode.
+    follow_system: bool,
+    theme_dark: theme::ThemeName,
+    theme_light: theme::ThemeName,
+    /// System mode last applied, to notice when it changes.
+    system_seen: Option<egui::Theme>,
+    /// Zoom factor last saved (Ctrl + / Ctrl - / Ctrl 0 change it).
+    zoom_seen: f32,
     /// When the pointer started resting on the rail (for the open delay).
     rail_hover_since: Option<Instant>,
     /// Bumped whenever the tree changes (new scan, item trashed).
@@ -325,6 +346,10 @@ struct App {
     test_page: TestPage,
     checks: checks::ChecksUi,
 }
+
+/// Zoom range for the Appearance dialog and saved settings.
+const ZOOM_MIN: f32 = 0.6;
+const ZOOM_MAX: f32 = 2.5;
 
 impl App {
     fn new(root: Option<PathBuf>) -> Self {
@@ -353,6 +378,11 @@ impl App {
             cleanup_open: false,
             cleanup_checked: BTreeSet::new(),
             appearance_open: false,
+            follow_system: false,
+            theme_dark: theme::ThemeName::Aurora,
+            theme_light: theme::ThemeName::Paper,
+            system_seen: None,
+            zoom_seen: 1.0,
             rail_hover_since: None,
             tree_gen: 0,
             scan_fast: false,
@@ -618,6 +648,8 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.poll();
         self.persist();
+        self.sync_system_theme(ui.ctx());
+        self.save_zoom(ui.ctx());
         let busy = self.running.is_some()
             || self.health_pending > 0
             || self.surface.as_ref().is_some_and(|s| !s.is_finished())
@@ -767,7 +799,7 @@ impl App {
 
     /// Icon rail that slides open over the page while hovered.
     fn nav_rail(&mut self, ctx: &egui::Context, panel: egui::Rect) {
-        let p = theme::current().palette();
+        let p = theme::palette();
         // Debug builds: DISKSCOPE_RAIL_OPEN=1 keeps it open (for screenshots).
         let forced = cfg!(debug_assertions) && std::env::var_os("DISKSCOPE_RAIL_OPEN").is_some();
         let open_target = forced || self.rail_hover_since.is_some_and(|t| t.elapsed() >= RAIL_DELAY);
@@ -1043,7 +1075,7 @@ impl App {
 
     /// Dropping a folder (or a file: its folder) onto the window scans it.
     fn drag_and_drop(&mut self, ctx: &egui::Context) {
-        let p = theme::current().palette();
+        let p = theme::palette();
         if ctx.input(|i| !i.raw.hovered_files.is_empty()) {
             egui::Area::new(egui::Id::unique("drop"))
                 .order(egui::Order::Foreground)
@@ -1068,6 +1100,32 @@ impl App {
         }
     }
 
+    /// While following the system, switches theme when its mode changes.
+    fn sync_system_theme(&mut self, ctx: &egui::Context) {
+        if !self.follow_system {
+            return;
+        }
+        let sys = ctx.system_theme();
+        if self.system_seen == sys && self.system_seen.is_some() {
+            return;
+        }
+        self.system_seen = sys;
+        let t = if sys == Some(egui::Theme::Light) { self.theme_light } else { self.theme_dark };
+        if t != theme::current() || sys.is_none() {
+            theme::apply(ctx, t);
+        }
+    }
+
+    /// Saves the zoom factor once it changes (keyboard shortcuts or dialog).
+    fn save_zoom(&mut self, ctx: &egui::Context) {
+        let z = ctx.zoom_factor();
+        if (z - self.zoom_seen).abs() > 0.001 {
+            self.zoom_seen = z;
+            self.settings.zoom = Some(format!("{z:.2}"));
+            self.settings.save();
+        }
+    }
+
     /// Theme, sidebar style, density and details panel. Saved on change.
     fn appearance(&mut self, ctx: &egui::Context) {
         if !self.appearance_open {
@@ -1087,10 +1145,63 @@ impl App {
                 ui.heading("Appearance");
             });
             ui.add_space(8.0);
-            ui.label(RichText::new("Theme").strong());
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Theme").strong());
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.checkbox(&mut self.follow_system, "Match system light/dark mode").changed() {
+                        if self.follow_system {
+                            let t = theme::current();
+                            if t.palette().dark {
+                                self.theme_dark = t;
+                            } else {
+                                self.theme_light = t;
+                            }
+                            self.system_seen = None;
+                            self.sync_system_theme(ui.ctx());
+                        }
+                        changed = true;
+                    }
+                });
+            });
+            if self.follow_system {
+                ui.label(
+                    RichText::new(format!(
+                        "Dark mode uses {}, light mode uses {}. Pick one dark and one light theme.",
+                        self.theme_dark.label(),
+                        self.theme_light.label()
+                    ))
+                    .small()
+                    .color(p.weak),
+                );
+            }
             egui::Grid::new("themes").spacing([10.0, 10.0]).show(ui, |ui| {
                 for (k, t) in theme::ThemeName::ALL.iter().enumerate() {
-                    if theme_card(ui, *t, *t == theme::current()).clicked() {
+                    let selected = if self.follow_system {
+                        *t == self.theme_dark || *t == self.theme_light
+                    } else {
+                        *t == theme::current()
+                    };
+                    // While following the system, mark which theme serves which mode.
+                    let mode = if !self.follow_system {
+                        None
+                    } else if *t == self.theme_dark {
+                        Some(icons::MOON)
+                    } else if *t == self.theme_light {
+                        Some(icons::SUN)
+                    } else {
+                        None
+                    };
+                    let card = theme_card(ui, *t, selected, mode);
+                    if card.clicked() {
+                        if self.follow_system {
+                            if t.palette().dark {
+                                self.theme_dark = *t;
+                            } else {
+                                self.theme_light = *t;
+                            }
+                            // Show it now; the system mode takes over when it next changes.
+                            self.system_seen = ui.ctx().system_theme();
+                        }
                         theme::apply(ui.ctx(), *t);
                         self.settings.theme = Some(*t);
                         changed = true;
@@ -1122,6 +1233,46 @@ impl App {
                     }
                 });
                 ui.end_row();
+                ui.label(RichText::new("Accent").strong());
+                ui.horizontal(|ui| {
+                    let now = theme::accent();
+                    if ui.selectable_label(now.is_none(), "Theme colour").clicked() {
+                        theme::set_accent(ui.ctx(), None);
+                        changed = true;
+                    }
+                    for c in theme::ACCENTS {
+                        if accent_swatch(ui, c, now == Some(c)).clicked() {
+                            theme::set_accent(ui.ctx(), Some(c));
+                            changed = true;
+                        }
+                    }
+                    let mut custom = now.unwrap_or(p.accent);
+                    if ui.color_edit_button_srgba(&mut custom).on_hover_text("Any colour").changed() {
+                        theme::set_accent(ui.ctx(), Some(custom));
+                        changed = true;
+                    }
+                });
+                ui.end_row();
+                ui.label(RichText::new("Text size").strong());
+                ui.horizontal(|ui| {
+                    let z = ui.ctx().zoom_factor();
+                    let mut set = None;
+                    if ui.add_enabled(z > ZOOM_MIN + 0.01, egui::Button::new(RichText::new(icons::MINUS))).clicked() {
+                        set = Some(z - 0.1);
+                    }
+                    ui.label(RichText::new(format!("{:.0}%", z * 100.0)).monospace());
+                    if ui.add_enabled(z < ZOOM_MAX - 0.01, egui::Button::new(RichText::new(icons::PLUS))).clicked() {
+                        set = Some(z + 0.1);
+                    }
+                    if ui.add_enabled((z - 1.0).abs() > 0.001, egui::Button::new("Reset")).clicked() {
+                        set = Some(1.0);
+                    }
+                    ui.label(RichText::new("Ctrl + / Ctrl − / Ctrl 0").small().color(p.weak));
+                    if let Some(z) = set {
+                        ui.ctx().set_zoom_factor(((z * 10.0).round() / 10.0).clamp(ZOOM_MIN, ZOOM_MAX));
+                    }
+                });
+                ui.end_row();
                 ui.label(RichText::new("Usage").strong());
                 if ui.checkbox(&mut self.details, "Details panel beside the treemap").changed() {
                     changed = true;
@@ -1143,6 +1294,10 @@ impl App {
             }.into());
             self.settings.density = Some(if theme::compact() { "compact" } else { "comfortable" }.into());
             self.settings.details = Some(if self.details { "on" } else { "off" }.into());
+            self.settings.follow_system = Some(if self.follow_system { "on" } else { "off" }.into());
+            self.settings.theme_dark = Some(self.theme_dark);
+            self.settings.theme_light = Some(self.theme_light);
+            self.settings.accent = theme::accent().map(theme::to_hex);
             self.settings.save();
         }
         if close {
@@ -2128,8 +2283,22 @@ fn home_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
+/// A round colour choice for the accent row.
+fn accent_swatch(ui: &mut egui::Ui, c: Color32, selected: bool) -> egui::Response {
+    let p = pal(ui);
+    let (rect, resp) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::click());
+    let painter = ui.painter();
+    painter.circle_filled(rect.center(), 9.0, c);
+    if selected {
+        painter.circle_stroke(rect.center(), 11.0, egui::Stroke::new(2.0, p.text));
+    } else if resp.hovered() {
+        painter.circle_stroke(rect.center(), 11.0, egui::Stroke::new(1.0, p.weak));
+    }
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
 /// A small preview card of a theme for the Appearance dialog.
-fn theme_card(ui: &mut egui::Ui, t: theme::ThemeName, selected: bool) -> egui::Response {
+fn theme_card(ui: &mut egui::Ui, t: theme::ThemeName, selected: bool, mode: Option<&str>) -> egui::Response {
     let p = pal(ui);
     let tp = t.palette();
     let (rect, resp) = ui.allocate_exact_size(vec2(126.0, 78.0), Sense::click());
@@ -2163,5 +2332,14 @@ fn theme_card(ui: &mut egui::Ui, t: theme::ThemeName, selected: bool) -> egui::R
         FontId::proportional(13.0),
         if selected { p.accent } else { p.text },
     );
+    if let Some(icon) = mode {
+        painter.text(
+            egui::pos2(rect.right() - 2.0, preview.bottom() + 12.0),
+            Align2::RIGHT_CENTER,
+            icon,
+            FontId::proportional(14.0),
+            p.accent,
+        );
+    }
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }

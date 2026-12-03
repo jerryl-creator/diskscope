@@ -1,5 +1,6 @@
 mod app;
 mod checks;
+mod look;
 mod parts;
 mod rescue;
 mod ui;
@@ -15,6 +16,10 @@ USAGE:
     diskscope [PATH]      browse disk usage of PATH (default: current folder)
     diskscope --selftest  try every feature on this machine and save a report
                           (disks are only read; run as root / Administrator)
+
+OPTIONS:
+    --theme NAME          terminal, dark, light, high-contrast or no-color
+                          (for this run; Ctrl+T in the app cycles and saves it)
 
 Press ? inside the app for keys. SMART and surface scans need root / Administrator.";
 
@@ -41,8 +46,16 @@ fn selftest() -> anyhow::Result<()> {
 
 fn main() -> anyhow::Result<()> {
     let mut root = None;
-    for arg in std::env::args().skip(1) {
+    let mut look = None;
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
         match arg.as_str() {
+            "--theme" => {
+                let v = args.next().unwrap_or_default();
+                look = Some(look::Look::parse(&v).ok_or_else(|| {
+                    anyhow::anyhow!("unknown theme {v:?}: use terminal, dark, light, high-contrast or no-color")
+                })?);
+            }
             "-h" | "--help" => {
                 println!("{USAGE}");
                 return Ok(());
@@ -63,11 +76,15 @@ fn main() -> anyhow::Result<()> {
     };
 
     let mut app = app::App::new(root);
+    app.look = look.unwrap_or_else(look::load);
     let mut terminal = ratatui::init();
     let result = (|| -> anyhow::Result<()> {
         while !app.quit {
             app.tick();
-            terminal.draw(|f| ui::draw(f, &app))?;
+            terminal.draw(|f| {
+                ui::draw(f, &app);
+                app.look.paint(f.buffer_mut());
+            })?;
             if event::poll(Duration::from_millis(100))?
                 && let Event::Key(k) = event::read()?
                     && k.kind == KeyEventKind::Press {
