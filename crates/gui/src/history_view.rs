@@ -105,9 +105,14 @@ pub fn view(ui: &mut egui::Ui, st: &mut HistoryUi, disk: &Disk) {
     ui.add_space(12.0);
     card(ui, |ui| {
         ui.label(RichText::new("Latest readings").strong());
+        // The charted value gets its own column unless it is already one.
+        let extra = metric != Metric::Temperature;
         egui::Grid::new("history-rows").striped(true).num_columns(5).spacing([24.0, 6.0]).show(ui, |ui| {
-            for h in ["When (UTC)", "Status", "Temperature", "Power-on hours", metric.label()] {
+            for h in ["When (UTC)", "Status", "Temperature", "Power-on hours"] {
                 ui.label(RichText::new(h).color(p.weak));
+            }
+            if extra {
+                ui.label(RichText::new(metric.label()).color(p.weak));
             }
             ui.end_row();
             for s in samples.iter().rev().take(8) {
@@ -116,7 +121,9 @@ pub fn view(ui: &mut egui::Ui, st: &mut HistoryUi, disk: &Disk) {
                 ui.colored_label(c, s.status.label());
                 ui.label(s.temp.map_or("-".into(), |t| format!("{t} °C")));
                 ui.label(s.hours.map_or("-".into(), |h| h.to_string()));
-                ui.label(metric.value(s).map_or("-".into(), |v| metric.format(v)));
+                if extra {
+                    ui.label(metric.value(s).map_or("-".into(), |v| metric.format(v)));
+                }
                 ui.end_row();
             }
         });
