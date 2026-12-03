@@ -1,5 +1,6 @@
 #!/bin/sh
-# Builds diskscope and installs it for the current user (no sudo):
+# Builds diskscope (or, in a release download, uses the included
+# binaries) and installs it for the current user (no sudo):
 #   ~/.local/bin/{diskscope,diskscope-gui}, icon and menu entries.
 # Uninstall: sh packaging/install-linux.sh --uninstall
 set -eu
@@ -11,9 +12,14 @@ ICON="$HOME/.local/share/icons/hicolor/scalable/apps/diskscope.svg"
 if [ "${1:-}" = "--uninstall" ]; then
     rm -f "$BIN/diskscope" "$BIN/diskscope-gui" "$APPS/diskscope.desktop" "$APPS/diskscope-tui.desktop" "$ICON"
 else
-    cargo build --release
-    install -Dm755 target/release/diskscope "$BIN/diskscope"
-    install -Dm755 target/release/diskscope-gui "$BIN/diskscope-gui"
+    if [ -f Cargo.toml ]; then
+        cargo build --release
+        FROM=target/release
+    else
+        FROM=.
+    fi
+    install -Dm755 "$FROM/diskscope" "$BIN/diskscope"
+    install -Dm755 "$FROM/diskscope-gui" "$BIN/diskscope-gui"
     install -Dm644 packaging/diskscope.svg "$ICON"
     install -Dm644 packaging/diskscope.desktop "$APPS/diskscope.desktop"
     install -Dm644 packaging/diskscope-tui.desktop "$APPS/diskscope-tui.desktop"

@@ -1,5 +1,8 @@
 # diskscope
 
+[![CI](https://github.com/jerryl-creator/diskscope/actions/workflows/ci.yml/badge.svg)](https://github.com/jerryl-creator/diskscope/actions/workflows/ci.yml)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
+
 Minimal disk analyzer for **Linux and Windows**, written in Rust.
 One core library, two front ends:
 
@@ -7,6 +10,25 @@ One core library, two front ends:
 |-----------------|-----------------------------------------|
 | `diskscope`     | terminal UI (ratatui), keyboard-driven  |
 | `diskscope-gui` | desktop app (egui): Overview home, treemap of usage, 11 themes |
+
+## Download
+
+Prebuilt binaries are on the
+[Releases](https://github.com/jerryl-creator/diskscope/releases) page:
+
+- **Windows:** `diskscope-<ver>-windows-x64.zip`. Unzip and run
+  `install.cmd` (per-user, no admin needed), or run the `.exe` files directly.
+- **Linux:** `diskscope-<ver>-linux-x64.tar.gz`. Unpack and run
+  `sh packaging/install-linux.sh`.
+
+`SHA256SUMS.txt` lists the checksums. To build from source, see
+[Build & run](#build--run).
+
+> **Read this first.** diskscope can rewrite partition tables and fill a
+> drive with test data. Every such action is a dry run first and is guarded
+> (see [Safety](#safety)), but no tool replaces a backup. If a drive holds
+> data you cannot lose and it is failing, **image it first** (Recovery →
+> Image) and work on the image.
 
 ## Features
 
@@ -123,7 +145,7 @@ Every operation that writes is a two-step **dry run → confirm**:
 ```bash
 cargo build --release
 ./target/release/diskscope [PATH]
-./target/release/diskscope-gui [PATH] [--tab overview|usage|health|surface|partitions]
+./target/release/diskscope-gui [PATH] [--tab overview|usage|health|tests|partitions|recovery|…]
                               [--image FILE] [--theme aurora|midnight|ocean|…] [--renderer glow|wgpu]
 ```
 
@@ -154,8 +176,14 @@ sidebar / top tabs, comfortable or compact, details panel on/off.
 Settings (theme, layout, Usage view mode, last folder) are saved as soon as they
 change in `~/.config/diskscope/settings` or `%APPDATA%\diskscope\settings`.
 
-SMART and the surface scan need raw disk access:
-`sudo ./target/release/diskscope` on Linux, *Run as administrator* on Windows.
+SMART, drive info, the storage map, the surface scan and the recovery
+tools need raw disk access: *Run as administrator* on Windows; on Linux,
+`sudo ~/.local/bin/diskscope` for the TUI and, for the GUI, keep the
+display variables so it can open a window:
+
+```bash
+sudo --preserve-env=WAYLAND_DISPLAY,XDG_RUNTIME_DIR,DISPLAY,XAUTHORITY ~/.local/bin/diskscope-gui
+```
 
 Windows cross-build from Linux: `rustup target add x86_64-pc-windows-gnu`
 and then `cargo build --release --target x86_64-pc-windows-gnu`. This needs
@@ -196,17 +224,32 @@ truncate -s 2G practice.img          # sparse, uses no space
 ./target/release/diskscope-gui --tab partitions --image practice.img
 ```
 
+## Tests
+
+```bash
+cargo test --workspace                        # unit and integration tests
+cargo clippy --workspace --all-targets -- -D warnings
+```
+
+The tests build small disk images in `target/ptest` and never touch real
+disks. `crates/core/src/fuzz.rs` feeds random and corrupted bytes to every
+parser that reads from a disk (NTFS, partition tables, filesystem headers,
+drive identify data, imaging maps, backups) and fails on any panic; set
+`DISKSCOPE_FUZZ_SEED=<n>` to try other inputs. CI runs everything on Linux
+and Windows; pushing a `v*` tag builds and publishes a release.
+
 ## Layout
 
 ```
 crates/core   scan, drives, smart, surface, prealloc, trash, units (+ win.rs FFI)
               identity, fsprobe, layout, imaging, lost, recover, report,
-              assistant, bench, verify, rawio (shared raw I/O), task
+              assistant, bench, verify, selftest, rawio (shared raw I/O),
+              task, fuzz.rs (robustness tests)
               partition/  mod.rs (model, ops, editor), io.rs (read/write,
                           backup, restore), safety.rs (blockers), tests.rs
 crates/tui    app.rs (state/keys), parts.rs (partitions tab), rescue.rs
-              (recovery tab), ui.rs (drawing)
-crates/gui    main.rs, parts.rs (partitions view), recovery.rs, info.rs, theme.rs (palette, fonts),
+              (recovery tab), checks.rs (speed, verify), ui.rs (drawing)
+crates/gui    main.rs, parts.rs (partitions view), recovery.rs, info.rs, checks.rs, theme.rs (palette, fonts),
               widgets.rs (layout bar, ring), icons.rs + assets/ (Phosphor, MIT)
 ```
 
@@ -215,3 +258,12 @@ crates/gui    main.rs, parts.rs (partitions view), recovery.rs, info.rs, theme.r
 - Bad-sector remapping (write to weak sectors so the drive remaps them).
 - File recovery for FAT, exFAT and ext4 (NTFS only for now).
 - Filesystem-aware grow (resize2fs / NTFS extend) after growing a partition.
+
+## License
+
+Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE),
+at your option. The bundled Phosphor icon font is MIT licensed.
+
+Unless you explicitly state otherwise, any contribution you submit for
+inclusion in this project shall be dual licensed as above, without any
+additional terms or conditions.

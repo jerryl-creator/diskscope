@@ -9,7 +9,7 @@ OUT=target/dist/diskscope-$VERSION-windows-x64
 rm -rf "$OUT" "$OUT.zip"
 mkdir -p "$OUT"
 cp target/x86_64-pc-windows-gnu/release/diskscope-gui.exe target/x86_64-pc-windows-gnu/release/diskscope.exe "$OUT/"
-cp packaging/windows/install.cmd packaging/windows/uninstall.ps1 "$OUT/"
+cp packaging/windows/install.cmd packaging/windows/uninstall.ps1 LICENSE-MIT LICENSE-APACHE "$OUT/"
 sed "s/__VERSION__/$VERSION/" packaging/windows/install.ps1 > "$OUT/install.ps1"
 sed "s/__VERSION__/$VERSION/" packaging/windows/README.txt | sed 's/$/\r/' > "$OUT/README.txt"
 (cd target/dist && python3 -m zipfile -c "diskscope-$VERSION-windows-x64.zip" "diskscope-$VERSION-windows-x64/")

@@ -38,7 +38,8 @@ BEGIN
   END
 END
 "#,
-        icon = icon.display().to_string().replace('\\', "/"),
+        // Native Windows canonicalize() gives a \\?\ path, which rc.exe rejects.
+        icon = icon.display().to_string().trim_start_matches(r"\\?\").replace('\\', "/"),
     );
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("diskscope.rc");
     std::fs::write(&out, rc).unwrap();
