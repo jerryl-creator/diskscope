@@ -17,7 +17,7 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Check the tag matches Cargo.toml
         id: v
         run: |
@@ -29,7 +29,7 @@ jobs:
     needs: version
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-gnu
@@ -38,7 +38,7 @@ jobs:
         run: cargo test --workspace
       - name: Windows zip
         run: sh packaging/make-windows-zip.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows
           path: target/dist/*.zip
@@ -58,7 +58,7 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y curl ca-certificates build-essential git
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - name: Test
         run: cargo test --workspace
@@ -79,7 +79,7 @@ jobs:
           cp target/release/diskscope target/release/diskscope-gui README.md LICENSE-MIT LICENSE-APACHE "target/dist/$OUT/"
           cp packaging/install-linux.sh packaging/diskscope.svg packaging/diskscope.desktop packaging/diskscope-tui.desktop "target/dist/$OUT/packaging/"
           tar -C target/dist -czf "target/dist/$OUT.tar.gz" "$OUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux
           path: target/dist/*.tar.gz
@@ -88,13 +88,13 @@ jobs:
     needs: [windows, linux]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
       - name: Checksums
         run: cd dist && sha256sum *.zip *.tar.gz > SHA256SUMS.txt
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           files: |
