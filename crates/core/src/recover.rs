@@ -25,6 +25,32 @@ use std::path::{Path, PathBuf};
 pub mod carve;
 mod fat;
 
+/// Seconds since 1970 for a calendar date and time (UTC; Howard Hinnant's
+/// days-from-civil).
+pub(crate) fn unix_time(y: i64, m: i64, d: i64, h: i64, mi: i64, s: i64) -> i64 {
+    let y2 = if m <= 2 { y - 1 } else { y };
+    let era = y2.div_euclid(400);
+    let yoe = y2 - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    (era * 146_097 + doe - 719_468) * 86_400 + h * 3600 + mi * 60 + s
+}
+
+/// Calendar date and time (UTC) of `t` seconds since 1970.
+pub(crate) fn civil(t: i64) -> (i64, i64, i64, i64, i64, i64) {
+    let (days, secs) = (t.div_euclid(86_400), t.rem_euclid(86_400));
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    (y, m, d, secs / 3600, secs / 60 % 60, secs % 60)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Condition {
     /// All data is still where the record says.
@@ -276,6 +302,57 @@ pub fn list(vol: &(impl Volume + ?Sized), progress: impl FnMut(u64, u64) -> bool
     }
 }
 
+/// Which parts of a volume are in use by existing files (and metadata),
+/// so a search by content can look only at free space.
+#[derive(Debug, Clone)]
+pub struct Used {
+    /// Byte offset of the first cluster the map covers; everything before
+    /// it (boot sectors, FATs) counts as used.
+    start: u64,
+    cluster: u64,
+    /// One bit per cluster from `start`.
+    bits: Vec<u8>,
+}
+
+impl Used {
+    pub fn is_used(&self, off: u64) -> bool {
+        if off < self.start {
+            return true;
+        }
+        let i = (off - self.start) / self.cluster;
+        self.bits.get((i / 8) as usize).is_some_and(|b| b & (1 << (i % 8)) != 0)
+    }
+    /// Whether every sector in [off, off + len) is in use.
+    pub fn all_used(&self, off: u64, len: u64) -> bool {
+        let mut p = off;
+        while p < off + len {
+            if !self.is_used(p) {
+                return false;
+            }
+            p += self.cluster.clamp(1, 512);
+        }
+        true
+    }
+    /// Bytes in use, for the summary.
+    pub fn used_bytes(&self) -> u64 {
+        self.start + self.bits.iter().map(|b| b.count_ones() as u64).sum::<u64>() * self.cluster
+    }
+}
+
+/// The used-space map of an NTFS, FAT or exFAT volume.
+pub fn used_space(vol: &(impl Volume + ?Sized)) -> io::Result<Used> {
+    match fsprobe::probe(vol, 0).map(|p| p.fs) {
+        Some(Fs::Fat12 | Fs::Fat16 | Fs::Fat32) => fat::used_fat(vol),
+        Some(Fs::ExFat) => fat::used_exfat(vol),
+        Some(Fs::Ntfs) => {
+            let (b, recs) = read_records(vol, &[])?;
+            let bits = ntfs_bitmap(vol, &b, &recs).ok_or_else(|| ntfs::bad("the volume bitmap could not be read"))?;
+            Ok(Used { start: 0, cluster: b.cluster, bits })
+        }
+        _ => Err(io::Error::new(io::ErrorKind::Unsupported, "no NTFS, FAT or exFAT filesystem here")),
+    }
+}
+
 /// Filesystems file recovery can read.
 pub fn supported(fs: Fs) -> bool {
     matches!(fs, Fs::Ntfs | Fs::Fat12 | Fs::Fat16 | Fs::Fat32 | Fs::ExFat)
@@ -308,6 +385,12 @@ fn list_ntfs(vol: &(impl Volume + ?Sized), mut progress: impl FnMut(u64, u64) ->
 /// The self-test uses it: on a busy system drive Windows reuses a freed
 /// record within seconds, faster than a full scan reaches it.
 pub fn list_records(vol: &(impl Volume + ?Sized), records: &[u64]) -> io::Result<Listing> {
+    let (b, recs) = read_records(vol, records)?;
+    Ok(build_ntfs(vol, &b, &recs))
+}
+
+/// Boot geometry and the given MFT records (plus record 6, $Bitmap).
+fn read_records(vol: &(impl Volume + ?Sized), records: &[u64]) -> io::Result<(ntfs::Boot, Vec<Rec>)> {
     let mut boot = [0u8; 512];
     vol.read_at(0, &mut boot)?;
     let b = ntfs::parse_boot(&boot)?;
@@ -340,14 +423,22 @@ pub fn list_records(vol: &(impl Volume + ?Sized), records: &[u64]) -> io::Result
             parse_record(&mut rec, n, b.sector, &mut recs);
         }
     }
-    Ok(build_ntfs(vol, &b, &recs))
+    Ok((b, recs))
 }
 
 /// The listing from parsed records: rates deleted files against the bitmap.
 fn build_ntfs(vol: &(impl Volume + ?Sized), b: &ntfs::Boot, recs: &[Rec]) -> Listing {
-    // Volume bitmap ($Bitmap, record 6): which clusters are in use.
     let mut note = None;
-    let bitmap = recs.get(6).map(|r| assemble(r, b.cluster)).and_then(|(size, data, _)| match data {
+    let bitmap = ntfs_bitmap(vol, b, recs);
+    if bitmap.is_none() {
+        note = Some("The volume bitmap could not be read, so it is unknown whether deleted files were overwritten.".into());
+    }
+    build_items(b, recs, bitmap, note)
+}
+
+/// Volume bitmap ($Bitmap, record 6): which clusters are in use.
+fn ntfs_bitmap(vol: &(impl Volume + ?Sized), b: &ntfs::Boot, recs: &[Rec]) -> Option<Vec<u8>> {
+    recs.get(6).map(|r| assemble(r, b.cluster)).and_then(|(size, data, _)| match data {
         // One bit per cluster: never more than MAX_CLUSTERS / 8 (512 MiB).
         // A larger size means the record is damaged; don't allocate it.
         Data::Runs(_) if size > ntfs::MAX_CLUSTERS / 8 => None,
@@ -371,11 +462,10 @@ fn build_ntfs(vol: &(impl Volume + ?Sized), b: &ntfs::Boot, recs: &[Rec]) -> Lis
         }
         Data::Resident(v) => Some(v),
         Data::Missing => None,
-    });
-    if bitmap.is_none() {
-        note = Some("The volume bitmap could not be read, so it is unknown whether deleted files were overwritten.".into());
-    }
+    })
+}
 
+fn build_items(b: &ntfs::Boot, recs: &[Rec], bitmap: Option<Vec<u8>>, note: Option<String>) -> Listing {
     let mut items = Vec::new();
     for (recno, r) in recs.iter().enumerate() {
         let recno = recno as u64;
@@ -869,6 +959,15 @@ mod tests {
         }
         vol[46 * CLUSTER..47 * CLUSTER].fill(0xAB);
         vol
+    }
+
+    #[test]
+    fn ntfs_used_space_follows_the_bitmap() {
+        let vol = volume();
+        let u = used_space(vol.as_slice()).unwrap();
+        let c = CLUSTER as u64;
+        assert!(!u.is_used(40 * c) && !u.is_used(41 * c), "the deleted report's clusters are free");
+        assert!(u.is_used(44 * c), "cluster 44 was reused");
     }
 
     #[test]

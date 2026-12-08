@@ -33,8 +33,15 @@ code-signed (a certificate costs a yearly fee), so on first start Windows
 SmartScreen may say *Windows protected your PC*. Click **More info → Run
 anyway**. To check that a download is the one built by this repository's
 release workflow, compare its SHA-256 (`certutil -hashfile <file> SHA256`
-in a Command Prompt) with `SHA256SUMS.txt`; the workflow that built it is
-linked from the release page.
+in a Command Prompt) with `SHA256SUMS.txt`.
+
+**Verifying a download.** From 0.4.0 on, every release file carries a
+signed build-provenance attestation: proof that this repository's release
+workflow built it, and from which commit. With the GitHub CLI:
+
+```bash
+gh attestation verify diskscope-0.4.0-windows-x64.zip -R jerryl-creator/diskscope
+```
 
 > **Read this first.** diskscope can rewrite partition tables and fill a
 > drive with test data. Every such action is a dry run first and is guarded

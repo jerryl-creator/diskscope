@@ -13,7 +13,7 @@
 //! file's clusters in the allocation bitmap; name, size, first cluster and
 //! the "stored in one piece" flag stay, so most deleted files are exact.
 
-use super::{Condition, Data, Item, Listing, Run};
+use super::{Condition, Data, Item, Listing, Run, Used};
 use crate::rawio::Volume;
 use std::collections::HashSet;
 use std::io;
@@ -41,14 +41,7 @@ fn dos_time(date: u16, time: u16) -> u32 {
         return 0;
     }
     let (y, m, d) = (1980 + (date >> 9) as i64, ((date >> 5) & 15).clamp(1, 12) as i64, (date & 31).max(1) as i64);
-    // Days from civil (Howard Hinnant's algorithm).
-    let y2 = if m <= 2 { y - 1 } else { y };
-    let era = y2.div_euclid(400);
-    let yoe = y2 - era * 400;
-    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    let days = era * 146_097 + doe - 719_468;
-    let secs = days * 86_400 + (time >> 11) as i64 * 3600 + ((time >> 5) & 63) as i64 * 60 + (time & 31) as i64 * 2;
+    let secs = super::unix_time(y, m, d, (time >> 11) as i64, ((time >> 5) & 63) as i64, (time & 31) as i64 * 2);
     secs.clamp(0, u32::MAX as i64) as u32
 }
 
@@ -331,6 +324,19 @@ pub(super) fn list_fat(vol: &(impl Volume + ?Sized)) -> io::Result<Listing> {
     })
 }
 
+/// Clusters in use according to the FAT (one bit per cluster from 2).
+pub(super) fn used_fat(vol: &(impl Volume + ?Sized)) -> io::Result<Used> {
+    let fat = Fat::open(vol)?;
+    let mut bits = vec![0u8; (fat.max as usize).saturating_sub(1).div_ceil(8)];
+    for c in 2..=fat.max {
+        if fat.in_use(c) {
+            let i = (c - 2) as usize;
+            bits[i / 8] |= 1 << (i % 8);
+        }
+    }
+    Ok(Used { start: fat.data, cluster: fat.cluster, bits })
+}
+
 // ------------------------------------------------------------------ exFAT
 
 struct ExFat {
@@ -392,7 +398,7 @@ impl ExFat {
     }
 }
 
-pub(super) fn list_exfat(vol: &(impl Volume + ?Sized)) -> io::Result<Listing> {
+fn open_exfat(vol: &(impl Volume + ?Sized)) -> io::Result<(ExFat, Vec<u8>)> {
     let mut b = [0u8; 512];
     vol.read_at(0, &mut b)?;
     if &b[3..11] != b"EXFAT   " {
@@ -419,17 +425,31 @@ pub(super) fn list_exfat(vol: &(impl Volume + ?Sized)) -> io::Result<Listing> {
         bm.truncate(len as usize);
         x.bitmap = bm;
     }
+    Ok((x, root))
+}
+
+pub(super) fn list_exfat(vol: &(impl Volume + ?Sized)) -> io::Result<Listing> {
+    let (x, root) = open_exfat(vol)?;
     let mut items = Vec::new();
     let mut seen = HashSet::new();
     exfat_dir(vol, &x, &root, "", 0, false, &mut items, &mut seen);
     let deleted = items.iter().filter(|i: &&Item| i.deleted).count();
     Ok(Listing {
         deleted,
-        cluster,
+        cluster: x.cluster,
         base: x.heap,
         note: x.bitmap.is_empty().then(|| "The allocation bitmap could not be read, so it is unknown whether deleted files were overwritten.".into()),
         items,
     })
+}
+
+/// Clusters in use according to the exFAT allocation bitmap.
+pub(super) fn used_exfat(vol: &(impl Volume + ?Sized)) -> io::Result<Used> {
+    let (x, _) = open_exfat(vol)?;
+    if x.bitmap.is_empty() {
+        return Err(bad("the allocation bitmap could not be read"));
+    }
+    Ok(Used { start: x.heap, cluster: x.cluster, bits: x.bitmap })
 }
 
 #[allow(clippy::too_many_arguments)]

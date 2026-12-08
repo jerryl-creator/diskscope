@@ -521,7 +521,9 @@ impl Rescue {
                             let t = Task::spawn(move |t| {
                                 recover::with_volume(&s2, |vol| {
                                     t.total.store(s2.len, Relaxed);
-                                    recover::carve::search(vol, s2.len, |d, n| {
+                                    // A readable volume: free space only (existing files are skipped).
+                                    let used = if s2.raw { None } else { recover::used_space(vol).ok() };
+                                    recover::carve::search_free(vol, s2.len, used.as_ref(), |d, n| {
                                         t.done.store(d, Relaxed);
                                         *t.note.lock().unwrap() = n.to_string();
                                         !t.cancelled()

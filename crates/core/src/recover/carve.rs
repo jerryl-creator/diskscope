@@ -307,10 +307,18 @@ fn zip(c: &mut Cursor<'_, dyn Volume + '_>, s: u64) -> Option<(u64, &'static str
 
 /// Searches `vol` (of `total` bytes) for files by content. `progress`
 /// gets the bytes searched and files found, and returns false to stop.
-pub fn search(vol: &(impl Volume + ?Sized), total: u64, mut progress: impl FnMut(u64, usize) -> bool) -> io::Result<Listing> {
+pub fn search(vol: &(impl Volume + ?Sized), total: u64, progress: impl FnMut(u64, usize) -> bool) -> io::Result<Listing> {
+    search_free(vol, total, None, progress)
+}
+
+/// Like [`search`], but skips space that `used` marks as belonging to
+/// existing files: much faster on a full drive, and the files that are
+/// still there are not "found" again.
+pub fn search_free(vol: &(impl Volume + ?Sized), total: u64, used: Option<&super::Used>, mut progress: impl FnMut(u64, usize) -> bool) -> io::Result<Listing> {
     let dynvol: &dyn Volume = &DynVol(vol);
     let mut cur = Cursor::new(dynvol, total);
     let mut items: Vec<Item> = Vec::new();
+    let mut names: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     let mut incomplete = 0usize;
     let mut buf = vec![0u8; CHUNK];
     let mut pos = 0u64;
@@ -321,6 +329,10 @@ pub fn search(vol: &(impl Volume + ?Sized), total: u64, mut progress: impl FnMut
             break;
         }
         let n = (CHUNK as u64).min(total - pos) as usize;
+        if used.is_some_and(|u| u.all_used(pos, n as u64)) {
+            pos += n as u64; // all in use by existing files: not even read
+            continue;
+        }
         if vol.read_at(pos, &mut buf[..n]).is_err() {
             pos += n as u64; // unreadable area: go on
             continue;
@@ -328,18 +340,35 @@ pub fn search(vol: &(impl Volume + ?Sized), total: u64, mut progress: impl FnMut
         let mut k = 0usize;
         while k + HEAD <= n {
             let at = pos + k as u64;
-            if at >= skip_to {
+            if at >= skip_to && !used.is_some_and(|u| u.is_used(at)) {
                 let head = &buf[k..k + HEAD];
                 if let Some(kind) = KINDS.iter().find(|kd| (kd.test)(head)) {
                     match (kind.measure)(&mut cur, at).filter(|(len, _)| at + len <= total) {
                         Some((len, ext)) => {
                             let n = items.len() + 1;
+                            // Photos and videos carry their capture time: name
+                            // them by it, so a pile of finds sorts by date.
+                            let taken = match ext {
+                                "jpg" => exif_date(&mut cur, at),
+                                "mp4" | "mov" | "m4a" | "3gp" => movie_date(&mut cur, at, len),
+                                _ => None,
+                            };
+                            let name = match taken {
+                                Some(t) => {
+                                    let (y, mo, d, h, mi, sec) = super::civil(t);
+                                    let base = format!("{y:04}-{mo:02}-{d:02} {h:02}.{mi:02}.{sec:02}");
+                                    let k = names.entry(format!("{base}.{ext}")).or_insert(0usize);
+                                    *k += 1;
+                                    if *k == 1 { format!("{base}.{ext}") } else { format!("{base} ({k}).{ext}") }
+                                }
+                                None => format!("found-{n:06}.{ext}"),
+                            };
                             items.push(Item {
                                 record: n as u64,
-                                name: format!("found-{n:06}.{ext}"),
+                                name,
                                 folder: kind.folder.to_string(),
                                 size: len,
-                                modified: 0,
+                                modified: taken.unwrap_or(0).clamp(0, u32::MAX as i64) as u32,
                                 deleted: true,
                                 condition: Condition::Good,
                                 data: Data::Runs(vec![Run { lcn: Some(at / SECTOR), clusters: len.div_ceil(SECTOR) }]),
@@ -362,9 +391,111 @@ pub fn search(vol: &(impl Volume + ?Sized), total: u64, mut progress: impl FnMut
         base: 0,
         deleted: count,
         note: Some(format!(
-            "Found by content, so names and folders are lost; each file is assumed to be stored in one piece (true for most camera and phone files). {incomplete} more start(s) had no readable end and were left out."
+            "Found by content, so names and folders are lost (photos and videos are named by the time they were taken); each file is assumed to be stored in one piece (true for most camera and phone files).{} {incomplete} more start(s) had no readable end and were left out.",
+            if used.is_some() { " Only free space was searched: files that still exist were skipped." } else { "" }
         )),
     })
+}
+
+/// Plausible capture times only: 1990 to 2100.
+fn plausible(t: i64) -> Option<i64> {
+    (631_152_000..4_102_444_800).contains(&t).then_some(t)
+}
+
+/// "YYYY:MM:DD HH:MM:SS" (EXIF) as Unix seconds.
+fn exif_text(b: &[u8]) -> Option<i64> {
+    let s = std::str::from_utf8(b.get(..19)?).ok()?;
+    let n = |r: std::ops::Range<usize>| s.get(r)?.parse::<i64>().ok();
+    let (y, mo, d, h, mi, sec) = (n(0..4)?, n(5..7)?, n(8..10)?, n(11..13)?, n(14..16)?, n(17..19)?);
+    if !(1..=12).contains(&mo) || !(1..=31).contains(&d) || h > 23 || mi > 59 || sec > 60 {
+        return None;
+    }
+    plausible(super::unix_time(y, mo, d, h, mi, sec))
+}
+
+/// Capture time from a JPEG's EXIF block: DateTimeOriginal, else DateTime.
+fn exif_date(c: &mut Cursor<'_, dyn Volume + '_>, s: u64) -> Option<i64> {
+    // APP segments come first; EXIF is APP1 starting "Exif\0\0".
+    let mut p = s + 2;
+    for _ in 0..16 {
+        if c.byte(p)? != 0xFF {
+            return None;
+        }
+        let m = c.byte(p + 1)?;
+        let len = c.be16(p + 2)?;
+        if m == 0xE1 && c.bytes::<6>(p + 4)? == *b"Exif\0\0" {
+            let n = (len.saturating_sub(8)).min(64 << 10) as usize;
+            let mut t = vec![0u8; n];
+            for (i, b) in t.iter_mut().enumerate() {
+                *b = c.byte(p + 10 + i as u64)?;
+            }
+            return tiff_date(&t);
+        }
+        if !(0xE0..=0xEF).contains(&m) && m != 0xDB && m != 0xFE {
+            return None;
+        }
+        p += 2 + len;
+    }
+    None
+}
+
+/// DateTimeOriginal (Exif IFD 0x9003) or DateTime (IFD0 0x0132) in a TIFF block.
+fn tiff_date(t: &[u8]) -> Option<i64> {
+    let le = match t.get(..2)? {
+        b"II" => true,
+        b"MM" => false,
+        _ => return None,
+    };
+    let u16_ = |o: usize| t.get(o..o + 2).map(|b| if le { u16::from_le_bytes([b[0], b[1]]) } else { u16::from_be_bytes([b[0], b[1]]) });
+    let u32_ = |o: usize| t.get(o..o + 4).map(|b| {
+        let a = [b[0], b[1], b[2], b[3]];
+        if le { u32::from_le_bytes(a) } else { u32::from_be_bytes(a) }
+    });
+    // Entries of the IFD at `off`: (tag, value or offset).
+    let ifd = |off: usize| -> Vec<(u16, u32)> {
+        let n = u16_(off).unwrap_or(0).min(512) as usize;
+        (0..n).filter_map(|i| Some((u16_(off + 2 + i * 12)?, u32_(off + 2 + i * 12 + 8)?))).collect()
+    };
+    let text_at = |o: u32| t.get(o as usize..).and_then(exif_text);
+    let ifd0 = ifd(u32_(4)? as usize);
+    let exif = ifd0.iter().find(|(tag, _)| *tag == 0x8769).map(|&(_, o)| ifd(o as usize)).unwrap_or_default();
+    exif.iter()
+        .find(|(tag, _)| *tag == 0x9003 || *tag == 0x9004)
+        .and_then(|&(_, o)| text_at(o))
+        .or_else(|| ifd0.iter().find(|(tag, _)| *tag == 0x0132).and_then(|&(_, o)| text_at(o)))
+}
+
+/// Creation time from an MP4/MOV movie header (moov → mvhd), stored as
+/// seconds since 1904.
+fn movie_date(c: &mut Cursor<'_, dyn Volume + '_>, s: u64, len: u64) -> Option<i64> {
+    const FROM_1904: i64 = 2_082_844_800;
+    let end = s + len;
+    let mut p = s;
+    while p + 8 <= end {
+        let size = c.be32(p)?;
+        let ty = c.bytes::<4>(p + 4)?;
+        let size = if size == 1 { u64::from_be_bytes(c.bytes::<8>(p + 8)?) } else { size };
+        if size < 8 {
+            return None;
+        }
+        if &ty == b"moov" {
+            let mut q = p + 8;
+            while q + 8 <= p + size {
+                let (n, t) = (c.be32(q)?, c.bytes::<4>(q + 4)?);
+                if &t == b"mvhd" {
+                    let ct = if c.byte(q + 8)? == 1 { u64::from_be_bytes(c.bytes::<8>(q + 12)?) as i64 } else { c.be32(q + 12)? as i64 };
+                    return plausible(ct - FROM_1904);
+                }
+                if n < 8 {
+                    return None;
+                }
+                q += n;
+            }
+            return None;
+        }
+        p += size;
+    }
+    None
 }
 
 /// `dyn Volume` for any volume, so the format readers take one type.
@@ -431,6 +562,105 @@ mod tests {
         f.extend_from_slice(name.as_bytes());
         f.extend_from_slice(b"PK\x05\x06\0\0\0\0\x01\0\x01\0\0\0\0\0\0\0\0\0\0\0");
         f
+    }
+
+    /// A JPEG whose EXIF (APP1) holds DateTimeOriginal, in either byte order.
+    fn jpeg_with_exif(date: &str, le: bool) -> Vec<u8> {
+        let w16 = |v: u16| if le { v.to_le_bytes() } else { v.to_be_bytes() };
+        let w32 = |v: u32| if le { v.to_le_bytes() } else { v.to_be_bytes() };
+        let mut t: Vec<u8> = if le { b"II".to_vec() } else { b"MM".to_vec() };
+        t.extend_from_slice(&w16(42));
+        t.extend_from_slice(&w32(8)); // IFD0 at 8
+        // IFD0: one entry, ExifIFD pointer -> 26
+        t.extend_from_slice(&w16(1));
+        t.extend_from_slice(&w16(0x8769));
+        t.extend_from_slice(&w16(4));
+        t.extend_from_slice(&w32(1));
+        t.extend_from_slice(&w32(26));
+        t.extend_from_slice(&w32(0));
+        // Exif IFD at 26: DateTimeOriginal (ASCII, 20) -> 44
+        t.extend_from_slice(&w16(1));
+        t.extend_from_slice(&w16(0x9003));
+        t.extend_from_slice(&w16(2));
+        t.extend_from_slice(&w32(20));
+        t.extend_from_slice(&w32(44));
+        t.extend_from_slice(&w32(0));
+        t.extend_from_slice(date.as_bytes());
+        t.push(0);
+        let mut app1 = b"Exif\0\0".to_vec();
+        app1.extend_from_slice(&t);
+        let mut f = vec![0xFF, 0xD8, 0xFF, 0xE1];
+        f.extend_from_slice(&((app1.len() + 2) as u16).to_be_bytes());
+        f.extend_from_slice(&app1);
+        f.extend_from_slice(&jpeg_file(5_000)[2..]);
+        f
+    }
+
+    #[test]
+    fn photos_and_videos_are_named_by_capture_time() {
+        let mut img = vec![0u8; 4 << 20];
+        put(&mut img, 0, &jpeg_with_exif("2025:07:14 18:03:22", true));
+        put(&mut img, 512 * 100, &jpeg_with_exif("2025:07:14 18:03:22", false)); // same second
+        let mut mp4 = mp4_file(10_000);
+        // moov's mvhd (v0) with a creation time: 2024-01-02 03:04:05 UTC.
+        let created = (super::super::unix_time(2024, 1, 2, 3, 4, 5) + 2_082_844_800) as u32;
+        let mut moov = Vec::new();
+        moov.extend_from_slice(&28u32.to_be_bytes());
+        moov.extend_from_slice(b"moov");
+        moov.extend_from_slice(&20u32.to_be_bytes());
+        moov.extend_from_slice(b"mvhd\0\0\0\0");
+        moov.extend_from_slice(&created.to_be_bytes());
+        moov.extend_from_slice(&created.to_be_bytes());
+        let cut = mp4.len() - 16; // replace the plain moov
+        mp4.truncate(cut);
+        mp4.extend_from_slice(&moov);
+        put(&mut img, 512 * 300, &mp4);
+        let l = search(img.as_slice(), img.len() as u64, |_, _| true).unwrap();
+        let names: Vec<&str> = l.items.iter().map(|i| i.name.as_str()).collect();
+        assert_eq!(names, ["2025-07-14 18.03.22.jpg", "2025-07-14 18.03.22 (2).jpg", "2024-01-02 03.04.05.mp4"]);
+        assert_eq!(l.items[0].modified as i64, super::super::unix_time(2025, 7, 14, 18, 3, 22));
+    }
+
+    /// On a FAT32 image with one kept and one deleted JPEG, a free-space
+    /// search finds only the deleted one; a full search finds both.
+    #[test]
+    fn free_space_search_skips_existing_files() {
+        use std::process::Command;
+        let ok = |c: &str| Command::new(c).arg("--version").output().is_ok() || Command::new(c).arg("-V").output().is_ok();
+        if !ok("mkfs.fat") || !ok("mcopy") {
+            eprintln!("mkfs.fat / mtools not installed: skipped");
+            return;
+        }
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../target/ptest/carvefree-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let img = dir.join("card.img");
+        std::fs::File::create(&img).unwrap().set_len(64 << 20).unwrap();
+        let run = |c: &str, a: &[&str]| assert!(Command::new(c).args(a).output().unwrap().status.success(), "{c} {a:?}");
+        let p = img.to_str().unwrap();
+        run("mkfs.fat", &["-F", "32", p]);
+        let (keep, gone) = (jpeg_file(150_000), jpeg_file(90_000));
+        std::fs::write(dir.join("keep.jpg"), &keep).unwrap();
+        std::fs::write(dir.join("gone.jpg"), &gone).unwrap();
+        run("mcopy", &["-i", p, dir.join("keep.jpg").to_str().unwrap(), "::/keep.jpg"]);
+        run("mcopy", &["-i", p, dir.join("gone.jpg").to_str().unwrap(), "::/gone.jpg"]);
+        run("mdel", &["-i", p, "::/gone.jpg"]);
+        let vol = std::fs::read(&img).unwrap();
+        let used = crate::recover::used_space(vol.as_slice()).unwrap();
+        let all = search(vol.as_slice(), vol.len() as u64, |_, _| true).unwrap();
+        let free = search_free(vol.as_slice(), vol.len() as u64, Some(&used), |_, _| true).unwrap();
+        assert_eq!(all.items.len(), 2, "full search finds both");
+        assert_eq!(free.items.len(), 1, "free space only: just the deleted one");
+        assert_eq!(read_item(vol.as_slice(), &free, 0, u64::MAX).unwrap().0, gone);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn calendar_round_trip() {
+        for t in [0i64, 631_152_000, 951_782_400, 1_709_646_330, 4_102_444_799] {
+            let (y, m, d, h, mi, s) = super::super::civil(t);
+            assert_eq!(super::super::unix_time(y, m, d, h, mi, s), t, "{t}");
+        }
+        assert_eq!(super::super::civil(951_782_400), (2000, 2, 29, 0, 0, 0));
     }
 
     fn put(img: &mut [u8], at: usize, f: &[u8]) {

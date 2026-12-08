@@ -77,6 +77,8 @@ pub struct RecoveryUi {
     preview: crate::preview_view::PreviewUi,
     /// The running list task is a search by content.
     rec_carving: bool,
+    /// Content search on a readable volume skips space used by existing files.
+    rec_free_only: bool,
 
     rep_path: String,
     rep_job: Option<Arc<Task<PathBuf>>>,
@@ -120,6 +122,7 @@ impl Default for RecoveryUi {
             rec_job: None,
             preview: Default::default(),
             rec_carving: false,
+            rec_free_only: true,
             rec_result: None,
             rec_problems: Vec::new(),
             rep_path: String::new(),
@@ -760,10 +763,12 @@ impl RecoveryUi {
     /// Searches `src` by content in the background.
     fn start_carve(&mut self, src: recover::Source) {
         let s2 = src.clone();
+        let free_only = self.rec_free_only && !src.raw;
         let task = Task::spawn(move |t| {
             recover::with_volume(&s2, |vol| {
                 t.total.store(s2.len, Relaxed);
-                recover::carve::search(vol, s2.len, |d, n| {
+                let used = if free_only { recover::used_space(vol).ok() } else { None };
+                recover::carve::search_free(vol, s2.len, used.as_ref(), |d, n| {
                     t.done.store(d, Relaxed);
                     *t.note.lock().unwrap() = n.to_string();
                     !t.cancelled()
@@ -883,6 +888,9 @@ impl RecoveryUi {
                     }
                 }
             });
+            if sources.get(self.rec_sel).is_some_and(|s| !s.raw) {
+                ui.checkbox(&mut self.rec_free_only, "Search by content: free space only (faster; skips files that still exist)");
+            }
             if sources.get(self.rec_sel).is_some_and(|s| s.raw) {
                 ui.label(RichText::new("This source has no readable filesystem here: use Search by content.").small().color(p.weak));
             }

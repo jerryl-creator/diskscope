@@ -15,6 +15,13 @@ follow [Semantic Versioning](https://semver.org/).
   by their data on a whole disk, partition or image when the filesystem
   is gone. GUI button; TUI `c`.
 - `diskscope-gui --recover-image FILE` opens Recover files on an image.
+- Search by content names photos and videos by the time they were taken
+  (JPEG EXIF, MP4/MOV header), e.g. `2025-07-14 18.03.22.jpg`, and sets
+  that as the recovered file's date.
+- Search by content on a readable NTFS, FAT or exFAT volume looks only at
+  free space: faster, and files that still exist are not "found" again.
+- Releases carry signed build-provenance attestations
+  (`gh attestation verify`).
 - README: the Windows SmartScreen warning and how to check downloads;
   new screenshots (Recover files with a preview, Health history).
 
