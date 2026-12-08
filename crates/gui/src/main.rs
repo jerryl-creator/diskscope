@@ -1932,7 +1932,7 @@ impl App {
         match self.health_page {
             HealthPage::Smart => {}
             HealthPage::History => {
-                history_view::view(ui, &mut self.history, &d);
+                egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| history_view::view(ui, &mut self.history, &d));
                 return;
             }
             HealthPage::Info => {

@@ -269,19 +269,27 @@ impl RecoveryUi {
             ],
         );
         ui.add_space(12.0);
-        match self.page {
-            Page::Assistant => self.assistant(ui, disks, disk_sel, health, trim),
-            Page::Image => {
-                self.image_page(ui, disks);
-                None
-            }
-            Page::Lost => self.lost_page(ui, disks, disk_sel),
-            Page::Files => self.files_page(ui, disks),
-            Page::Report => {
-                self.report_page(ui, disks, health, extras);
-                None
-            }
+        if self.page == Page::Assistant {
+            return self.assistant(ui, disks, disk_sel, health, trim); // scrolls itself
         }
+        // The other pages grow with results (file lists, previews): scroll.
+        egui::ScrollArea::vertical()
+            .id_salt(("recovery-page", self.page as u8))
+            .auto_shrink(false)
+            .show(ui, |ui| match self.page {
+                Page::Image => {
+                    self.image_page(ui, disks);
+                    None
+                }
+                Page::Lost => self.lost_page(ui, disks, disk_sel),
+                Page::Files => self.files_page(ui, disks),
+                Page::Report => {
+                    self.report_page(ui, disks, health, extras);
+                    None
+                }
+                Page::Assistant => None,
+            })
+            .inner
     }
 
     // ------------------------------------------------------------ assistant
