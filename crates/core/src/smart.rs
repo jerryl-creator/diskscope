@@ -546,8 +546,21 @@ mod imp {
 
     /// NVMe Identify: `cns` 1 = controller, 0 = namespace `nsid`.
     pub fn nvme_identify(disk: &Disk, cns: u32, nsid: u32) -> io::Result<Vec<u8>> {
-        // Controller data is an adapter property on some drivers.
-        nvme_query(disk, 50, 1, cns, nsid, 4096).or_else(|e| if cns == 1 { nvme_query(disk, 49, 1, cns, nsid, 4096) } else { Err(e) })
+        // Controller data is an adapter property on some drivers, and some
+        // drivers answer the device query with other data: use the first
+        // answer that is real Identify Controller data.
+        if cns != 1 {
+            return nvme_query(disk, 50, 1, cns, nsid, 4096);
+        }
+        let mut last = None;
+        for property in [50, 49] {
+            match nvme_query(disk, property, 1, cns, nsid, 4096) {
+                Ok(raw) if crate::identity::parse_nvme_controller(&raw).is_some() => return Ok(raw),
+                Ok(raw) => last = Some(Ok(raw)),
+                Err(e) => last = last.or(Some(Err(e))),
+            }
+        }
+        last.unwrap_or_else(|| Err(io::ErrorKind::Unsupported.into()))
     }
 
     /// STORAGE_PROPERTY_QUERY + STORAGE_PROTOCOL_SPECIFIC_DATA.

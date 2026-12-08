@@ -80,6 +80,13 @@ pub fn parse_nvme_controller(b: &[u8]) -> Option<NvmeController> {
     if b.len() < 4096 || b.iter().all(|&x| x == 0) {
         return None;
     }
+    // Some storage drivers (seen with an OEM laptop's driver stack) answer
+    // the query with something that is not Identify Controller data. Real
+    // data has at least one namespace (NN) and a readable model name.
+    let model_ok = b[24..64].iter().all(|&c| (0x20..0x7F).contains(&c)) && b[24..64].iter().filter(|c| c.is_ascii_alphanumeric()).count() >= 3;
+    if u32_le(b, 516) == 0 || !model_ok {
+        return None;
+    }
     let ver = u32_le(b, 80);
     let kelvin = |v: u16| (v > 0).then(|| v as i64 - 273);
     let mdts = b[77];
@@ -331,6 +338,8 @@ pub fn read(disk: &Disk, health: Option<&Health>) -> Identity {
                 if let Some(c) = parse_nvme_controller(&raw) {
                     detailed = true;
                     nvme_sections(disk, &c, &mut id, &mut basics, &mut features, &mut extra);
+                } else {
+                    id.notes.push("The drive's controller details did not come through this storage driver correctly, so they are not shown (common with Intel RST / VMD drivers). SMART is not affected.".into());
                 }
             }
             Err(e) => id.notes.push(format!("Detailed NVMe data unavailable: {e}")),
@@ -394,7 +403,8 @@ fn nvme_sections(disk: &Disk, c: &NvmeController, id: &mut Identity, basics: &mu
     if c.capacity > 0 {
         basics.add("Raw capacity", human(c.capacity.min(u64::MAX as u128) as u64));
     }
-    id.trim = Some(c.dsm);
+    // Windows only sends TRIM to drives that support it.
+    id.trim = Some(c.dsm || id.trim == Some(true));
     features.add("TRIM (Deallocate)", yes(c.dsm));
     features.add("Write Zeroes", yes(c.write_zeroes));
     features.add("Volatile write cache", if c.volatile_cache { "Present" } else { "None" });
@@ -699,6 +709,21 @@ mod tests {
         assert!((c.power_states[0].max_watts - 7.5).abs() < 1e-9);
         assert!(!c.power_states[1].operational);
         assert!(parse_nvme_controller(&[0u8; 4096]).is_none());
+    }
+
+    /// What an OEM laptop's storage driver returned for Identify Controller:
+    /// a vendor of 0x12B0, no namespaces and no readable model. Rejected,
+    /// instead of showing "TRIM: No", "0 W" and friends.
+    #[test]
+    fn nvme_controller_garbage_is_rejected() {
+        let mut b = vec![0u8; 4096];
+        b[0..2].copy_from_slice(&0x12b0u16.to_le_bytes());
+        b[24..64].iter_mut().enumerate().for_each(|(i, x)| *x = (i * 37 % 256) as u8);
+        assert!(parse_nvme_controller(&b).is_none(), "garbage model text");
+        put_str(&mut b, 24, "KINGSTON OM8PCP3512F-AB", 40);
+        assert!(parse_nvme_controller(&b).is_none(), "zero namespaces");
+        b[516] = 1;
+        assert!(parse_nvme_controller(&b).is_some(), "plausible once NN and the model are sane");
     }
 
     #[test]
