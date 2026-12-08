@@ -95,6 +95,11 @@ Screenshots are made from a demo folder and disk image by
     spare and each error counter, and warnings when a counter starts rising
     (reallocated / pending sectors, media errors: back up; CRC errors: check
     the cable), when spare drops, or when wear will run out within two years.
+  - **Automatic checks** – `diskscope --install-health-check` (or the
+    History page, as admin) runs `--check-health` daily: a systemd timer
+    on Linux, a Task Scheduler task on Windows. It saves a reading for
+    every drive and shows a desktop notification when a new problem
+    appears. `--remove-health-check` turns it off.
 - **Tests** tab:
   - **Surface scan** – read-only scan of a whole disk. Each 1 MiB block is
     read uncached and timed, and failed blocks are re-read per sector to
@@ -138,11 +143,16 @@ Screenshots are made from a demo folder and disk image by
   from its backup boot sector. Restoring is queued in the Partitions view,
   with the usual dry run and table backup. The original disk ID is kept so
   Windows boot entries stay valid.
-- **Recover files** – NTFS: lists every file the master file table still
-  describes, deleted or not, and rates each deleted one by checking its
-  clusters against the volume bitmap (good, partly or fully overwritten).
-  Copies the chosen files to a folder on another drive, keeping folders and
-  dates. Works on disks and on images made with Image disk.
+- **Recover files** – NTFS, FAT12/16/32 and exFAT (USB sticks, SD and
+  camera cards): lists every file the filesystem still describes, deleted
+  or not, and rates each deleted one by checking its clusters against the
+  volume bitmap or FAT (good, partly or fully overwritten). On FAT a deleted
+  file is read as one piece from its first cluster (true for most files);
+  the lost first letter comes back from the long name. On exFAT most
+  deleted files are exact. On Windows, unlocked BitLocker drives are read
+  through their drive letter. Copies the chosen files to a folder on
+  another drive, keeping folders and dates. Works on disks and on images
+  made with Image disk.
 - **Report** – one self-contained HTML file with every drive's health,
   SMART attributes, details and storage map, plus this session's scans.
 
@@ -314,7 +324,8 @@ crates/gui    main.rs, parts.rs (partitions view), recovery.rs, info.rs, checks.
 ## Roadmap
 
 - Bad-sector remapping (write to weak sectors so the drive remaps them).
-- File recovery for FAT, exFAT and ext4 (NTFS only for now).
+- File recovery for ext4 (NTFS, FAT and exFAT so far).
+- Recovering files by content (carving) when the filesystem is gone.
 - Filesystem-aware grow (resize2fs / NTFS extend) after growing a partition.
 
 ## Contributing

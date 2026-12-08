@@ -607,7 +607,7 @@ Partitions    n new (on free space)  d delete  g grow  t type  e name
               w write… (dry run first)  o open image  O back  R restore backup
 
 Recovery      a assistant  i drive info  m storage map  d image disk
-              l lost partitions  f recover files (NTFS)  r report
+              l lost partitions  f recover files (NTFS, FAT, exFAT)  r report
               Everything here only reads the disk being rescued.
 
 SMART and surface scans need root / Administrator.";

@@ -6,6 +6,24 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **FAT12/16/32 and exFAT file recovery** (USB sticks, SD and camera
+  cards), next to NTFS: deleted files are found with their long names and
+  rated against the FAT or allocation bitmap; exFAT files marked as one
+  piece come back exactly. Tested on real mkfs.fat / mkfs.exfat images.
+- **Background health checks**: `--check-health` reads every drive,
+  saves the reading and notifies the desktop about new problems;
+  `--install-health-check` / the History page's "Automatic checks" run it
+  daily (systemd timer on Linux, Task Scheduler on Windows).
+- File recovery reads unlocked **BitLocker** volumes on Windows through
+  their drive letter.
+
+### Fixed
+- Windows: raw reads are sector-aligned; the NTFS volume bitmap ("could
+  not be read") and partial-cluster reads failed on real disks.
+- SMART on USB flash drives and other drives without SMART is reported as
+  not supported, not as a failure (the self-test skips it).
+
 ## [0.2.0] - 2026-12-03
 
 ### Added

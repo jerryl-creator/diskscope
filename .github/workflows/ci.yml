@@ -25,6 +25,10 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
+      # Lets the FAT / exFAT recovery tests build real images (they skip without).
+      - name: Filesystem tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y mtools dosfstools exfatprogs
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Tests

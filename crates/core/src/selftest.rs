@@ -280,23 +280,23 @@ fn ntfs_checks(r: &mut Runner, disks: &[Disk]) {
     let t0 = Instant::now();
     let sources = crate::recover::sources(disks);
     if sources.is_empty() {
-        r.add("NTFS volumes", Outcome::Skip, "no NTFS volume found (unmounted ones are only found as admin)", t0);
+        r.add("Recovery volumes", Outcome::Skip, "no NTFS, FAT or exFAT volume found (unmounted ones are only found as admin)", t0);
         return;
     }
-    r.add("NTFS volumes", Outcome::Pass, sources.iter().map(|s| s.label.clone()).collect::<Vec<_>>().join("; "), t0);
+    r.add("Recovery volumes", Outcome::Pass, sources.iter().map(|s| s.label.clone()).collect::<Vec<_>>().join("; "), t0);
     for s in sources.iter().take(3) {
         let t0 = Instant::now();
         match crate::recover::with_volume(s, |v| crate::recover::list(v, |_, _| true)) {
             Ok(l) => {
                 let good = l.items.iter().filter(|i| i.deleted && i.condition == crate::recover::Condition::Good).count();
                 r.add(
-                    format!("NTFS file list {}", s.label),
+                    format!("File list {}", s.label),
                     Outcome::Pass,
                     format!("{} files, {} deleted ({good} rated good){}", l.items.len(), l.deleted, l.note.as_ref().map_or(String::new(), |n| format!("; {n}"))),
                     t0,
                 );
             }
-            Err(e) => r.err(format!("NTFS file list {}", s.label), crate::rawio::denied(e), t0),
+            Err(e) => r.err(format!("File list {}", s.label), crate::rawio::denied(e), t0),
         }
     }
     round_trip(r, &sources);
@@ -309,7 +309,15 @@ fn round_trip(r: &mut Runner, sources: &[crate::recover::Source]) {
     let t0 = Instant::now();
     let tmp = std::env::temp_dir();
     // Prefer the temp folder when it lives on an NTFS volume.
-    let pick = sources.iter().filter_map(|s| Some((s, PathBuf::from(s.mount.clone()?)))).max_by_key(|(_, m)| tmp.starts_with(m) as u8);
+    // Only NTFS (never a FAT USB stick or card the user did not ask about).
+    let is_ntfs = |s: &crate::recover::Source| {
+        crate::recover::with_volume(s, |v| Ok(crate::fsprobe::probe(v, 0).map(|p| p.fs))).ok().flatten() == Some(crate::fsprobe::Fs::Ntfs)
+    };
+    let pick = sources
+        .iter()
+        .filter(|s| is_ntfs(s))
+        .filter_map(|s| Some((s, PathBuf::from(s.mount.clone()?))))
+        .max_by_key(|(_, m)| tmp.starts_with(m) as u8);
     let Some((src, mount)) = pick else {
         r.add(name, Outcome::Skip, "no mounted NTFS volume to write a test file on", t0);
         return;

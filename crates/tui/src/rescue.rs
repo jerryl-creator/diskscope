@@ -320,7 +320,7 @@ impl Rescue {
     fn open_image_sources(&mut self) {
         let path = PathBuf::from(&self.rec_image);
         match recover::sources_in_image(&path) {
-            Ok(v) if v.is_empty() => self.msg = Some((format!("No NTFS volume found in {}", path.display()), true)),
+            Ok(v) if v.is_empty() => self.msg = Some((format!("No NTFS, FAT or exFAT volume found in {}", path.display()), true)),
             Ok(v) => {
                 let list = self.rec_sources.get_or_insert_with(Vec::new);
                 for s in v {
@@ -877,7 +877,7 @@ impl Rescue {
         let src = srcs.get(self.rec_sel);
         let mut out = vec![Line::from(vec![
             Span::from("Volume (←→, g refresh, o image): ").bold(),
-            Span::raw(src.map_or("no NTFS volume found".into(), |s| s.label.clone())),
+            Span::raw(src.map_or("no NTFS, FAT or exFAT volume found".into(), |s| s.label.clone())),
         ])];
         if src.is_some_and(|s| s.ssd) {
             out.push(Line::from("! SSD: with TRIM, deleted files usually read back as zeros.").fg(Color::Yellow));
@@ -887,7 +887,7 @@ impl Rescue {
             return out;
         }
         let Some((_, l)) = self.listing.clone() else {
-            out.push(Line::from(if src.is_some() { "Press ⏎ to read the file list." } else { "No NTFS volume found here (unmounted ones need admin). Press o to open a disk or partition image." }).fg(ACCENT));
+            out.push(Line::from(if src.is_some() { "Press ⏎ to read the file list." } else { "No NTFS, FAT or exFAT volume found here (unmounted ones need admin). Press o to open a disk or partition image." }).fg(ACCENT));
             return out;
         };
         let key = (self.filter.to_lowercase(), self.rec_all, Arc::as_ptr(&l) as usize);

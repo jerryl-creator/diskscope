@@ -723,7 +723,7 @@ impl RecoveryUi {
     fn open_image_sources(&mut self) {
         let path = PathBuf::from(self.rec_image.trim());
         match recover::sources_in_image(&path) {
-            Ok(v) if v.is_empty() => self.list_error = Some(format!("No NTFS volume found in {}", path.display())),
+            Ok(v) if v.is_empty() => self.list_error = Some(format!("No NTFS, FAT or exFAT volume found in {}", path.display())),
             Ok(v) => {
                 let list = self.rec_sources.get_or_insert_with(Vec::new);
                 for s in v {
@@ -754,13 +754,13 @@ impl RecoveryUi {
             ui.add_enabled_ui(!busy, |ui| {
                 ui.horizontal(|ui| {
                     ui.label("Volume");
-                    let label = sources.get(self.rec_sel).map_or("no NTFS volume found".into(), |s| s.label.clone());
+                    let label = sources.get(self.rec_sel).map_or("no NTFS, FAT or exFAT volume found".into(), |s| s.label.clone());
                     egui::ComboBox::from_id_salt("recsrc").width(460.0).selected_text(label).show_ui(ui, |ui| {
                         for (i, s) in sources.iter().enumerate() {
                             ui.selectable_value(&mut self.rec_sel, i, &s.label);
                         }
                     });
-                    if ui.add(theme::icon_button(icons::ARROW_CLOCKWISE, "")).on_hover_text("Look for NTFS volumes again").clicked() {
+                    if ui.add(theme::icon_button(icons::ARROW_CLOCKWISE, "")).on_hover_text("Look for volumes again").clicked() {
                         self.rec_sources = Some(recover::sources(disks));
                     }
                 });

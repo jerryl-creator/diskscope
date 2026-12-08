@@ -22,6 +22,8 @@ use crate::units::human;
 use std::io;
 use std::path::{Path, PathBuf};
 
+mod fat;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Condition {
     /// All data is still where the record says.
@@ -99,6 +101,9 @@ impl Item {
 pub struct Listing {
     pub items: Vec<Item>,
     pub cluster: u64,
+    /// Byte offset where cluster (`Run::lcn`) 0 starts: 0 for NTFS, the
+    /// data area for FAT and exFAT.
+    pub base: u64,
     pub deleted: usize,
     /// Why the bitmap could not be read (conditions are then unknown).
     pub note: Option<String>,
@@ -260,7 +265,22 @@ fn folder_of(recs: &[Rec], mut parent_ref: u64) -> String {
 
 /// Lists the files described by the MFT. `progress(done, total)` returns
 /// false to cancel.
-pub fn list(vol: &(impl Volume + ?Sized), mut progress: impl FnMut(u64, u64) -> bool) -> io::Result<Listing> {
+/// Every file the volume still describes, deleted or not: NTFS, FAT12/16/32
+/// or exFAT, chosen from the boot sector.
+pub fn list(vol: &(impl Volume + ?Sized), progress: impl FnMut(u64, u64) -> bool) -> io::Result<Listing> {
+    match fsprobe::probe(vol, 0).map(|p| p.fs) {
+        Some(Fs::Fat12 | Fs::Fat16 | Fs::Fat32) => fat::list_fat(vol),
+        Some(Fs::ExFat) => fat::list_exfat(vol),
+        _ => list_ntfs(vol, progress),
+    }
+}
+
+/// Filesystems file recovery can read.
+pub fn supported(fs: Fs) -> bool {
+    matches!(fs, Fs::Ntfs | Fs::Fat12 | Fs::Fat16 | Fs::Fat32 | Fs::ExFat)
+}
+
+fn list_ntfs(vol: &(impl Volume + ?Sized), mut progress: impl FnMut(u64, u64) -> bool) -> io::Result<Listing> {
     let mut boot = [0u8; 512];
     vol.read_at(0, &mut boot)?;
     let b = ntfs::parse_boot(&boot)?;
@@ -368,7 +388,7 @@ pub fn list(vol: &(impl Volume + ?Sized), mut progress: impl FnMut(u64, u64) -> 
         });
     }
     let deleted = items.iter().filter(|i| i.deleted).count();
-    Ok(Listing { items, cluster: b.cluster, deleted, note })
+    Ok(Listing { items, cluster: b.cluster, base: 0, deleted, note })
 }
 
 // ------------------------------------------------------------------ recovery
@@ -477,7 +497,7 @@ pub fn recover(
                                 return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
                             }
                             let n = (run_bytes - done).min(buf.len() as u64) as usize;
-                            let src = lcn * c + done;
+                            let src = listing.base + lcn * c + done;
                             // Read whole clusters; keep only what belongs to the file.
                             let whole = (n as u64).div_ceil(c) * c;
                             let chunk = &mut buf[..whole as usize];
@@ -540,9 +560,9 @@ pub fn read_item(vol: &(impl Volume + ?Sized), listing: &Listing, i: usize, max:
                     None => out.resize(out.len() + n, 0),
                     Some(lcn) => {
                         let mut buf = vec![0u8; (n as u64).div_ceil(c) as usize * c as usize];
-                        if vol.read_at(lcn * c, &mut buf).is_err() {
+                        if vol.read_at(listing.base + lcn * c, &mut buf).is_err() {
                             for (k, part) in buf.chunks_mut(c as usize).enumerate() {
-                                if vol.read_at((lcn + k as u64) * c, part).is_err() {
+                                if vol.read_at(listing.base + (lcn + k as u64) * c, part).is_err() {
                                     part.fill(0);
                                     damaged = true;
                                 }
@@ -589,14 +609,15 @@ pub fn with_volume<T>(src: &Source, f: impl FnOnce(&Slice<'_, std::fs::File>) ->
     f(&vol)
 }
 
-/// NTFS partitions on the listed disks. Unmounted partitions are probed,
+/// NTFS, FAT and exFAT partitions on the listed disks. Unmounted partitions are probed,
 /// which needs admin rights; mounted ones are known from the OS.
 pub fn sources(disks: &[Disk]) -> Vec<Source> {
     let mut out = Vec::new();
     for d in disks {
         let file = crate::rawio::open_read(&d.path).ok();
         for p in &d.partitions {
-            let os_ntfs = p.fs.as_deref().is_some_and(|f| matches!(f.to_lowercase().as_str(), "ntfs" | "ntfs3" | "fuseblk"));
+            let os_fs = p.fs.as_deref().map(str::to_lowercase).unwrap_or_default();
+            let os_known = matches!(os_fs.as_str(), "ntfs" | "ntfs3" | "fat" | "fat12" | "fat16" | "fat32" | "vfat" | "exfat");
             let probed = file.as_ref().and_then(|f| fsprobe::probe(f, p.start)).map(|x| x.fs);
             let at = p.mount.as_ref().map_or(String::new(), |m| format!(" ({m})"));
             // Windows: a BitLocker partition that is unlocked and has a
@@ -615,15 +636,17 @@ pub fn sources(disks: &[Disk]) -> Vec<Source> {
                 });
                 continue;
             }
-            let is_ntfs = probed == Some(Fs::Ntfs) || (probed.is_none() && os_ntfs && p.fs.as_deref() != Some("fuseblk"));
-            if !is_ntfs {
-                continue;
-            }
+            // Probed when readable (admin); else what the OS says it is.
+            let fs = match probed {
+                Some(f) if supported(f) => f.label().to_string(),
+                None if os_known => os_fs.to_uppercase().replace("VFAT", "FAT").replace("NTFS3", "NTFS"),
+                _ => continue,
+            };
             out.push(Source {
                 path: d.path.clone(),
                 offset: p.start,
                 len: p.size,
-                label: format!("{}{at} · {} · {}", p.name, human(p.size), d.model),
+                label: format!("{}{at} · {fs} · {} · {}", p.name, human(p.size), d.model),
                 disk: Some(d.name.clone()),
                 ssd: d.rotational == Some(false) || d.bus == crate::drives::Bus::Nvme,
                 mount: p.mount.clone(),
@@ -645,7 +668,7 @@ fn unlocked_volume(mount: Option<&str>) -> Option<String> {
     (fsprobe::probe(&f, 0)?.fs == Fs::Ntfs).then_some(path)
 }
 
-/// NTFS volumes inside a disk image (or a partition image).
+/// NTFS, FAT and exFAT volumes inside a disk image (or a partition image).
 pub fn sources_in_image(path: &Path) -> io::Result<Vec<Source>> {
     let file = crate::rawio::open_read(&path.to_string_lossy())?;
     let len = file.metadata()?.len();
@@ -660,8 +683,8 @@ pub fn sources_in_image(path: &Path) -> io::Result<Vec<Source>> {
         ssd: false,
         mount: None,
     };
-    if fsprobe::probe(&file, 0).is_some_and(|p| p.fs == Fs::Ntfs) {
-        out.push(mk(0, len, "whole image".into()));
+    if let Some(p) = fsprobe::probe(&file, 0).filter(|p| supported(p.fs)) {
+        out.push(mk(0, len, format!("whole image, {}", p.fs.label())));
         return Ok(out);
     }
     if let Ok(t) = crate::partition::Target::image(path)
@@ -669,8 +692,8 @@ pub fn sources_in_image(path: &Path) -> io::Result<Vec<Source>> {
     {
         for e in &table.entries {
             let start = e.start * table.sector;
-            if fsprobe::probe(&file, start).is_some_and(|p| p.fs == Fs::Ntfs) {
-                out.push(mk(start, e.sectors() * table.sector, format!("partition {}", e.number)));
+            if let Some(p) = fsprobe::probe(&file, start).filter(|p| supported(p.fs)) {
+                out.push(mk(start, e.sectors() * table.sector, format!("partition {}, {}", e.number, p.fs.label())));
             }
         }
     }

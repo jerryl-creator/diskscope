@@ -78,6 +78,37 @@ fn ntfs_parsers_survive_corruption() {
 }
 
 #[test]
+fn fat_and_exfat_recovery_survive_corruption() {
+    let mut rng = rng();
+    for fs in [fsprobe::Fs::Fat32, fsprobe::Fs::ExFat] {
+        // A valid header on a small volume, then corrupted.
+        let mut valid = fsprobe::tests::make(fs, 4 << 20);
+        valid.resize(4 << 20, 0);
+        let live = live(&valid[..0x1_1000]);
+        for _ in 0..300 {
+            let vol = mutate(&mut rng, &valid, &live);
+            if let Ok(l) = recover::list(vol.as_slice(), |_, _| true) {
+                for i in 0..l.items.len().min(4) {
+                    let _ = recover::read_item(vol.as_slice(), &l, i, 1 << 20);
+                }
+            }
+        }
+    }
+    // Random directory contents behind a valid FAT32 header.
+    let mut v = fsprobe::tests::make(fsprobe::Fs::Fat32, 4 << 20);
+    v.resize(4 << 20, 0);
+    for _ in 0..100 {
+        let mut vol = v.clone();
+        let n = rng.below(256 << 10);
+        let at = 0x1_1000 + rng.below(1 << 20);
+        let junk = rng.bytes(n);
+        let end = (at + n).min(vol.len());
+        vol[at..end].copy_from_slice(&junk[..end - at]);
+        let _ = recover::list(vol.as_slice(), |_, _| true);
+    }
+}
+
+#[test]
 fn filesystem_probe_survives_corruption() {
     use fsprobe::Fs::*;
     let mut rng = rng();
