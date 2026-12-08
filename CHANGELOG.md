@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-08
+
 ### Fixed
 - Search by content: a file whose end was lost (a ZIP or PDF start with
   its end overwritten, a RIFF or BMP header with a wrong size) no longer
@@ -135,7 +137,8 @@ First release (withdrawn; use 0.1.1).
 - TUI: the same tabs, keyboard-driven, with five colour themes.
 - Fuzz tests for every parser that reads from a disk.
 
-[Unreleased]: https://github.com/jerryl-creator/diskscope/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/jerryl-creator/diskscope/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/jerryl-creator/diskscope/releases/tag/v0.4.1
 [0.4.0]: https://github.com/jerryl-creator/diskscope/releases/tag/v0.4.0
 [0.3.0]: https://github.com/jerryl-creator/diskscope/releases/tag/v0.3.0
 [0.2.0]: https://github.com/jerryl-creator/diskscope/releases/tag/v0.2.0
