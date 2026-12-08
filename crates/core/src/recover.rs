@@ -299,7 +299,51 @@ fn list_ntfs(vol: &(impl Volume + ?Sized), mut progress: impl FnMut(u64, u64) ->
     };
     let mut recs: Vec<Rec> = Vec::new();
     ntfs::walk_mft(vol, |n| progress(n, total_records), |recno, rec| parse_record(rec, recno, b.sector, &mut recs))?;
+    Ok(build_ntfs(vol, &b, &recs))
+}
 
+/// Only the given MFT records of an NTFS volume (plus the volume bitmap),
+/// in milliseconds instead of a whole-MFT scan. Folders are not resolved.
+/// The self-test uses it: on a busy system drive Windows reuses a freed
+/// record within seconds, faster than a full scan reaches it.
+pub fn list_records(vol: &(impl Volume + ?Sized), records: &[u64]) -> io::Result<Listing> {
+    let mut boot = [0u8; 512];
+    vol.read_at(0, &mut boot)?;
+    let b = ntfs::parse_boot(&boot)?;
+    let mut rec0 = vec![0u8; b.record];
+    vol.read_at(b.mft_lcn * b.cluster, &mut rec0)?;
+    if !fixup(&mut rec0, b.sector) {
+        return Err(ntfs::bad("$MFT record is damaged"));
+    }
+    let data = attributes(&rec0)
+        .find(|(ty, nonres, nl, _)| *ty == 0x80 && *nonres && *nl == 0)
+        .map(|(_, _, _, a)| a.to_vec())
+        .ok_or_else(|| ntfs::bad("$MFT has no data runs"))?;
+    let runs = ntfs::data_runs(&data)?;
+    let mut recs: Vec<Rec> = Vec::new();
+    for &n in records.iter().chain(&[6u64]) {
+        // Byte offset of record n inside the MFT, mapped through its runs.
+        let mut off = n.saturating_mul(b.record as u64);
+        let mut at = None;
+        for &(lcn, clusters) in &runs {
+            let len = clusters * b.cluster;
+            if off < len {
+                at = Some(lcn * b.cluster + off);
+                break;
+            }
+            off -= len;
+        }
+        let Some(at) = at else { continue };
+        let mut rec = vec![0u8; b.record];
+        if vol.read_at(at, &mut rec).is_ok() {
+            parse_record(&mut rec, n, b.sector, &mut recs);
+        }
+    }
+    Ok(build_ntfs(vol, &b, &recs))
+}
+
+/// The listing from parsed records: rates deleted files against the bitmap.
+fn build_ntfs(vol: &(impl Volume + ?Sized), b: &ntfs::Boot, recs: &[Rec]) -> Listing {
     // Volume bitmap ($Bitmap, record 6): which clusters are in use.
     let mut note = None;
     let bitmap = recs.get(6).map(|r| assemble(r, b.cluster)).and_then(|(size, data, _)| match data {
@@ -379,7 +423,7 @@ fn list_ntfs(vol: &(impl Volume + ?Sized), mut progress: impl FnMut(u64, u64) ->
         items.push(Item {
             record: recno,
             name: name.clone(),
-            folder: folder_of(&recs, r.parent),
+            folder: folder_of(recs, r.parent),
             size,
             modified: r.modified,
             deleted: !r.in_use,
@@ -388,7 +432,7 @@ fn list_ntfs(vol: &(impl Volume + ?Sized), mut progress: impl FnMut(u64, u64) ->
         });
     }
     let deleted = items.iter().filter(|i| i.deleted).count();
-    Ok(Listing { items, cluster: b.cluster, base: 0, deleted, note })
+    Listing { items, cluster: b.cluster, base: 0, deleted, note }
 }
 
 // ------------------------------------------------------------------ recovery
@@ -800,6 +844,21 @@ mod tests {
         vol
     }
 
+    #[test]
+    fn selected_records_match_the_full_scan() {
+        let vol = volume();
+        let full = list(vol.as_slice(), |_, _| true).unwrap();
+        let some = list_records(vol.as_slice(), &[17, 18]).unwrap();
+        assert_eq!(some.items.len(), 2);
+        for it in &some.items {
+            let f = full.items.iter().find(|i| i.record == it.record).unwrap();
+            assert_eq!((&it.name, it.size, it.deleted, it.condition), (&f.name, f.size, f.deleted, f.condition));
+            let i = some.items.iter().position(|x| x.record == it.record).unwrap();
+            let j = full.items.iter().position(|x| x.record == it.record).unwrap();
+            assert_eq!(read_item(vol.as_slice(), &some, i, u64::MAX).unwrap(), read_item(vol.as_slice(), &full, j, u64::MAX).unwrap());
+        }
+        assert!(some.note.is_none(), "bitmap read too");
+    }
     #[test]
     fn lists_deleted_files_with_condition_and_folder() {
         let vol = volume();

@@ -338,16 +338,20 @@ fn round_trip(r: &mut Runner, sources: &[crate::recover::Source]) {
     let (big_name, small_name, keep_name) = (format!("{tag}-big.bin"), format!("{tag}-small.txt"), format!("{tag}-keep.bin"));
     let mut keep = vec![0u8; 200_000];
     crate::rawio::pattern(&mut keep, 0, 0xC0DE);
+    // MFT record numbers of keep, big and small, taken while they exist.
+    let mut records = Vec::new();
     let written = (|| -> std::io::Result<()> {
         fs::create_dir(&dir)?;
         fs::create_dir(&keep_dir)?;
         let mut f = fs::File::create(keep_dir.join(&keep_name))?;
         f.write_all(&keep)?;
         f.sync_all()?;
+        records.push(mft_record(&f));
         for (n, data) in [(&big_name, &big), (&small_name, &small)] {
             let mut f = fs::File::create(dir.join(n))?;
             f.write_all(data)?;
             f.sync_all()?;
+            records.push(mft_record(&f));
         }
         fs::remove_file(dir.join(&big_name))?;
         fs::remove_file(dir.join(&small_name))?;
@@ -362,18 +366,35 @@ fn round_trip(r: &mut Runner, sources: &[crate::recover::Source]) {
         return;
     }
     let result = crate::recover::with_volume(src, |v| {
-        // The file table may reach the disk a moment later: try a few times.
-        let mut l = crate::recover::list(v, |_, _| true)?;
+        // Read just the three records (milliseconds): a busy system drive
+        // reuses freed records within seconds, before a full scan gets there.
+        let known: Option<Vec<u64>> = records.iter().copied().collect();
+        let mut l = match &known {
+            Some(r) => crate::recover::list_records(v, r)?,
+            None => crate::recover::list(v, |_, _| true)?,
+        };
         for _ in 0..3 {
             if l.items.iter().any(|i| i.name == big_name) {
                 break;
             }
-            std::thread::sleep(Duration::from_secs(2));
+            // Not on disk yet: flush and look again.
+            std::thread::sleep(Duration::from_millis(500));
             flush_volume(&mount);
-            l = crate::recover::list(v, |_, _| true)?;
+            l = match &known {
+                Some(r) => crate::recover::list_records(v, r)?,
+                None => crate::recover::list(v, |_, _| true)?,
+            };
         }
         let find = |n: &str| l.items.iter().position(|i| i.name == n);
         let (Some(b), Some(s)) = (find(&big_name), find(&small_name)) else {
+            if let Some(r) = &known
+                && let Some(other) = l.items.iter().find(|i| i.record == r[1])
+            {
+                return Ok((
+                    Outcome::Info,
+                    format!("Windows gave the deleted test file's record to another file ({}) within moments; that is normal on a busy system drive. Run the self-test again.", other.name),
+                ));
+            }
             return Ok((Outcome::Fail, "the deleted test files were not found in the master file table (it may not have been written to disk yet)".to_string()));
         };
         let (bi, si) = (&l.items[b], &l.items[s]);
@@ -404,6 +425,32 @@ fn round_trip(r: &mut Runner, sources: &[crate::recover::Source]) {
     match result {
         Ok((o, d)) => r.add(name, o, format!("on {}: {d}", src.label), t0),
         Err(e) => r.err(name, crate::rawio::denied(e), t0),
+    }
+}
+
+/// The MFT record number of an open file on NTFS: the low 48 bits of
+/// the file index (Windows) or the inode number (Linux ntfs3 / ntfs-3g).
+fn mft_record(f: &fs::File) -> Option<u64> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle};
+        // SAFETY: the handle is open for the call; the struct is plain data.
+        let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+        if unsafe { GetFileInformationByHandle(f.as_raw_handle(), &mut info) } == 0 {
+            return None;
+        }
+        Some(((info.nFileIndexHigh as u64) << 32 | info.nFileIndexLow as u64) & 0xFFFF_FFFF_FFFF)
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        f.metadata().ok().map(|m| m.ino() & 0xFFFF_FFFF_FFFF)
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = f;
+        None
     }
 }
 
