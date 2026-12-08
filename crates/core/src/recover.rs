@@ -598,11 +598,27 @@ pub fn sources(disks: &[Disk]) -> Vec<Source> {
         for p in &d.partitions {
             let os_ntfs = p.fs.as_deref().is_some_and(|f| matches!(f.to_lowercase().as_str(), "ntfs" | "ntfs3" | "fuseblk"));
             let probed = file.as_ref().and_then(|f| fsprobe::probe(f, p.start)).map(|x| x.fs);
+            let at = p.mount.as_ref().map_or(String::new(), |m| format!(" ({m})"));
+            // Windows: a BitLocker partition that is unlocked and has a
+            // drive letter reads as plain NTFS through its volume device.
+            if probed == Some(Fs::BitLocker)
+                && let Some(vol) = unlocked_volume(p.mount.as_deref())
+            {
+                out.push(Source {
+                    path: vol,
+                    offset: 0,
+                    len: p.size,
+                    label: format!("{}{at} · {} · {} · BitLocker, unlocked", p.name, human(p.size), d.model),
+                    disk: Some(d.name.clone()),
+                    ssd: d.rotational == Some(false) || d.bus == crate::drives::Bus::Nvme,
+                    mount: p.mount.clone(),
+                });
+                continue;
+            }
             let is_ntfs = probed == Some(Fs::Ntfs) || (probed.is_none() && os_ntfs && p.fs.as_deref() != Some("fuseblk"));
             if !is_ntfs {
                 continue;
             }
-            let at = p.mount.as_ref().map_or(String::new(), |m| format!(" ({m})"));
             out.push(Source {
                 path: d.path.clone(),
                 offset: p.start,
@@ -615,6 +631,18 @@ pub fn sources(disks: &[Disk]) -> Vec<Source> {
         }
     }
     out
+}
+
+/// `\\.\C:` for a drive letter whose volume reads as NTFS (an unlocked
+/// BitLocker volume shows its decrypted contents there). Windows only.
+fn unlocked_volume(mount: Option<&str>) -> Option<String> {
+    let [l, b':', b'\\'] = mount?.as_bytes() else { return None };
+    if !cfg!(windows) {
+        return None;
+    }
+    let path = format!(r"\\.\{}:", *l as char);
+    let f = crate::rawio::open_read(&path).ok()?;
+    (fsprobe::probe(&f, 0)?.fs == Fs::Ntfs).then_some(path)
 }
 
 /// NTFS volumes inside a disk image (or a partition image).

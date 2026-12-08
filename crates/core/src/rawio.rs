@@ -32,8 +32,55 @@ impl Volume for Vec<u8> {
 
 impl Volume for File {
     fn read_at(&self, off: u64, buf: &mut [u8]) -> io::Result<()> {
+        // Windows refuses raw disk and volume reads that do not start and
+        // end on a sector boundary; round them out through a bounce buffer.
+        #[cfg(windows)]
+        {
+            let read = |o: u64, b: &mut [u8]| std::os::windows::fs::FileExt::seek_read(self, b, o);
+            read_aligned(read, off, buf)
+        }
+        #[cfg(not(windows))]
         read_exact_at(self, buf, off)
     }
+}
+
+/// Reads `buf` at `off` through `read` (one positioned read, may return
+/// fewer bytes), using only sector-aligned offsets and lengths: 4 KiB first,
+/// then 512 bytes for a device whose size is not a multiple of 4 KiB.
+/// Short reads at the end of a file are fine as long as `buf` is covered.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn read_aligned(read: impl Fn(u64, &mut [u8]) -> io::Result<usize>, off: u64, buf: &mut [u8]) -> io::Result<()> {
+    let len = buf.len() as u64;
+    let mut last = None;
+    for sector in [4096u64, 512] {
+        let start = off / sector * sector;
+        let end = (off + len).div_ceil(sector) * sector;
+        let mut tmp = AlignedBuf::new((end - start) as usize, 4096);
+        let want = (off - start + len) as usize;
+        let mut got = 0;
+        let res = loop {
+            if got >= want {
+                break Ok(());
+            }
+            // Continue from a 512-byte boundary, the smallest sector size.
+            let at = got / 512 * 512;
+            match read(start + at as u64, &mut tmp.bytes_mut()[at..]) {
+                // No new bytes: the end of the device or file.
+                Ok(n) if at + n <= got => break Err(io::Error::from(io::ErrorKind::UnexpectedEof)),
+                Ok(n) => got = at + n,
+                Err(e) => break Err(e),
+            }
+        };
+        match res {
+            Ok(()) => {
+                let from = (off - start) as usize;
+                buf.copy_from_slice(&tmp.bytes()[from..from + buf.len()]);
+                return Ok(());
+            }
+            Err(e) => last = Some(e),
+        }
+    }
+    Err(last.unwrap_or_else(|| io::ErrorKind::UnexpectedEof.into()))
 }
 
 /// A window into another volume: a partition inside a disk or disk image.
@@ -354,3 +401,40 @@ pub fn is_ram_fs(dir: &std::path::Path) -> bool {
         false
     }
 }
+
+#[cfg(test)]
+mod aligned_tests {
+    use super::read_aligned;
+    use std::io;
+
+    /// A device like a Windows raw disk: only whole 512-byte sectors, and
+    /// a size (19 sectors) that is not a multiple of 4 KiB.
+    fn device(data: &[u8]) -> impl Fn(u64, &mut [u8]) -> io::Result<usize> + '_ {
+        move |off, buf| {
+            if off % 512 != 0 || buf.len() % 512 != 0 {
+                return Err(io::Error::from_raw_os_error(87)); // ERROR_INVALID_PARAMETER
+            }
+            let off = off as usize;
+            if off >= data.len() {
+                return Ok(0);
+            }
+            let n = buf.len().min(data.len() - off);
+            buf[..n].copy_from_slice(&data[off..off + n]);
+            Ok(n)
+        }
+    }
+
+    #[test]
+    fn unaligned_reads_are_rounded_to_sectors() {
+        let data: Vec<u8> = (0..19 * 512).map(|i| (i * 7 % 251) as u8).collect();
+        let read = device(&data);
+        for (off, len) in [(0, 512), (1, 10), (500, 600), (4095, 2), (9000, 728), (9727, 1), (8192, 1536), (3, 9700)] {
+            let mut buf = vec![0u8; len];
+            read_aligned(&read, off, &mut buf).unwrap_or_else(|e| panic!("{off}+{len}: {e}"));
+            assert_eq!(buf, data[off as usize..off as usize + len], "{off}+{len}");
+        }
+        let mut past = [0u8; 10];
+        assert!(read_aligned(&read, 9725, &mut past).is_err(), "past the end");
+    }
+}
+

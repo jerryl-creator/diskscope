@@ -77,22 +77,39 @@ pub const COUNTERS: [(&str, bool); 9] = [
 
 /// Reads SMART data for `disk`.
 pub fn read(disk: &Disk) -> io::Result<Health> {
-    if disk.bus == Bus::Nvme {
-        Ok(parse_nvme(&imp::nvme_log(disk)?))
+    let r = if disk.bus == Bus::Nvme {
+        imp::nvme_log(disk).map(|log| parse_nvme(&log))
     } else {
-        let (data, thresholds) = imp::ata_smart(disk)?;
-        Ok(parse_ata(&data, thresholds.as_deref()))
+        imp::ata_smart(disk).map(|(data, thresholds)| parse_ata(&data, thresholds.as_deref()))
+    };
+    r.map_err(|e| unsupported(disk, e))
+}
+
+/// USB flash drives and most USB enclosures do not pass SMART or identify
+/// commands through; say so plainly instead of a raw OS error ("The request
+/// is not supported", "Inappropriate ioctl"). Kind: `Unsupported`.
+pub fn unsupported(disk: &Disk, e: io::Error) -> io::Error {
+    let not_supported = matches!(e.raw_os_error(), Some(50 | 1 | 25)) // ERROR_NOT_SUPPORTED, ERROR_INVALID_FUNCTION / ENOTTY
+        || e.kind() == io::ErrorKind::Unsupported;
+    if e.kind() == io::ErrorKind::PermissionDenied || !(disk.bus == Bus::Usb || not_supported) {
+        return e;
     }
+    let what = if disk.bus == Bus::Usb {
+        "This USB drive does not pass SMART data through: most flash drives and many USB enclosures don't. That is normal, not a fault."
+    } else {
+        "This drive or its controller does not answer SMART queries."
+    };
+    io::Error::new(io::ErrorKind::Unsupported, format!("{what} ({e})"))
 }
 
 /// Raw NVMe Identify data (4096 bytes): `cns` 1 = controller, 0 = namespace.
 pub fn nvme_identify(disk: &Disk, cns: u32, nsid: u32) -> io::Result<Vec<u8>> {
-    imp::nvme_identify(disk, cns, nsid)
+    imp::nvme_identify(disk, cns, nsid).map_err(|e| unsupported(disk, e))
 }
 
 /// Raw ATA IDENTIFY DEVICE data (512 bytes).
 pub fn ata_identify(disk: &Disk) -> io::Result<Vec<u8>> {
-    imp::ata_identify(disk)
+    imp::ata_identify(disk).map_err(|e| unsupported(disk, e))
 }
 
 // ---------------------------------------------------------------- NVMe

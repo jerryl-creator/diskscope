@@ -152,6 +152,8 @@ fn disk_checks(r: &mut Runner, d: &Disk, work: &Path) {
             let kind = if h.attributes.is_empty() { "NVMe health log".to_string() } else { format!("{} ATA attributes", h.attributes.len()) };
             r.add(format!("SMART {n}"), Outcome::Pass, format!("{}{temp}{hours}, {kind}", h.status.label()), t0);
         }
+        // A USB stick without SMART is normal, not a failure.
+        Err(e) if e.kind() == std::io::ErrorKind::Unsupported => r.add(format!("SMART {n}"), Outcome::Skip, e.to_string(), t0),
         Err(e) => r.err(format!("SMART {n}"), e, t0),
     }
 
