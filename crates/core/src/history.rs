@@ -175,6 +175,10 @@ pub fn record_at(path: &Path, health: &Health, now: u64) -> io::Result<bool> {
 pub struct Alert {
     pub level: Status,
     pub text: String,
+    /// What it is about ("Reallocated sectors", "spare", "wear",
+    /// "temperature", "status"): stays the same while the numbers move,
+    /// so a background check notifies once per problem.
+    pub topic: String,
 }
 
 fn day(t: u64) -> String {
@@ -213,12 +217,13 @@ pub fn alerts(samples: &[Sample]) -> Vec<Alert> {
             "Error log entries" => ": the drive logged errors; watch whether other counters follow.",
             _ => ": the drive is losing sectors. Back up now and plan to replace it.",
         });
-        out.push(Alert { level, text });
+        out.push(Alert { level, text, topic: name.to_string() });
     }
     if let (Some(a), Some(b)) = (samples.iter().find_map(|s| s.spare), last.spare)
         && b + 5 <= a
     {
         out.push(Alert {
+            topic: "spare".into(),
             level: if b < 20 { Status::Failing } else { Status::Warning },
             text: format!("Available spare fell from {a}% to {b}% since {}: the SSD is using up its reserve.", day(first.t)),
         });
@@ -233,6 +238,7 @@ pub fn alerts(samples: &[Sample]) -> Vec<Alert> {
         let years_left = (100 - w1) as f64 / per_year;
         if years_left < 2.0 {
             out.push(Alert {
+                topic: "wear".into(),
                 level: if years_left < 0.5 { Status::Failing } else { Status::Warning },
                 text: format!(
                     "Wear is rising about {per_year:.0}% a year ({}% used now): rated endurance runs out in about {}.",
@@ -246,12 +252,14 @@ pub fn alerts(samples: &[Sample]) -> Vec<Alert> {
         && hot >= 70
     {
         out.push(Alert {
+            topic: "temperature".into(),
             level: Status::Warning,
             text: format!("Reached {hot} °C in the last 30 days: check the airflow or add a heatsink."),
         });
     }
     if last.status > first.status {
         out.push(Alert {
+            topic: "status".into(),
             level: last.status,
             text: format!("SMART status went from {} to {} since {}.", first.status.label(), last.status.label(), day(first.t)),
         });

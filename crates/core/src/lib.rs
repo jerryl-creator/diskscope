@@ -16,6 +16,7 @@
 //! * [`assistant`] – guided recovery steps
 
 pub mod assistant;
+pub mod autocheck;
 pub mod bench;
 pub mod category;
 pub mod cleanup;

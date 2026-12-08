@@ -179,3 +179,15 @@ pub fn is_elevated() -> bool {
     };
     ok != 0 && elevation.TokenIsElevated != 0
 }
+
+/// A topmost warning message box (the background health check's
+/// notification; the GUI program has no console to print to).
+pub fn message_box(title: &str, body: &str) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONWARNING, MB_OK, MB_SETFOREGROUND, MB_TOPMOST, MessageBoxW};
+    let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+    let (t, b) = (wide(title), wide(body));
+    // SAFETY: both strings are NUL-terminated and outlive the call.
+    unsafe {
+        MessageBoxW(null_mut(), b.as_ptr(), t.as_ptr(), MB_OK | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND);
+    }
+}

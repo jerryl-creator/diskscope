@@ -16,6 +16,12 @@ USAGE:
     diskscope [PATH]      browse disk usage of PATH (default: current folder)
     diskscope --selftest  try every feature on this machine and save a report
                           (disks are only read; run as root / Administrator)
+    diskscope --check-health
+                          read SMART for every drive, save it to the health
+                          history, notify the desktop about new problems
+    diskscope --install-health-check / --remove-health-check
+                          run --check-health daily in the background
+                          (systemd timer / Task Scheduler; needs admin)
 
 OPTIONS:
     --theme NAME          terminal, dark, light, high-contrast or no-color
@@ -61,6 +67,17 @@ fn main() -> anyhow::Result<()> {
                 return Ok(());
             }
             "--selftest" => return selftest(),
+            "--check-health" => std::process::exit(diskscope_core::autocheck::main()),
+            "--install-health-check" => {
+                diskscope_core::autocheck::install()?;
+                println!("{}", diskscope_core::autocheck::describe());
+                return Ok(());
+            }
+            "--remove-health-check" => {
+                diskscope_core::autocheck::remove()?;
+                println!("{}", diskscope_core::autocheck::describe());
+                return Ok(());
+            }
             "-V" | "--version" => {
                 println!("diskscope {}", env!("CARGO_PKG_VERSION"));
                 return Ok(());

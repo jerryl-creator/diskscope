@@ -26,7 +26,7 @@ pub fn available() -> bool {
 }
 
 #[cfg(unix)]
-fn which(prog: &str) -> Option<std::path::PathBuf> {
+pub(crate) fn which(prog: &str) -> Option<std::path::PathBuf> {
     std::env::var_os("PATH")?
         .to_str()?
         .split(':')

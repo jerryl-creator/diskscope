@@ -16,6 +16,11 @@ type Cached = (PathBuf, Option<SystemTime>, Vec<Sample>, Vec<Alert>);
 pub struct HistoryUi {
     metric: Option<Metric>,
     cache: Option<Cached>,
+    /// Whether the background check is set up (asking Windows costs a
+    /// process start, so it is checked once and after each change).
+    auto: Option<bool>,
+    /// Result of the last turn on / off.
+    auto_msg: Option<(bool, String)>,
 }
 
 impl HistoryUi {
@@ -75,6 +80,8 @@ pub fn view(ui: &mut egui::Ui, st: &mut HistoryUi, disk: &Disk) {
             });
         }
     });
+    ui.add_space(12.0);
+    auto_card(ui, st);
     if samples.is_empty() {
         return;
     }
@@ -189,3 +196,36 @@ fn chart(ui: &mut egui::Ui, pts: &[(u64, f64)], metric: Metric) {
         painter.text(at.to_pos2(), anchor, label, FontId::proportional(12.0), p.text);
     }
 }
+
+/// "Automatic checks": a daily background SMART read with notifications.
+fn auto_card(ui: &mut egui::Ui, st: &mut HistoryUi) {
+    use diskscope_core::autocheck;
+    let p = pal(ui);
+    let on = *st.auto.get_or_insert_with(autocheck::installed);
+    card(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(icons::CLOCK_COUNTER_CLOCKWISE).size(18.0).color(if on { GREEN } else { p.weak }));
+            ui.label(RichText::new("Automatic checks").strong());
+        });
+        ui.label(RichText::new(autocheck::describe()).color(p.weak));
+        ui.add_space(4.0);
+        if diskscope_core::is_elevated() == Some(true) {
+            let label = if on { "Turn off" } else { "Turn on daily checks" };
+            if ui.button(label).clicked() {
+                let r = if on { autocheck::remove() } else { autocheck::install() };
+                st.auto_msg = Some(match r {
+                    Ok(()) => (true, if on { "Daily checks turned off.".into() } else { "Daily checks turned on.".into() }),
+                    Err(e) => (false, e.to_string()),
+                });
+                st.auto = None;
+            }
+        } else {
+            ui.label(RichText::new("Turning this on or off needs administrator rights.").small().color(p.weak));
+            crate::elevation::button(ui);
+        }
+        if let Some((ok, m)) = &st.auto_msg {
+            ui.label(RichText::new(m).color(if *ok { GREEN } else { YELLOW }));
+        }
+    });
+}
+

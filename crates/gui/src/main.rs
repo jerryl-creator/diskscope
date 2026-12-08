@@ -45,6 +45,11 @@ struct Startup {
 
 fn main() {
     report::install_panic_hook();
+    // The scheduled health check (Windows Task Scheduler runs the GUI
+    // program because it has no console window to flash).
+    if std::env::args().nth(1).as_deref() == Some("--check-health") {
+        std::process::exit(diskscope_core::autocheck::main());
+    }
     // diskscope-gui [PATH] [--tab usage|health|drive-info|storage-map|surface|partitions|
     //                       tests|speed|verify|recovery|image|lost|files|report]
     //               [--image FILE] [--renderer wgpu|glow]

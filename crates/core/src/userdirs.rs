@@ -23,7 +23,8 @@ pub fn invoker() -> Option<Invoker> {
     if unsafe { libc::geteuid() } != 0 {
         return None;
     }
-    let uid = ["PKEXEC_UID", "SUDO_UID"]
+    // DISKSCOPE_UID: set by the background health check's systemd unit.
+    let uid = ["PKEXEC_UID", "SUDO_UID", "DISKSCOPE_UID"]
         .iter()
         .find_map(|k| std::env::var(k).ok()?.parse::<u32>().ok())
         .filter(|&u| u != 0)?;
