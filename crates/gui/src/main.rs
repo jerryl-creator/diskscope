@@ -11,6 +11,7 @@ mod icons;
 mod info;
 mod parts;
 mod platform;
+mod preview_view;
 mod recovery;
 mod report;
 mod settings;

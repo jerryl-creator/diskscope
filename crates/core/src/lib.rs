@@ -33,6 +33,7 @@ pub mod lost;
 pub mod ntfs;
 pub mod partition;
 pub mod prealloc;
+pub mod preview;
 pub mod rawio;
 pub mod recover;
 pub mod report;

@@ -110,6 +110,8 @@ pub struct Rescue {
     view: Vec<usize>,
     view_key: Option<(String, bool, usize)>,
     rec_cursor: usize,
+    /// "v": preview of one file (index, verdict text, good?, lines).
+    peek: Option<(usize, String, Option<bool>, Vec<String>)>,
     checked: BTreeSet<usize>,
     rec_dest: String,
     rec_job: Option<Arc<Task<recover::Outcome>>>,
@@ -152,6 +154,7 @@ impl Default for Rescue {
             view: Vec::new(),
             view_key: None,
             rec_cursor: 0,
+            peek: None,
             checked: BTreeSet::new(),
             rec_dest: String::new(),
             rec_job: None,
@@ -223,7 +226,7 @@ impl Rescue {
             Page::Info | Page::Map => &[("←→", "disk"), ("g", "re-read"), ("a i m d l f r", "pages")],
             Page::Image => &[("↑↓", "source"), ("e", "destination"), ("S", "suggest"), ("⏎", "preview/start"), ("x", "stop")],
             Page::Lost => &[("←→", "disk"), ("o", "image file"), ("⏎", "scan"), ("space", "tick"), ("t", "GPT/MBR"), ("w", "restore"), ("x", "stop")],
-            Page::Files => &[("←→", "volume"), ("o", "image"), ("⏎", "read list"), ("space", "tick"), ("/", "filter"), ("A", "all files"), ("e", "folder"), ("s", "recover")],
+            Page::Files => &[("←→", "volume"), ("o", "image"), ("⏎", "read list"), ("space", "tick"), ("v", "preview"), ("/", "filter"), ("A", "all files"), ("e", "folder"), ("s", "recover")],
             Page::Report => &[("e", "path"), ("⏎", "create report")],
         }
     }
@@ -538,6 +541,14 @@ impl Rescue {
                             self.checked.insert(i);
                         }
                         self.rec_cursor = (self.rec_cursor + 1).min(self.view.len().saturating_sub(1));
+                    }
+                    KeyCode::Char('v') => {
+                        let cur = self.view.get(self.rec_cursor).copied();
+                        if self.peek.as_ref().map(|p| p.0) == cur {
+                            self.peek = None;
+                        } else if let (Some(i), Some((src, l))) = (cur, &self.listing) {
+                            self.peek = Some(peek(src, l, i));
+                        }
                     }
                     KeyCode::Char('/') => self.start_input(Input::Filter),
                     KeyCode::Char('A') => {
@@ -913,7 +924,10 @@ impl Rescue {
             self.checked.len(),
             human(bytes)
         )));
-        let rows = height.saturating_sub(8);
+        let cur = self.view.get(self.rec_cursor).copied();
+        let peek = self.peek.as_ref().filter(|p| Some(p.0) == cur);
+        let peek_rows = peek.map_or(0, |p| p.3.len() + 2);
+        let rows = height.saturating_sub(8 + peek_rows).max(3);
         let skip = self.rec_cursor.saturating_sub(rows.saturating_sub(1));
         for (k, &i) in self.view.iter().enumerate().skip(skip).take(rows) {
             let it = &l.items[i];
@@ -933,6 +947,18 @@ impl Rescue {
                 Span::styled(format!("  {}{}", it.condition.label(), if it.deleted { "" } else { " · exists" }), DIM),
             ]));
         }
+        if let Some((_, verdict, good, lines)) = peek {
+            let c = match good {
+                Some(true) => Color::Green,
+                Some(false) => Color::Red,
+                None => Color::DarkGray,
+            };
+            out.push(Line::from(format!("  {verdict}")).fg(c));
+            for l in lines {
+                out.push(Line::styled(format!("  {l}"), DIM));
+            }
+            out.push(Line::raw(""));
+        }
         out.push(Line::from(vec![Span::from("Save to (e, S suggest): ").bold(), Span::raw(if self.rec_dest.is_empty() { "—".into() } else { self.rec_dest.clone() }), Span::styled("   s = recover ticked files", DIM)]));
         if let Some(t) = &self.rec_job {
             out.push(Line::raw(format!("Copying… {}", human(t.done.load(Relaxed)))));
@@ -951,3 +977,19 @@ impl Rescue {
         out
     }
 }
+
+/// The verdict and first lines (text or hex) of file `i`, read now: 64 KiB
+/// at most, quick enough to do on the key press.
+fn peek(src: &recover::Source, l: &Listing, i: usize) -> (usize, String, Option<bool>, Vec<String>) {
+    use diskscope_core::preview;
+    let it = &l.items[i];
+    match recover::with_volume(src, |v| recover::read_item(v, l, i, 64 << 10)) {
+        Ok((bytes, _)) => {
+            let v = preview::verdict(&it.name, &bytes);
+            let body = if v == preview::Verdict::Text { preview::text(&bytes, 8) } else { preview::hex(&bytes, 128) };
+            (i, v.message(), v.good(), body.lines().map(str::to_string).collect())
+        }
+        Err(e) => (i, format!("Could not read it: {e}"), Some(false), Vec::new()),
+    }
+}
+

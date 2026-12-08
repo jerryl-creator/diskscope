@@ -28,6 +28,14 @@ Prebuilt binaries are on the
 `SHA256SUMS.txt` lists the checksums. To build from source, see
 [Build & run](#build--run).
 
+**Windows "protected your PC" warning.** The `.exe` files are not
+code-signed (a certificate costs a yearly fee), so on first start Windows
+SmartScreen may say *Windows protected your PC*. Click **More info → Run
+anyway**. To check that a download is the one built by this repository's
+release workflow, compare its SHA-256 (`certutil -hashfile <file> SHA256`
+in a Command Prompt) with `SHA256SUMS.txt`; the workflow that built it is
+linked from the release page.
+
 > **Read this first.** diskscope can rewrite partition tables and fill a
 > drive with test data. Every such action is a dry run first and is guarded
 > (see [Safety](#safety)), but no tool replaces a backup. If a drive holds

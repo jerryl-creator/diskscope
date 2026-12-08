@@ -74,6 +74,7 @@ pub struct RecoveryUi {
     rec_job: Option<Arc<Task<recover::Outcome>>>,
     rec_result: Option<Result<recover::Outcome, String>>,
     rec_problems: Vec<String>,
+    preview: crate::preview_view::PreviewUi,
 
     rep_path: String,
     rep_job: Option<Arc<Task<PathBuf>>>,
@@ -115,6 +116,7 @@ impl Default for RecoveryUi {
             rec_view_key: None,
             rec_dest: String::new(),
             rec_job: None,
+            preview: Default::default(),
             rec_result: None,
             rec_problems: Vec::new(),
             rep_path: String::new(),
@@ -167,6 +169,7 @@ impl RecoveryUi {
             || self.lost_scan.as_ref().is_some_and(|s| !s.is_finished())
             || self.rec_list.is_some()
             || self.rec_job.is_some()
+            || self.preview.busy()
             || self.rep_job.is_some()
     }
 
@@ -205,6 +208,7 @@ impl RecoveryUi {
             self.rec_list = None;
             self.rec_checked.clear();
             self.rec_view_key = None;
+            self.preview.clear();
         }
         if let Some(t) = &self.rec_job
             && let Some(r) = t.take()
@@ -814,6 +818,7 @@ impl RecoveryUi {
         ui.add_space(12.0);
 
         let (src, listing) = self.listing.clone()?;
+        let mut preview_pick = None;
         // Filtered, sorted view (recomputed when the filter changes).
         let key = (self.rec_filter.to_lowercase(), self.rec_all, self.rec_hide_bad, Arc::as_ptr(&listing) as usize);
         if self.rec_view_key.as_ref() != Some(&key) {
@@ -875,8 +880,13 @@ impl RecoveryUi {
                         ui.painter().circle_filled(r.center(), 4.5, c);
                         ui.add_sized([70.0, row_h], egui::Label::new(RichText::new(human(it.size)).color(p.text)));
                         let name = if it.deleted { RichText::new(&it.name).color(p.text) } else { RichText::new(&it.name).color(p.weak) };
-                        ui.add(egui::Label::new(name).truncate())
-                            .on_hover_text(format!("{}\n{} · {}{}", it.path(), it.condition.label(), if it.deleted { "deleted" } else { "exists" }, if it.modified != 0 { format!(" · modified {}", date(it.modified)) } else { String::new() }));
+                        let name = if self.preview.selected() == Some(i) { name.underline() } else { name };
+                        let resp = ui.add(egui::Label::new(name).truncate().sense(Sense::click()));
+                        if resp.clicked() {
+                            preview_pick = Some(i);
+                        }
+                        resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+                            .on_hover_text(format!("{}\n{} · {}{}\nClick to preview", it.path(), it.condition.label(), if it.deleted { "deleted" } else { "exists" }, if it.modified != 0 { format!(" · modified {}", date(it.modified)) } else { String::new() }));
                         if !it.folder.is_empty() {
                             ui.add(egui::Label::new(RichText::new(format!("{}  {}", icons::FOLDER_SIMPLE, it.folder.replace('/', std::path::MAIN_SEPARATOR_STR))).small().color(p.weak)).truncate());
                         }
@@ -886,7 +896,12 @@ impl RecoveryUi {
             if self.rec_view.is_empty() {
                 ui.label(RichText::new(if listing.deleted == 0 && !self.rec_all { "No deleted files are recorded on this volume." } else { "No files match." }).color(p.weak));
             }
+            ui.label(RichText::new("Click a name to preview it before recovering.").small().color(p.weak));
         });
+        if let Some(i) = preview_pick {
+            self.preview.request(i, src.clone(), listing.clone());
+        }
+        self.preview.show(ui, &listing);
         ui.add_space(12.0);
 
         let picks: Vec<usize> = self.rec_checked.iter().copied().collect();

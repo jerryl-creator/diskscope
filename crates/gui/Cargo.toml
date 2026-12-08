@@ -8,6 +8,8 @@ repository.workspace = true
 [dependencies]
 diskscope-core = { path = "../core" }
 eframe = { version = "0.38.0", features = ["glow", "persistence"] }
+# Previews of recovered photos.
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "gif", "bmp", "webp"] }
 
 [target."cfg(windows)".dependencies]
 windows-sys = { version = "0.101", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation"] }
