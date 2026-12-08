@@ -880,7 +880,7 @@ impl Rescue {
             Span::raw(src.map_or("no NTFS, FAT or exFAT volume found".into(), |s| s.label.clone())),
         ])];
         if src.is_some_and(|s| s.ssd) {
-            out.push(Line::from("! SSD: with TRIM, deleted files usually read back as zeros.").fg(Color::Yellow));
+            out.push(Line::from("! SSD: with TRIM, deleted files are usually erased (zeros, or random bytes on BitLocker), even when rated Good.").fg(Color::Yellow));
         }
         if let Some((_, t)) = &self.rec_list {
             out.push(Line::raw(format!("Reading the master file table… {} records", t.done.load(Relaxed))));

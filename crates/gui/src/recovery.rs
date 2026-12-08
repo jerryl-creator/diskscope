@@ -778,7 +778,7 @@ impl RecoveryUi {
                 ui.add_space(4.0);
                 ui.colored_label(
                     YELLOW,
-                    format!("{}  This volume is on an SSD. With TRIM, deleted files usually read back as zeros: check recovered files before relying on them.", icons::WARNING),
+                    format!("{}  This volume is on an SSD. With TRIM, deleted files are usually erased soon after: they read back as zeros (on BitLocker, as random bytes) even when rated Good. Check recovered files before relying on them.", icons::WARNING),
                 );
             }
             ui.add_space(6.0);

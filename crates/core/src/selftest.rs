@@ -328,8 +328,18 @@ fn round_trip(r: &mut Runner, sources: &[crate::recover::Source]) {
     let mut big = vec![0u8; 300_000];
     crate::rawio::pattern(&mut big, 0, 0xD15C);
     let small = format!("diskscope self-test {tag}\n").into_bytes();
+    // A file that stays: read through the recovery code, it must match
+    // exactly. That separates "reading is wrong" from "TRIM erased the
+    // deleted one" (on BitLocker erased blocks read back as random bytes).
+    let keep_dir = base.join(format!("{tag}-keep"));
+    let mut keep = vec![0u8; 200_000];
+    crate::rawio::pattern(&mut keep, 0, 0xC0DE);
     let written = (|| -> std::io::Result<()> {
         fs::create_dir(&dir)?;
+        fs::create_dir(&keep_dir)?;
+        let mut f = fs::File::create(keep_dir.join("keep.bin"))?;
+        f.write_all(&keep)?;
+        f.sync_all()?;
         for (n, data) in [("big.bin", &big), ("small.txt", &small)] {
             let mut f = fs::File::create(dir.join(n))?;
             f.write_all(data)?;
@@ -343,6 +353,7 @@ fn round_trip(r: &mut Runner, sources: &[crate::recover::Source]) {
     })();
     if let Err(e) = written {
         let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_dir_all(&keep_dir);
         r.add(name, Outcome::Skip, format!("cannot write a test file in {}: {e}", base.display()), t0);
         return;
     }
@@ -356,18 +367,28 @@ fn round_trip(r: &mut Runner, sources: &[crate::recover::Source]) {
         if !bi.deleted || !si.deleted || bi.size != big.len() as u64 || si.size != small.len() as u64 {
             return Ok((Outcome::Fail, format!("found, but deleted={}/{} sizes={}/{}", bi.deleted, si.deleted, bi.size, si.size)));
         }
+        let keep_name = format!("{tag}-keep");
+        let live_ok = match l.items.iter().position(|i| i.name == "keep.bin" && i.folder.ends_with(&keep_name)) {
+            Some(k) => crate::recover::read_item(v, &l, k, u64::MAX)?.0 == keep,
+            None => false,
+        };
+        if !live_ok {
+            return Ok((Outcome::Fail, "a file that was NOT deleted reads back different through the raw volume: reading is wrong".to_string()));
+        }
         let (bd, _) = crate::recover::read_item(v, &l, b, u64::MAX)?;
         let (sd, _) = crate::recover::read_item(v, &l, s, u64::MAX)?;
         Ok(if sd != small {
             (Outcome::Fail, "small file (stored inside the MFT record) came back wrong".to_string())
         } else if bd == big {
             (Outcome::Pass, format!("both deleted files found in folder {} and read back byte for byte ({})", bi.folder, bi.condition.label()))
-        } else if src.ssd && bd.iter().all(|&x| x == 0) {
-            (Outcome::Info, "files found and the small one recovered; the big one reads as zeros: the SSD already erased it (TRIM), as expected".to_string())
+        } else if src.ssd {
+            let how = if bd.iter().all(|&x| x == 0) { "reads as zeros" } else { "reads as other bytes (BitLocker decrypts the erased blocks into noise)" };
+            (Outcome::Info, format!("reading is correct (a kept file matched byte for byte) and the small deleted file came back; the big deleted one {how}: the SSD already erased it (TRIM), as expected"))
         } else {
-            (Outcome::Fail, format!("big file came back different ({})", bi.condition.label()))
+            (Outcome::Fail, format!("big file came back different ({}), although a kept file read back correctly", bi.condition.label()))
         })
     });
+    let _ = fs::remove_dir_all(&keep_dir);
     match result {
         Ok((o, d)) => r.add(name, o, format!("on {}: {d}", src.label), t0),
         Err(e) => r.err(name, crate::rawio::denied(e), t0),
