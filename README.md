@@ -46,6 +46,14 @@ linked from the release page.
 
 <table>
   <tr>
+    <td><img src="docs/images/recover.png" alt="Recover files on a camera card: deleted photos with their names, and a preview of one"></td>
+    <td><img src="docs/images/history.png" alt="Health history: rising media errors flagged, with a chart"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Recover files</b>: deleted photos on a card, previewed before recovering</td>
+    <td align="center"><b>Health history</b>: warns when a counter starts rising</td>
+  </tr>
+  <tr>
     <td><img src="docs/images/files.png" alt="Files: the largest files below a folder, with search and filters"></td>
     <td><img src="docs/images/partitions.png" alt="Partition editor on a disk image: edits are queued as a dry run"></td>
   </tr>
@@ -158,9 +166,17 @@ Screenshots are made from a demo folder and disk image by
   file is read as one piece from its first cluster (true for most files);
   the lost first letter comes back from the long name. On exFAT most
   deleted files are exact. On Windows, unlocked BitLocker drives are read
-  through their drive letter. Copies the chosen files to a folder on
-  another drive, keeping folders and dates. Works on disks and on images
-  made with Image disk.
+  through their drive letter. **Preview** any file before recovering it:
+  a thumbnail for photos, text or a hex dump otherwise, and a verdict on
+  whether the data still looks like the file its name says (a `.jpg` that
+  no longer starts like a JPEG, or reads as all zeros, was overwritten or
+  erased by TRIM). **Search by content** finds photos, videos and
+  documents (JPEG, PNG, GIF, BMP, MP4/MOV/HEIC, AVI, WAV, WebP, MKV, PDF,
+  ZIP/DOCX/XLSX/PPTX) by their data when the filesystem is gone: a
+  formatted card, a "RAW" drive, a whole disk or image. Copies the chosen
+  files to a folder on another drive, keeping folders and dates. Works on
+  disks and on images made with Image disk
+  (`diskscope-gui --recover-image FILE` opens one directly).
 - **Report** – one self-contained HTML file with every drive's health,
   SMART attributes, details and storage map, plus this session's scans.
 
@@ -333,7 +349,7 @@ crates/gui    main.rs, parts.rs (partitions view), recovery.rs, info.rs, checks.
 
 - Bad-sector remapping (write to weak sectors so the drive remaps them).
 - File recovery for ext4 (NTFS, FAT and exFAT so far).
-- Recovering files by content (carving) when the filesystem is gone.
+- Carving camera RAW files (CR2, NEF, ARW) and fragmented files.
 - Filesystem-aware grow (resize2fs / NTFS extend) after growing a partition.
 
 ## Contributing

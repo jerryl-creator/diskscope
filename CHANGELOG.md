@@ -6,6 +6,18 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Previews in Recover files**: a thumbnail for photos, text or hex
+  otherwise, and a verdict on whether the content still matches the name
+  (catches files erased by TRIM or overwritten, even when rated Good).
+  GUI: click a name; TUI: `v`.
+- **Search by content** (file carving): photos, videos and documents found
+  by their data on a whole disk, partition or image when the filesystem
+  is gone. GUI button; TUI `c`.
+- `diskscope-gui --recover-image FILE` opens Recover files on an image.
+- README: the Windows SmartScreen warning and how to check downloads;
+  new screenshots (Recover files with a preview, Health history).
+
 ## [0.3.0] - 2026-12-08
 
 ### Added
