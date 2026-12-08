@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-08
+
 ### Added
 - **FAT12/16/32 and exFAT file recovery** (USB sticks, SD and camera
   cards), next to NTFS: deleted files are found with their long names and
@@ -23,6 +25,13 @@ follow [Semantic Versioning](https://semver.org/).
   not be read") and partial-cluster reads failed on real disks.
 - SMART on USB flash drives and other drives without SMART is reported as
   not supported, not as a failure (the self-test skips it).
+- NVMe drive info: Identify Controller data that a storage driver returns
+  wrongly (seen with an OEM laptop's driver: zero namespaces, every
+  capability "No", TRIM shown as unsupported) is rejected instead of
+  shown; TRIM counts as supported when the drive or Windows says so.
+- Self-test round trip: reads only the test files' MFT records, so a busy
+  system drive reusing them cannot hide the result; tells TRIM (an SSD
+  erasing deleted data, random bytes on BitLocker) from a reading bug.
 
 ## [0.2.0] - 2026-12-03
 
@@ -77,7 +86,8 @@ First release (withdrawn; use 0.1.1).
 - TUI: the same tabs, keyboard-driven, with five colour themes.
 - Fuzz tests for every parser that reads from a disk.
 
-[Unreleased]: https://github.com/jerryl-creator/diskscope/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/jerryl-creator/diskscope/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/jerryl-creator/diskscope/releases/tag/v0.3.0
 [0.2.0]: https://github.com/jerryl-creator/diskscope/releases/tag/v0.2.0
 [0.1.1]: https://github.com/jerryl-creator/diskscope/releases/tag/v0.1.1
 [0.1.0]: https://github.com/jerryl-creator/diskscope/commit/38fed0a
