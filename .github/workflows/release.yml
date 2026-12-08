@@ -24,6 +24,8 @@ jobs:
           VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           test "v$VERSION" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME but Cargo.toml says $VERSION"; exit 1; }
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Check CHANGELOG.md has this version
+        run: sh packaging/release-notes.sh "${GITHUB_REF_NAME#v}" > /dev/null
 
   windows:
     needs: version
@@ -94,6 +96,9 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      - uses: actions/checkout@v7
+      - name: Release notes from CHANGELOG.md
+        run: sh packaging/release-notes.sh "${GITHUB_REF_NAME#v}" > NOTES.md
       - uses: actions/download-artifact@v8
         with:
           path: dist
@@ -107,6 +112,7 @@ jobs:
             dist/*.tar.gz
       - uses: softprops/action-gh-release@v3
         with:
+          body_path: NOTES.md
           generate_release_notes: true
           files: |
             dist/*.zip
