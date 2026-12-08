@@ -22,6 +22,16 @@ follow [Semantic Versioning](https://semver.org/).
   free space: faster, and files that still exist are not "found" again.
 - Releases carry signed build-provenance attestations
   (`gh attestation verify`).
+- Recover files (GUI): every deleted file's first 4 KiB is checked in the
+  background (best-rated first, up to 20,000) and marked ✓ looks intact /
+  ⚠ erased or overwritten; "Hide unrecoverable" and "Select all" leave
+  the ⚠ ones out. Chips filter by kind with counts (Images, Video,
+  Documents…), and a bar pinned at the bottom holds the selection, the
+  save folder and the Recover button.
+
+### Fixed
+- Recovery pages and Health → History scroll, so the save folder and the
+  Recover button can always be reached.
 - README: the Windows SmartScreen warning and how to check downloads;
   new screenshots (Recover files with a preview, Health history).
 

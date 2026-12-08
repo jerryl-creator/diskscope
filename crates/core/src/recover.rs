@@ -674,6 +674,24 @@ pub fn recover(
     Ok(out)
 }
 
+/// Reads the first 4 KiB of each file in `order` and says whether it still
+/// looks like the file its name says ([`crate::preview::verdict`]): a
+/// deleted file the filesystem rates Good may already be zeros (TRIM) or
+/// another file's data. `f(index, verdict)` returns false to stop.
+pub fn check_items(vol: &(impl Volume + ?Sized), listing: &Listing, order: &[usize], mut f: impl FnMut(usize, crate::preview::Verdict) -> bool) {
+    use crate::preview::{self, Verdict};
+    for &i in order {
+        let Some(it) = listing.items.get(i) else { continue };
+        let v = match read_item(vol, listing, i, 4096) {
+            Ok((b, _)) if !b.is_empty() => preview::verdict(&it.name, &b),
+            _ => Verdict::Unknown,
+        };
+        if !f(i, v) {
+            break;
+        }
+    }
+}
+
 /// Reads a file's data into memory (at most `max` bytes): for previews
 /// and checks. Unreadable clusters become zeros; the flag says if any did.
 pub fn read_item(vol: &(impl Volume + ?Sized), listing: &Listing, i: usize, max: u64) -> io::Result<(Vec<u8>, bool)> {
@@ -959,6 +977,25 @@ mod tests {
         }
         vol[46 * CLUSTER..47 * CLUSTER].fill(0xAB);
         vol
+    }
+
+    #[test]
+    fn content_check_visits_each_file_and_can_stop() {
+        let vol = volume();
+        let l = list(vol.as_slice(), |_, _| true).unwrap();
+        let order: Vec<usize> = (0..l.items.len()).collect();
+        let mut seen = Vec::new();
+        check_items(vol.as_slice(), &l, &order, |i, _| {
+            seen.push(i);
+            true
+        });
+        assert_eq!(seen, order);
+        let mut n = 0;
+        check_items(vol.as_slice(), &l, &order, |_, _| {
+            n += 1;
+            n < 2
+        });
+        assert_eq!(n, 2.min(order.len()), "stops when asked");
     }
 
     #[test]

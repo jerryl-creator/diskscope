@@ -9,6 +9,9 @@ use crate::platform;
 use crate::theme::{self, GREEN, RED, YELLOW, card, pal};
 use crate::widgets;
 use diskscope_core::assistant::{self, Situation, Tool};
+use diskscope_core::category::Category;
+use diskscope_core::preview::Verdict;
+use std::sync::Mutex;
 use diskscope_core::drives::Disk;
 use diskscope_core::imaging::{self, St};
 use diskscope_core::lost::{self, FoundBy};
@@ -69,7 +72,8 @@ pub struct RecoveryUi {
     rec_hide_bad: bool,
     rec_checked: BTreeSet<usize>,
     rec_view: Vec<usize>,
-    rec_view_key: Option<(String, bool, bool, usize)>,
+    /// (filter, include existing, hide bad, listing, kind, checks done / 500)
+    rec_view_key: Option<ViewKey>,
     rec_dest: String,
     rec_job: Option<Arc<Task<recover::Outcome>>>,
     rec_result: Option<Result<recover::Outcome, String>>,
@@ -79,6 +83,12 @@ pub struct RecoveryUi {
     rec_carving: bool,
     /// Content search on a readable volume skips space used by existing files.
     rec_free_only: bool,
+    /// Show only one kind of file (chips above the list).
+    rec_type: Option<Category>,
+    /// Files per kind in the current view's base set.
+    rec_counts: [usize; Category::COUNT],
+    /// Background check of the listed files' contents.
+    rec_check: Option<Check>,
 
     rep_path: String,
     rep_job: Option<Arc<Task<PathBuf>>>,
@@ -123,6 +133,9 @@ impl Default for RecoveryUi {
             preview: Default::default(),
             rec_carving: false,
             rec_free_only: true,
+            rec_type: None,
+            rec_counts: [0; Category::COUNT],
+            rec_check: None,
             rec_result: None,
             rec_problems: Vec::new(),
             rep_path: String::new(),
@@ -176,6 +189,7 @@ impl RecoveryUi {
             || self.rec_list.is_some()
             || self.rec_job.is_some()
             || self.preview.busy()
+            || self.rec_check.as_ref().is_some_and(|c| !c.task.is_finished())
             || self.rep_job.is_some()
     }
 
@@ -191,6 +205,9 @@ impl RecoveryUi {
         }
         if let Some(t) = &self.rec_job {
             t.stop();
+        }
+        if let Some(c) = &self.rec_check {
+            c.task.stop();
         }
     }
 
@@ -209,6 +226,11 @@ impl RecoveryUi {
                     let l = Arc::new(l);
                     self.listing = Some((src.clone(), l.clone()));
                     self.list_error = None;
+                    if let Some(c) = &self.rec_check {
+                        c.task.stop();
+                    }
+                    self.rec_check = Some(Check::start(src.clone(), l.clone()));
+                    self.rec_type = None;
                     // Screenshots (docs/make-screenshots.sh): show a photo preview.
                     if std::env::var_os("DISKSCOPE_SCREENSHOT").is_some()
                         && let Some(i) = l.items.iter().position(|it| it.deleted && it.condition == recover::Condition::Good && diskscope_core::preview::is_image(&it.name))
@@ -271,6 +293,14 @@ impl RecoveryUi {
         ui.add_space(12.0);
         if self.page == Page::Assistant {
             return self.assistant(ui, disks, disk_sel, health, trim); // scrolls itself
+        }
+        if self.page == Page::Files && self.listing.is_some() {
+            let p = pal(ui);
+            egui::Panel::bottom("recover-actions")
+                .resizable(false)
+                .frame(egui::Frame::new().fill(p.card).stroke(egui::Stroke::new(1.0, p.border)).corner_radius(12).inner_margin(egui::Margin::symmetric(16, 10)))
+                .show(ui, |ui| self.action_bar(ui, disks));
+            ui.add_space(4.0);
         }
         // The other pages grow with results (file lists, previews): scroll.
         egui::ScrollArea::vertical()
@@ -910,17 +940,28 @@ impl RecoveryUi {
 
         let (src, listing) = self.listing.clone()?;
         let mut preview_pick = None;
-        // Filtered, sorted view (recomputed when the filter changes).
-        let key = (self.rec_filter.to_lowercase(), self.rec_all, self.rec_hide_bad, Arc::as_ptr(&listing) as usize);
+        // Files whose content check says erased or overwritten.
+        let bad = |i: usize| self.rec_check.as_ref().and_then(|c| c.get(i)).and_then(Verdict::good) == Some(false);
+        // Filtered, sorted view (recomputed when the filter changes, and as
+        // content checks arrive while bad files are hidden).
+        let checked = if self.rec_hide_bad { self.rec_check.as_ref().map_or(0, |c| c.task.done.load(Relaxed) as usize / 500) } else { 0 };
+        let kind = self.rec_type.map_or(usize::MAX, Category::index);
+        let key = (self.rec_filter.to_lowercase(), self.rec_all, self.rec_hide_bad, Arc::as_ptr(&listing) as usize, kind, checked);
         if self.rec_view_key.as_ref() != Some(&key) {
-            let mut v: Vec<usize> = listing
+            let base: Vec<usize> = listing
                 .items
                 .iter()
                 .enumerate()
-                .filter(|(_, it)| (key.1 || it.deleted) && (!key.2 || it.condition.recoverable()))
+                .filter(|(i, it)| (key.1 || it.deleted) && (!key.2 || (it.condition.recoverable() && !bad(*i))))
                 .filter(|(_, it)| key.0.is_empty() || it.name.to_lowercase().contains(&key.0) || it.folder.to_lowercase().contains(&key.0))
                 .map(|(i, _)| i)
                 .collect();
+            let mut counts = [0usize; Category::COUNT];
+            for &i in &base {
+                counts[Category::of(&listing.items[i].name).index()] += 1;
+            }
+            self.rec_counts = counts;
+            let mut v: Vec<usize> = base.into_iter().filter(|&i| self.rec_type.is_none_or(|t| Category::of(&listing.items[i].name) == t)).collect();
             v.sort_by_key(|&i| {
                 let it = &listing.items[i];
                 (it.condition.rank(), std::cmp::Reverse(it.size))
@@ -934,19 +975,47 @@ impl RecoveryUi {
                 ui.add(egui::TextEdit::singleline(&mut self.rec_filter).hint_text(format!("{}  Filter by name or folder", icons::MAGNIFYING_GLASS)).desired_width(220.0));
                 ui.checkbox(&mut self.rec_all, "Include existing files");
                 ui.checkbox(&mut self.rec_hide_bad, "Hide unrecoverable");
-                if ui.button("Select all shown").clicked() {
-                    self.rec_checked.extend(self.rec_view.iter().copied().filter(|&i| listing.items[i].condition.recoverable()));
+                let what = self.rec_type.map_or("shown".to_string(), |t| t.label().to_lowercase());
+                if ui.button(format!("Select all {what}")).on_hover_text("Leaves out files the content check found erased or overwritten").clicked() {
+                    self.rec_checked.extend(self.rec_view.iter().copied().filter(|&i| listing.items[i].condition.recoverable() && !bad(i)));
                 }
                 if ui.button("Select none").clicked() {
                     self.rec_checked.clear();
                 }
             });
+            // Kinds of file, with counts: one click shows one kind.
+            ui.horizontal_wrapped(|ui| {
+                let total: usize = self.rec_counts.iter().sum();
+                if ui.selectable_label(self.rec_type.is_none(), format!("All {total}")).clicked() {
+                    self.rec_type = None;
+                }
+                for c in Category::ALL {
+                    let n = self.rec_counts[c.index()];
+                    if n > 0 && ui.selectable_label(self.rec_type == Some(c), format!("{} {n}", c.label())).clicked() {
+                        self.rec_type = if self.rec_type == Some(c) { None } else { Some(c) };
+                    }
+                }
+            });
+            if let Some(c) = &self.rec_check {
+                let (done, good, gone) = c.tally();
+                let line = if !c.task.is_finished() {
+                    format!("Checking contents… {done} of {}: {good} look intact, {gone} erased or overwritten so far", c.planned)
+                } else if c.planned > 0 {
+                    format!("Checked {done} deleted files: {good} look intact, {gone} erased or overwritten{}", if gone > 0 && !self.rec_hide_bad { " (tick \"Hide unrecoverable\" to hide those)" } else { "" })
+                } else {
+                    String::new()
+                };
+                if !line.is_empty() {
+                    ui.label(RichText::new(line).small().color(p.weak));
+                }
+            }
             if let Some(n) = &listing.note {
                 ui.colored_label(YELLOW, n);
             }
             ui.add_space(4.0);
             let row_h = 26.0;
-            let height = (ui.available_height() - 140.0).clamp(160.0, 520.0);
+            // The page scrolls; the list gets its own room (up to ~16 rows).
+            let height = (self.rec_view.len() as f32 * row_h + 8.0).clamp(row_h * 3.0, 420.0);
             egui::ScrollArea::vertical().max_height(height).auto_shrink([false, true]).show_rows(ui, row_h, self.rec_view.len(), |ui, range| {
                 for k in range {
                     let i = self.rec_view[k];
@@ -969,6 +1038,20 @@ impl RecoveryUi {
                         };
                         let (r, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
                         ui.painter().circle_filled(r.center(), 4.5, c);
+                        // Content check: does it still look like the file?
+                        match self.rec_check.as_ref().and_then(|ch| ch.get(i)) {
+                            Some(v) => {
+                                let (icon, col) = match v.good() {
+                                    Some(true) => (icons::SHIELD_CHECK, GREEN),
+                                    Some(false) => (icons::WARNING, RED),
+                                    None => ("·", p.weak),
+                                };
+                                ui.add_sized([16.0, row_h], egui::Label::new(RichText::new(icon).color(col))).on_hover_text(v.message());
+                            }
+                            None => {
+                                ui.add_sized([16.0, row_h], egui::Label::new(""));
+                            }
+                        }
                         ui.add_sized([70.0, row_h], egui::Label::new(RichText::new(human(it.size)).color(p.text)));
                         let name = if it.deleted { RichText::new(&it.name).color(p.text) } else { RichText::new(&it.name).color(p.weak) };
                         let name = if self.preview.selected() == Some(i) { name.underline() } else { name };
@@ -995,21 +1078,28 @@ impl RecoveryUi {
         self.preview.show(ui, &listing);
         ui.add_space(12.0);
 
+        None
+    }
+
+    /// The bar pinned under Recover files: what is ticked, where it goes,
+    /// and the Recover button, without scrolling past the list.
+    fn action_bar(&mut self, ui: &mut egui::Ui, disks: &[Disk]) {
+        let p = pal(ui);
+        let Some((src, listing)) = self.listing.clone() else { return };
         let picks: Vec<usize> = self.rec_checked.iter().copied().collect();
         let bytes: u64 = picks.iter().map(|&i| listing.items[i].size).sum();
-        card(ui, |ui| {
+        {
             ui.horizontal(|ui| {
-                ui.label("Save to folder");
+                ui.label(RichText::new(format!("{} selected · {}", picks.len(), human(bytes))).strong().color(if picks.is_empty() { p.weak } else { p.text }));
+                ui.add_space(12.0);
+                ui.label("Save to");
                 ui.add(egui::TextEdit::singleline(&mut self.rec_dest).hint_text("a folder on a different drive").desired_width(380.0));
                 if ui.button("Suggest").clicked()
                     && let Some((dir, _)) = suggest_dir(disks, src.disk.as_deref())
                 {
                     self.rec_dest = dir.join("Recovered files").display().to_string();
                 }
-            });
-            problems(ui, &self.rec_problems);
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
+                ui.add_space(8.0);
                 if let Some(t) = &self.rec_job {
                     ui.spinner();
                     ui.label(format!("Copying… {} of {}", human(t.done.load(Relaxed)), human(bytes)));
@@ -1034,6 +1124,7 @@ impl RecoveryUi {
                     }
                 }
             });
+            problems(ui, &self.rec_problems);
             match &self.rec_result {
                 Some(Ok(o)) => {
                     ui.add_space(6.0);
@@ -1053,8 +1144,7 @@ impl RecoveryUi {
                 }
                 None => {}
             }
-        });
-        None
+        }
     }
 
     // ------------------------------------------------------------ report
@@ -1132,5 +1222,63 @@ fn all_sources(disks: &[Disk]) -> Vec<recover::Source> {
     let mut v = recover::sources(disks);
     v.extend(recover::disk_sources(disks));
     v
+}
+
+type ViewKey = (String, bool, bool, usize, usize, usize);
+
+/// "Does this file still look like itself?" for the listed files, filled
+/// in the background, best-rated files first.
+struct Check {
+    verdicts: Arc<Mutex<Vec<Option<Verdict>>>>,
+    task: Arc<Task<()>>,
+    /// How many files are being checked.
+    planned: usize,
+}
+
+/// At most this many files are checked (the best-rated deleted ones).
+const CHECK_MAX: usize = 20_000;
+
+impl Check {
+    fn start(src: recover::Source, l: Arc<Listing>) -> Check {
+        let mut order: Vec<usize> = (0..l.items.len()).filter(|&i| l.items[i].deleted && l.items[i].condition.recoverable() && l.items[i].size > 0).collect();
+        order.sort_by_key(|&i| (l.items[i].condition.rank(), std::cmp::Reverse(l.items[i].size)));
+        order.truncate(CHECK_MAX);
+        let verdicts = Arc::new(Mutex::new(vec![None; l.items.len()]));
+        let (v2, planned) = (verdicts.clone(), order.len());
+        let task = Task::spawn(move |t| {
+            t.total.store(order.len() as u64, Relaxed);
+            recover::with_volume(&src, |vol| {
+                let mut n = 0;
+                recover::check_items(vol, &l, &order, |i, v| {
+                    v2.lock().unwrap()[i] = Some(v);
+                    n += 1;
+                    t.done.store(n, Relaxed);
+                    !t.cancelled()
+                });
+                Ok(())
+            })
+            .map_err(|e| e.to_string())
+        });
+        Check { verdicts, task, planned }
+    }
+
+    fn get(&self, i: usize) -> Option<Verdict> {
+        self.verdicts.lock().unwrap().get(i).copied().flatten()
+    }
+
+    /// (checked, look intact, erased or overwritten)
+    fn tally(&self) -> (usize, usize, usize) {
+        let v = self.verdicts.lock().unwrap();
+        let mut t = (0, 0, 0);
+        for x in v.iter().flatten() {
+            t.0 += 1;
+            match x.good() {
+                Some(true) => t.1 += 1,
+                Some(false) => t.2 += 1,
+                None => {}
+            }
+        }
+        t
+    }
 }
 
