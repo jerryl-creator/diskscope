@@ -332,21 +332,25 @@ fn round_trip(r: &mut Runner, sources: &[crate::recover::Source]) {
     // exactly. That separates "reading is wrong" from "TRIM erased the
     // deleted one" (on BitLocker erased blocks read back as random bytes).
     let keep_dir = base.join(format!("{tag}-keep"));
+    // Names carry the run's tag: the deleted folder's own record can be
+    // reused at once in a busy folder (the files then sit in a "lost
+    // folder"), and earlier runs leave deleted files of the same size.
+    let (big_name, small_name, keep_name) = (format!("{tag}-big.bin"), format!("{tag}-small.txt"), format!("{tag}-keep.bin"));
     let mut keep = vec![0u8; 200_000];
     crate::rawio::pattern(&mut keep, 0, 0xC0DE);
     let written = (|| -> std::io::Result<()> {
         fs::create_dir(&dir)?;
         fs::create_dir(&keep_dir)?;
-        let mut f = fs::File::create(keep_dir.join("keep.bin"))?;
+        let mut f = fs::File::create(keep_dir.join(&keep_name))?;
         f.write_all(&keep)?;
         f.sync_all()?;
-        for (n, data) in [("big.bin", &big), ("small.txt", &small)] {
+        for (n, data) in [(&big_name, &big), (&small_name, &small)] {
             let mut f = fs::File::create(dir.join(n))?;
             f.write_all(data)?;
             f.sync_all()?;
         }
-        fs::remove_file(dir.join("big.bin"))?;
-        fs::remove_file(dir.join("small.txt"))?;
+        fs::remove_file(dir.join(&big_name))?;
+        fs::remove_file(dir.join(&small_name))?;
         fs::remove_dir(&dir)?;
         flush_volume(&mount);
         Ok(())
@@ -358,17 +362,25 @@ fn round_trip(r: &mut Runner, sources: &[crate::recover::Source]) {
         return;
     }
     let result = crate::recover::with_volume(src, |v| {
-        let l = crate::recover::list(v, |_, _| true)?;
-        let find = |n: &str| l.items.iter().position(|i| i.name == n && i.folder.ends_with(&tag));
-        let (Some(b), Some(s)) = (find("big.bin"), find("small.txt")) else {
+        // The file table may reach the disk a moment later: try a few times.
+        let mut l = crate::recover::list(v, |_, _| true)?;
+        for _ in 0..3 {
+            if l.items.iter().any(|i| i.name == big_name) {
+                break;
+            }
+            std::thread::sleep(Duration::from_secs(2));
+            flush_volume(&mount);
+            l = crate::recover::list(v, |_, _| true)?;
+        }
+        let find = |n: &str| l.items.iter().position(|i| i.name == n);
+        let (Some(b), Some(s)) = (find(&big_name), find(&small_name)) else {
             return Ok((Outcome::Fail, "the deleted test files were not found in the master file table (it may not have been written to disk yet)".to_string()));
         };
         let (bi, si) = (&l.items[b], &l.items[s]);
         if !bi.deleted || !si.deleted || bi.size != big.len() as u64 || si.size != small.len() as u64 {
             return Ok((Outcome::Fail, format!("found, but deleted={}/{} sizes={}/{}", bi.deleted, si.deleted, bi.size, si.size)));
         }
-        let keep_name = format!("{tag}-keep");
-        let live_ok = match l.items.iter().position(|i| i.name == "keep.bin" && i.folder.ends_with(&keep_name)) {
+        let live_ok = match find(&keep_name) {
             Some(k) => crate::recover::read_item(v, &l, k, u64::MAX)?.0 == keep,
             None => false,
         };
