@@ -22,6 +22,7 @@ use crate::units::human;
 use std::io;
 use std::path::{Path, PathBuf};
 
+pub mod carve;
 mod fat;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -637,6 +638,9 @@ pub struct Source {
     pub ssd: bool,
     /// Where the volume is mounted, if it is.
     pub mount: Option<String>,
+    /// A whole disk or image with no readable filesystem: only a search by
+    /// content (carving) works on it.
+    pub raw: bool,
 }
 
 impl Source {
@@ -677,6 +681,7 @@ pub fn sources(disks: &[Disk]) -> Vec<Source> {
                     disk: Some(d.name.clone()),
                     ssd: d.rotational == Some(false) || d.bus == crate::drives::Bus::Nvme,
                     mount: p.mount.clone(),
+                    raw: false,
                 });
                 continue;
             }
@@ -694,10 +699,29 @@ pub fn sources(disks: &[Disk]) -> Vec<Source> {
                 disk: Some(d.name.clone()),
                 ssd: d.rotational == Some(false) || d.bus == crate::drives::Bus::Nvme,
                 mount: p.mount.clone(),
+                raw: false,
             });
         }
     }
     out
+}
+
+/// Every disk as a whole, for a search by content when its filesystem or
+/// partition table is gone.
+pub fn disk_sources(disks: &[Disk]) -> Vec<Source> {
+    disks
+        .iter()
+        .map(|d| Source {
+            path: d.path.clone(),
+            offset: 0,
+            len: d.size,
+            label: format!("Whole disk {} · {} · {} (search by content)", d.name, d.model, human(d.size)),
+            disk: Some(d.name.clone()),
+            ssd: d.rotational == Some(false) || d.bus == crate::drives::Bus::Nvme,
+            mount: None,
+            raw: true,
+        })
+        .collect()
 }
 
 /// `\\.\C:` for a drive letter whose volume reads as NTFS (an unlocked
@@ -726,6 +750,7 @@ pub fn sources_in_image(path: &Path) -> io::Result<Vec<Source>> {
         disk: None,
         ssd: false,
         mount: None,
+        raw: false,
     };
     if let Some(p) = fsprobe::probe(&file, 0).filter(|p| supported(p.fs)) {
         out.push(mk(0, len, format!("whole image, {}", p.fs.label())));
@@ -741,6 +766,8 @@ pub fn sources_in_image(path: &Path) -> io::Result<Vec<Source>> {
             }
         }
     }
+    // Nothing readable (or as well): the whole image, searched by content.
+    out.push(Source { raw: true, ..mk(0, len, "whole image (search by content)".into()) });
     Ok(out)
 }
 

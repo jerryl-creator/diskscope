@@ -110,6 +110,8 @@ pub struct Rescue {
     view: Vec<usize>,
     view_key: Option<(String, bool, usize)>,
     rec_cursor: usize,
+    /// The running list task is a search by content.
+    carving: bool,
     /// "v": preview of one file (index, verdict text, good?, lines).
     peek: Option<(usize, String, Option<bool>, Vec<String>)>,
     checked: BTreeSet<usize>,
@@ -154,6 +156,7 @@ impl Default for Rescue {
             view: Vec::new(),
             view_key: None,
             rec_cursor: 0,
+            carving: false,
             peek: None,
             checked: BTreeSet::new(),
             rec_dest: String::new(),
@@ -226,7 +229,7 @@ impl Rescue {
             Page::Info | Page::Map => &[("←→", "disk"), ("g", "re-read"), ("a i m d l f r", "pages")],
             Page::Image => &[("↑↓", "source"), ("e", "destination"), ("S", "suggest"), ("⏎", "preview/start"), ("x", "stop")],
             Page::Lost => &[("←→", "disk"), ("o", "image file"), ("⏎", "scan"), ("space", "tick"), ("t", "GPT/MBR"), ("w", "restore"), ("x", "stop")],
-            Page::Files => &[("←→", "volume"), ("o", "image"), ("⏎", "read list"), ("space", "tick"), ("v", "preview"), ("/", "filter"), ("A", "all files"), ("e", "folder"), ("s", "recover")],
+            Page::Files => &[("←→", "volume"), ("o", "image"), ("⏎", "read list"), ("space", "tick"), ("v", "preview"), ("c", "content search"), ("/", "filter"), ("A", "all files"), ("e", "folder"), ("s", "recover")],
             Page::Report => &[("e", "path"), ("⏎", "create report")],
         }
     }
@@ -364,7 +367,7 @@ impl Rescue {
             self.page = *p;
             self.msg = None;
             if *p == Page::Files && self.rec_sources.is_none() {
-                self.rec_sources = Some(recover::sources(disks));
+                self.rec_sources = Some(all_sources(disks));
             }
             return None;
         }
@@ -511,9 +514,29 @@ impl Rescue {
                     KeyCode::Left if !busy && nsrc > 0 => self.rec_sel = (self.rec_sel + nsrc - 1) % nsrc,
                     KeyCode::Right if !busy && nsrc > 0 => self.rec_sel = (self.rec_sel + 1) % nsrc,
                     KeyCode::Char('o') if !busy => self.start_input(Input::RecImage),
-                    KeyCode::Char('g') if !busy => self.rec_sources = Some(recover::sources(disks)),
-                    KeyCode::Enter if !busy => {
+                    KeyCode::Char('g') if !busy => self.rec_sources = Some(all_sources(disks)),
+                    KeyCode::Char('c') if !busy => {
                         if let Some(src) = self.rec_sources.as_ref().and_then(|l| l.get(self.rec_sel)).cloned() {
+                            let s2 = src.clone();
+                            let t = Task::spawn(move |t| {
+                                recover::with_volume(&s2, |vol| {
+                                    t.total.store(s2.len, Relaxed);
+                                    recover::carve::search(vol, s2.len, |d, n| {
+                                        t.done.store(d, Relaxed);
+                                        *t.note.lock().unwrap() = n.to_string();
+                                        !t.cancelled()
+                                    })
+                                })
+                                .map_err(|e| diskscope_core::rawio::denied(e).to_string())
+                            });
+                            self.rec_list = Some((src, t));
+                            self.carving = true;
+                            self.msg = None;
+                        }
+                    }
+                    KeyCode::Enter if !busy => {
+                        if let Some(src) = self.rec_sources.as_ref().and_then(|l| l.get(self.rec_sel)).filter(|s| !s.raw).cloned() {
+                            self.carving = false;
                             let s2 = src.clone();
                             let t = Task::spawn(move |t| {
                                 recover::with_volume(&s2, |vol| {
@@ -894,11 +917,19 @@ impl Rescue {
             out.push(Line::from("! SSD: with TRIM, deleted files are usually erased (zeros, or random bytes on BitLocker), even when rated Good.").fg(Color::Yellow));
         }
         if let Some((_, t)) = &self.rec_list {
-            out.push(Line::raw(format!("Reading the master file table… {} records", t.done.load(Relaxed))));
+            out.push(Line::raw(if self.carving {
+                format!("Searching by content… {} of {} · {} found (x stops)", human(t.done.load(Relaxed)), human(t.total.load(Relaxed)), t.note())
+            } else {
+                format!("Reading the file table… {} records", t.done.load(Relaxed))
+            }));
             return out;
         }
         let Some((_, l)) = self.listing.clone() else {
-            out.push(Line::from(if src.is_some() { "Press ⏎ to read the file list." } else { "No NTFS, FAT or exFAT volume found here (unmounted ones need admin). Press o to open a disk or partition image." }).fg(ACCENT));
+            out.push(Line::from(if src.is_some_and(|s| s.raw) {
+                "No readable filesystem: press c to search by content (photos, videos, documents)."
+            } else if src.is_some() {
+                "Press ⏎ to read the file list, or c to search by content."
+            } else { "No NTFS, FAT or exFAT volume found here (unmounted ones need admin). Press o to open a disk or partition image." }).fg(ACCENT));
             return out;
         };
         let key = (self.filter.to_lowercase(), self.rec_all, Arc::as_ptr(&l) as usize);
@@ -991,5 +1022,12 @@ fn peek(src: &recover::Source, l: &Listing, i: usize) -> (usize, String, Option<
         }
         Err(e) => (i, format!("Could not read it: {e}"), Some(false), Vec::new()),
     }
+}
+
+/// Volumes with a filesystem first, then whole disks for a content search.
+fn all_sources(disks: &[diskscope_core::drives::Disk]) -> Vec<recover::Source> {
+    let mut v = recover::sources(disks);
+    v.extend(recover::disk_sources(disks));
+    v
 }
 

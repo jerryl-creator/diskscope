@@ -109,6 +109,36 @@ fn fat_and_exfat_recovery_survive_corruption() {
 }
 
 #[test]
+fn carving_survives_planted_headers() {
+    let mut rng = rng();
+    let heads: [&[u8]; 9] = [
+        &[0xFF, 0xD8, 0xFF, 0xE0],
+        b"\x89PNG\r\n\x1a\n",
+        b"GIF89a",
+        b"BM\0\0\0\0\0\0\0\0\x36\0\0\0\x28\0",
+        b"\0\0\0\x20ftypisom",
+        b"RIFF\0\0\0\0AVI ",
+        &[0x1A, 0x45, 0xDF, 0xA3, 0x84],
+        b"%PDF-1.7",
+        b"PK\x03\x04\x14",
+    ];
+    for _ in 0..40 {
+        let mut vol = rng.bytes(1 << 20);
+        for _ in 0..30 {
+            let at = rng.below(vol.len() / 512) * 512;
+            let h = heads[rng.below(heads.len())];
+            let end = (at + h.len()).min(vol.len());
+            vol[at..end].copy_from_slice(&h[..end - at]);
+        }
+        if let Ok(l) = recover::carve::search(vol.as_slice(), vol.len() as u64, |_, _| true) {
+            for i in 0..l.items.len().min(4) {
+                let _ = recover::read_item(vol.as_slice(), &l, i, 1 << 20);
+            }
+        }
+    }
+}
+
+#[test]
 fn filesystem_probe_survives_corruption() {
     use fsprobe::Fs::*;
     let mut rng = rng();

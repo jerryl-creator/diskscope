@@ -75,6 +75,8 @@ pub struct RecoveryUi {
     rec_result: Option<Result<recover::Outcome, String>>,
     rec_problems: Vec<String>,
     preview: crate::preview_view::PreviewUi,
+    /// The running list task is a search by content.
+    rec_carving: bool,
 
     rep_path: String,
     rep_job: Option<Arc<Task<PathBuf>>>,
@@ -117,6 +119,7 @@ impl Default for RecoveryUi {
             rec_dest: String::new(),
             rec_job: None,
             preview: Default::default(),
+            rec_carving: false,
             rec_result: None,
             rec_problems: Vec::new(),
             rep_path: String::new(),
@@ -745,13 +748,13 @@ impl RecoveryUi {
     fn files_page(&mut self, ui: &mut egui::Ui, disks: &[Disk]) -> Option<Out> {
         let p = pal(ui);
         if self.rec_sources.is_none() {
-            self.rec_sources = Some(recover::sources(disks));
+            self.rec_sources = Some(all_sources(disks));
         }
         let sources = self.rec_sources.clone().unwrap_or_default();
         let busy = self.rec_list.is_some() || self.rec_job.is_some();
         card(ui, |ui| {
             ui.label(
-                RichText::new("Lists the files an NTFS volume's master file table still describes, including deleted ones, and copies the ones you pick to another drive. The volume is only read.")
+                RichText::new("Read file list: every file an NTFS, FAT or exFAT volume still describes, deleted ones included. Search by content: photos, videos and documents found by their data when the filesystem is gone (formatted card, \"RAW\" drive); slower, and names are lost. Pick files and copy them to another drive. The source is only read.")
                     .color(p.weak),
             );
             ui.add_space(8.0);
@@ -765,7 +768,7 @@ impl RecoveryUi {
                         }
                     });
                     if ui.add(theme::icon_button(icons::ARROW_CLOCKWISE, "")).on_hover_text("Look for volumes again").clicked() {
-                        self.rec_sources = Some(recover::sources(disks));
+                        self.rec_sources = Some(all_sources(disks));
                     }
                 });
                 ui.horizontal(|ui| {
@@ -789,12 +792,20 @@ impl RecoveryUi {
             ui.horizontal(|ui| {
                 if let Some((_, t)) = &self.rec_list {
                     ui.spinner();
-                    ui.label(format!("Reading the master file table… {} records", t.done.load(Relaxed)));
+                    if self.rec_carving {
+                        let (d, n) = (t.done.load(Relaxed), t.total.load(Relaxed));
+                        ui.label(format!("Searching by content… {} of {} · {} found", human(d), human(n), t.note()));
+                    } else {
+                        ui.label(format!("Reading the file table… {} records", t.done.load(Relaxed)));
+                    }
                     ui.add(egui::ProgressBar::new(t.fraction()).desired_width(220.0).fill(p.accent));
                     if ui.button("Stop").clicked() {
                         t.stop();
                     }
-                } else if accent_button(ui, !busy && sources.get(self.rec_sel).is_some(), icons::MAGNIFYING_GLASS, "Read file list") {
+                } else {
+                    let sel = sources.get(self.rec_sel).cloned();
+                    let can_list = !busy && sel.as_ref().is_some_and(|s| !s.raw);
+                    if accent_button(ui, can_list, icons::MAGNIFYING_GLASS, "Read file list") {
                     let src = sources[self.rec_sel].clone();
                     let s2 = src.clone();
                     let task = Task::spawn(move |t| {
@@ -809,8 +820,35 @@ impl RecoveryUi {
                     });
                     self.rec_list = Some((src, task));
                     self.rec_result = None;
+                    self.rec_carving = false;
+                    }
+                    if ui
+                        .add_enabled(!busy && sel.is_some(), egui::Button::new(format!("{}  Search by content", icons::MAGNIFYING_GLASS)))
+                        .on_hover_text("Reads the whole source looking for the start of photos, videos and documents. Works without a filesystem; takes as long as reading the drive.")
+                        .clicked()
+                        && let Some(src) = sel
+                    {
+                        let s2 = src.clone();
+                        let task = Task::spawn(move |t| {
+                            recover::with_volume(&s2, |vol| {
+                                t.total.store(s2.len, Relaxed);
+                                recover::carve::search(vol, s2.len, |d, n| {
+                                    t.done.store(d, Relaxed);
+                                    *t.note.lock().unwrap() = n.to_string();
+                                    !t.cancelled()
+                                })
+                            })
+                            .map_err(|e| diskscope_core::rawio::denied(e).to_string())
+                        });
+                        self.rec_list = Some((src, task));
+                        self.rec_result = None;
+                        self.rec_carving = true;
+                    }
                 }
             });
+            if sources.get(self.rec_sel).is_some_and(|s| s.raw) {
+                ui.label(RichText::new("This source has no readable filesystem here: use Search by content.").small().color(p.weak));
+            }
             if let Some(e) = &self.list_error {
                 ui.colored_label(RED, e);
             }
@@ -1035,3 +1073,11 @@ fn disk_combo(ui: &mut egui::Ui, id: &str, disks: &[Disk], sel: &mut usize) {
         }
     });
 }
+
+/// Volumes with a filesystem first, then whole disks for a content search.
+fn all_sources(disks: &[Disk]) -> Vec<recover::Source> {
+    let mut v = recover::sources(disks);
+    v.extend(recover::disk_sources(disks));
+    v
+}
+
