@@ -203,8 +203,20 @@ impl RecoveryUi {
         {
             match r {
                 Ok(l) => {
-                    self.listing = Some((src.clone(), Arc::new(l)));
+                    let l = Arc::new(l);
+                    self.listing = Some((src.clone(), l.clone()));
                     self.list_error = None;
+                    // Screenshots (docs/make-screenshots.sh): show a photo preview.
+                    if std::env::var_os("DISKSCOPE_SCREENSHOT").is_some()
+                        && let Some(i) = l.items.iter().position(|it| it.deleted && it.condition == recover::Condition::Good && diskscope_core::preview::is_image(&it.name))
+                    {
+                        let src = src.clone();
+                        self.rec_list = None;
+                        self.preview.request(i, src, l);
+                        self.rec_checked.clear();
+                        self.rec_view_key = None;
+                        return;
+                    }
                 }
                 Err(e) => self.list_error = Some(e),
             }
@@ -727,18 +739,71 @@ impl RecoveryUi {
 
     // ------------------------------------------------------------ files
 
+    /// Reads the file list of `src` in the background.
+    fn start_list(&mut self, src: recover::Source) {
+        let s2 = src.clone();
+        let task = Task::spawn(move |t| {
+            recover::with_volume(&s2, |vol| {
+                recover::list(vol, |d, total| {
+                    t.done.store(d, Relaxed);
+                    t.total.store(total, Relaxed);
+                    !t.cancelled()
+                })
+            })
+            .map_err(|e| diskscope_core::rawio::denied(e).to_string())
+        });
+        self.rec_list = Some((src, task));
+        self.rec_result = None;
+        self.rec_carving = false;
+    }
+
+    /// Searches `src` by content in the background.
+    fn start_carve(&mut self, src: recover::Source) {
+        let s2 = src.clone();
+        let task = Task::spawn(move |t| {
+            recover::with_volume(&s2, |vol| {
+                t.total.store(s2.len, Relaxed);
+                recover::carve::search(vol, s2.len, |d, n| {
+                    t.done.store(d, Relaxed);
+                    *t.note.lock().unwrap() = n.to_string();
+                    !t.cancelled()
+                })
+            })
+            .map_err(|e| diskscope_core::rawio::denied(e).to_string())
+        });
+        self.rec_list = Some((src, task));
+        self.rec_result = None;
+        self.rec_carving = true;
+    }
+
+    /// `--recover-image FILE`: Recover files on that image, its file list
+    /// read (or searched by content when it has no filesystem).
+    pub fn open_recover_image(&mut self, path: &Path, disks: &[Disk]) {
+        self.page = Page::Files;
+        self.rec_sources = Some(all_sources(disks));
+        self.rec_image = path.display().to_string();
+        self.open_image_sources();
+        if let Some(src) = self.rec_sources.as_ref().and_then(|l| l.get(self.rec_sel)).cloned()
+            && self.list_error.is_none()
+        {
+            if src.raw { self.start_carve(src) } else { self.start_list(src) }
+        }
+    }
+
     fn open_image_sources(&mut self) {
         let path = PathBuf::from(self.rec_image.trim());
         match recover::sources_in_image(&path) {
             Ok(v) if v.is_empty() => self.list_error = Some(format!("No NTFS, FAT or exFAT volume found in {}", path.display())),
             Ok(v) => {
                 let list = self.rec_sources.get_or_insert_with(Vec::new);
+                // Select the first volume with a filesystem, else the whole image.
+                let pick = v.iter().find(|s| !s.raw).or(v.first()).cloned();
                 for s in v {
                     if !list.contains(&s) {
                         list.push(s);
                     }
                 }
-                self.rec_sel = list.len() - 1;
+                self.rec_sel = pick.and_then(|p| list.iter().position(|s| *s == p)).unwrap_or(list.len() - 1);
                 self.list_error = None;
             }
             Err(e) => self.list_error = Some(format!("{}: {e}", path.display())),
@@ -806,21 +871,7 @@ impl RecoveryUi {
                     let sel = sources.get(self.rec_sel).cloned();
                     let can_list = !busy && sel.as_ref().is_some_and(|s| !s.raw);
                     if accent_button(ui, can_list, icons::MAGNIFYING_GLASS, "Read file list") {
-                    let src = sources[self.rec_sel].clone();
-                    let s2 = src.clone();
-                    let task = Task::spawn(move |t| {
-                        recover::with_volume(&s2, |vol| {
-                            recover::list(vol, |d, total| {
-                                t.done.store(d, Relaxed);
-                                t.total.store(total, Relaxed);
-                                !t.cancelled()
-                            })
-                        })
-                        .map_err(|e| diskscope_core::rawio::denied(e).to_string())
-                    });
-                    self.rec_list = Some((src, task));
-                    self.rec_result = None;
-                    self.rec_carving = false;
+                        self.start_list(sources[self.rec_sel].clone());
                     }
                     if ui
                         .add_enabled(!busy && sel.is_some(), egui::Button::new(format!("{}  Search by content", icons::MAGNIFYING_GLASS)))
@@ -828,21 +879,7 @@ impl RecoveryUi {
                         .clicked()
                         && let Some(src) = sel
                     {
-                        let s2 = src.clone();
-                        let task = Task::spawn(move |t| {
-                            recover::with_volume(&s2, |vol| {
-                                t.total.store(s2.len, Relaxed);
-                                recover::carve::search(vol, s2.len, |d, n| {
-                                    t.done.store(d, Relaxed);
-                                    *t.note.lock().unwrap() = n.to_string();
-                                    !t.cancelled()
-                                })
-                            })
-                            .map_err(|e| diskscope_core::rawio::denied(e).to_string())
-                        });
-                        self.rec_list = Some((src, task));
-                        self.rec_result = None;
-                        self.rec_carving = true;
+                        self.start_carve(src);
                     }
                 }
             });

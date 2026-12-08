@@ -42,6 +42,8 @@ struct Startup {
     theme: Option<theme::ThemeName>,
     /// Sub-page from `--tab` (drive-info, storage-map, image, lost, files, report).
     page: Option<String>,
+    /// `--recover-image FILE`: open Recover files on a disk image.
+    recover_image: Option<PathBuf>,
 }
 
 fn main() {
@@ -58,6 +60,7 @@ fn main() {
     let mut root = None;
     let mut tab = None;
     let mut image = None;
+    let mut recover_image: Option<PathBuf> = None;
     let mut theme_pref = None;
     let mut page = None;
     let mut renderer = std::env::var("DISKSCOPE_RENDERER").ok();
@@ -67,6 +70,8 @@ fn main() {
             theme_pref = args.next().as_deref().and_then(theme::ThemeName::parse);
         } else if a == "--image" {
             image = args.next().map(PathBuf::from);
+        } else if a == "--recover-image" {
+            recover_image = args.next().map(PathBuf::from);
         } else if a == "--renderer" {
             renderer = args.next();
         } else if a == "--tab" {
@@ -93,7 +98,8 @@ fn main() {
         Some("wgpu" | "dx12" | "vulkan") => Some(eframe::Renderer::Wgpu),
         _ => None,
     };
-    let s = Startup { root, tab, image, theme: theme_pref, page };
+    let tab = if recover_image.is_some() { Tab::Recovery } else { tab };
+    let s = Startup { root, tab, image, theme: theme_pref, page, recover_image };
     report::log(&format!("start: version {} root {:?}", env!("CARGO_PKG_VERSION"), s.root));
 
     // Windows: OpenGL first (mature drivers, no shader compiler on the
@@ -145,7 +151,7 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
                 eframe::icon_data::from_png_bytes(include_bytes!("../../../packaging/diskscope-256.png"))
                     .expect("bundled icon is a valid PNG"),
             ))
-            .with_inner_size([1120.0, 720.0])
+            .with_inner_size(window_size())
             .with_min_inner_size([640.0, 400.0]),
         ..Default::default()
     };
@@ -206,6 +212,10 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
             app.tab = s.tab;
             if let Some(img) = s.image {
                 app.parts.set_image(img);
+            }
+            if let Some(img) = &s.recover_image {
+                let disks = app.disks.clone();
+                app.recovery.open_recover_image(img, &disks);
             }
             if s.tab == Tab::Health {
                 app.load_health(false);
@@ -2468,3 +2478,15 @@ fn theme_card(ui: &mut egui::Ui, t: theme::ThemeName, selected: bool, mode: Opti
     }
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
+
+/// Initial window size; DISKSCOPE_WINDOW=WxH (docs/make-screenshots.sh) overrides it.
+fn window_size() -> [f32; 2] {
+    std::env::var("DISKSCOPE_WINDOW")
+        .ok()
+        .and_then(|v| {
+            let (w, h) = v.split_once('x')?;
+            Some([w.parse().ok()?, h.parse().ok()?])
+        })
+        .unwrap_or([1120.0, 720.0])
+}
+

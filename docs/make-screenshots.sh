@@ -88,7 +88,8 @@ shot() {
     cfg=$WORK/cfg-$name
     mkdir -p "$cfg/diskscope"
     printf '%b' "$settings" > "$cfg/diskscope/settings"
-    DISKSCOPE_SCREENSHOT=1 XDG_CONFIG_HOME=$cfg ./target/release/diskscope-gui "$@" >/dev/null 2>&1 &
+    # DATA: a data folder (health history) other than your own.
+    DISKSCOPE_SCREENSHOT=1 DISKSCOPE_WINDOW=${WINDOW:-1120x720} XDG_CONFIG_HOME=$cfg XDG_DATA_HOME=${DATA:-$WORK/data-empty} ./target/release/diskscope-gui "$@" >/dev/null 2>&1 &
     pid=$!
     sleep "${WAIT:-4}"
     spectacle -b -n -a -e -S -o "$WORK/$name.png" 2>/dev/null
@@ -102,6 +103,44 @@ shot() {
 
 DARK='theme=Aurora\nfollow_system=off\nsidebar=full\n'
 
+CARD=/tmp/demo-card.img
+
+# A camera card (FAT32) with photos, three of them and a PDF deleted.
+demo_card() {
+    d=$WORK/card
+    mkdir -p "$d"
+    # Long names: FAT keeps them in long-name entries, so they come back whole.
+    magick -size 1600x1067 plasma:fractal -blur 0x2 -quality 90 "$d/Beach sunset.jpg"
+    magick -size 1600x1067 plasma:orange-purple -quality 90 "$d/Birthday party.jpg"
+    magick -size 1600x1067 gradient:skyblue-seagreen -swirl 160 -quality 90 "$d/Mountain lake.jpg"
+    magick -size 1600x1067 plasma:green-yellow -quality 90 "$d/Old town square.jpg"
+    magick -size 600x800 xc:white -pointsize 28 -annotate +50+100 'Trip plan' "$d/Trip plan.pdf"
+    rm -f "$CARD"
+    truncate -s 256M "$CARD"
+    mkfs.fat -F 32 -n CAMERA "$CARD" >/dev/null
+    mmd -i "$CARD" ::/DCIM
+    for f in "$d"/*; do mcopy -i "$CARD" "$f" "::/DCIM/$(basename "$f")"; done
+    mdel -i "$CARD" "::/DCIM/Beach sunset.jpg" "::/DCIM/Mountain lake.jpg" "::/DCIM/Old town square.jpg" "::/DCIM/Trip plan.pdf"
+    echo "demo card: $CARD"
+}
+
+# Sixty days of readings for every disk (SATA and NVMe), media errors rising.
+demo_history() {
+    mkdir -p "$WORK/data/diskscope/history"
+    lsblk -dno MODEL,SERIAL -I 8,259 2>/dev/null | while read -r line; do
+        file=$(echo "$line" | sed 's/  */ /g; s/[^A-Za-z0-9.-]/_/g; s/^_*//; s/_*$//')
+        python3 - "$WORK/data/diskscope/history/$file.log" <<'PY'
+import sys, math, time
+now = int(time.time()); out = []
+for i in range(40):
+    t = now - int((39 - i) * 1.5 * 86400)
+    media = 0 if i < 30 else (3 if i < 36 else 12 + (i - 36) * 3)
+    out.append(f"t={t}\tstatus={'Good' if i < 37 else 'Warning'}\ttemp={40 + int(6 * math.sin(i / 3)) + i % 4}\thours={4400 + i * 5}\tlife=2\twritten={(9000 + i * 40) * 10**9}\tspare={100 if i < 34 else 97}\tc:Media errors={media}\tc:Error log entries={4 + i // 8}\tc:Unsafe shutdowns={40 + i // 5}")
+open(sys.argv[1], 'w').write("\n".join(out) + "\n")
+PY
+    done
+}
+
 gui() {
     [ -d "$DEMO" ] || demo_data
     [ -f "$DISK" ] || demo_disk
@@ -112,6 +151,10 @@ gui() {
     shot "$DARK" partitions --tab partitions --image "$DISK"
     shot "$DARK" assistant --tab assistant
     shot "$DARK" appearance --tab appearance
+    [ -f "$CARD" ] || demo_card
+    WAIT=7 WINDOW=1120x1180 shot "$DARK" recover --recover-image "$CARD"
+    demo_history
+    DATA=$WORK/data shot "${DARK}zoom=0.80\n" history --tab history
     for t in paper ocean ember high-contrast; do
         n=$(echo "$t" | tr -d -)
         DEST=$SRC shot "theme=$t\nfollow_system=off\nsidebar=full\nusage_mode=treemap\n" "theme-$n" "$DEMO" --tab usage
@@ -151,10 +194,11 @@ compose() {
     # One window cut into five vertical bands, one theme each.
     set --
     x=0
+    band=$(( $(magick identify -format %w "$SRC/theme-aurora.png") / 5 ))
     for t in aurora paper ocean ember highcontrast; do
-        magick "$SRC/theme-$t.png" -crop "320x+$x+0" +repage "$WORK/band-$t.png"
+        magick "$SRC/theme-$t.png" -crop "${band}x+$x+0" +repage "$WORK/band-$t.png"
         set -- "$@" "$WORK/band-$t.png"
-        x=$((x + 320))
+        x=$((x + band))
     done
     magick "$@" +append -strip "$OUT/themes.png"
     echo "  themes.png"
