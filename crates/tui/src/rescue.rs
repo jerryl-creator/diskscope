@@ -113,7 +113,9 @@ pub struct Rescue {
     /// The running list task is a search by content.
     carving: bool,
     /// "v": preview of one file (index, verdict text, good?, lines).
-    peek: Option<(usize, String, Option<bool>, Vec<String>)>,
+    peek: Option<Peek>,
+    /// The "v" preview being read in the background.
+    peek_job: Option<Arc<Task<Peek>>>,
     checked: BTreeSet<usize>,
     rec_dest: String,
     rec_job: Option<Arc<Task<recover::Outcome>>>,
@@ -158,6 +160,7 @@ impl Default for Rescue {
             rec_cursor: 0,
             carving: false,
             peek: None,
+            peek_job: None,
             checked: BTreeSet::new(),
             rec_dest: String::new(),
             rec_job: None,
@@ -217,6 +220,9 @@ impl Rescue {
         if let Some(t) = &self.rec_job {
             t.stop();
         }
+        if let Some(t) = &self.peek_job {
+            t.stop();
+        }
     }
 
     pub fn hints(&self) -> &'static [(&'static str, &'static str)] {
@@ -235,6 +241,16 @@ impl Rescue {
     }
 
     pub fn tick(&mut self) {
+        if let Some(t) = &self.peek_job
+            && let Some(r) = t.take()
+        {
+            if let Ok(p) = r
+                && self.peek.as_ref().is_some_and(|q| q.0 == p.0)
+            {
+                self.peek = Some(p);
+            }
+            self.peek_job = None;
+        }
         if let Some((src, t)) = &self.rec_list
             && let Some(r) = t.take()
         {
@@ -249,6 +265,7 @@ impl Rescue {
             self.checked.clear();
             self.view_key = None;
             self.rec_cursor = 0;
+            self.peek = None; // it was for the previous list
         }
         if let Some(t) = &self.rec_job
             && let Some(r) = t.take()
@@ -522,8 +539,7 @@ impl Rescue {
                                 recover::with_volume(&s2, |vol| {
                                     t.total.store(s2.len, Relaxed);
                                     // A readable volume: free space only (existing files are skipped).
-                                    let used = if s2.raw { None } else { recover::used_space(vol).ok() };
-                                    recover::carve::search_free(vol, s2.len, used.as_ref(), |d, n| {
+                                    recover::carve::search_volume(vol, s2.len, !s2.raw, |d, n| {
                                         t.done.store(d, Relaxed);
                                         *t.note.lock().unwrap() = n.to_string();
                                         !t.cancelled()
@@ -572,7 +588,14 @@ impl Rescue {
                         if self.peek.as_ref().map(|p| p.0) == cur {
                             self.peek = None;
                         } else if let (Some(i), Some((src, l))) = (cur, &self.listing) {
-                            self.peek = Some(peek(src, l, i));
+                            // Read in the background: a failing disk can take
+                            // seconds per sector.
+                            if let Some(t) = &self.peek_job {
+                                t.stop();
+                            }
+                            let (src, l) = (src.clone(), l.clone());
+                            self.peek = Some((i, "Reading…".into(), None, Vec::new()));
+                            self.peek_job = Some(Task::spawn(move |_| Ok(peek(&src, &l, i))));
                         }
                     }
                     KeyCode::Char('/') => self.start_input(Input::Filter),
@@ -1011,9 +1034,11 @@ impl Rescue {
     }
 }
 
-/// The verdict and first lines (text or hex) of file `i`, read now: 64 KiB
-/// at most, quick enough to do on the key press.
-fn peek(src: &recover::Source, l: &Listing, i: usize) -> (usize, String, Option<bool>, Vec<String>) {
+/// A "v" preview: file index, verdict text, good news?, lines to show.
+type Peek = (usize, String, Option<bool>, Vec<String>);
+
+/// The verdict and first lines (text or hex) of file `i`: 64 KiB at most.
+fn peek(src: &recover::Source, l: &Listing, i: usize) -> Peek {
     use diskscope_core::preview;
     let it = &l.items[i];
     match recover::with_volume(src, |v| recover::read_item(v, l, i, 64 << 10)) {

@@ -62,15 +62,21 @@ impl<'a, V: Volume + ?Sized> Cursor<'a, V> {
     fn le32(&mut self, pos: u64) -> Option<u64> {
         self.bytes::<4>(pos).map(|b| u32::from_le_bytes(b) as u64)
     }
-    /// First position of `needle` in [from, until).
+    /// First position of `needle` in [from, until): read a block at a
+    /// time (blocks overlap by the needle's length, so no match is missed).
     fn find(&mut self, from: u64, until: u64, needle: &[u8]) -> Option<u64> {
         let until = until.min(self.end);
+        let n = needle.len();
+        let mut buf = Vec::new();
         let mut p = from;
-        while p + needle.len() as u64 <= until {
-            if self.byte(p)? == needle[0] && (1..needle.len()).all(|i| self.byte(p + i as u64) == Some(needle[i])) {
-                return Some(p);
+        while p + n as u64 <= until {
+            let len = ((until - p) as usize).min(1 << 20);
+            buf.resize(len, 0);
+            self.vol.read_at(p, &mut buf).ok()?;
+            if let Some(k) = buf.windows(n).position(|w| w == needle) {
+                return Some(p + k as u64);
             }
-            p += 1;
+            p += (len - n + 1) as u64;
         }
         None
     }
@@ -85,18 +91,23 @@ struct Kind {
     folder: &'static str,
     test: fn(&[u8]) -> bool,
     measure: Measure,
+    /// The length is checked against the file's own structure, so no other
+    /// file starts inside it and the search skips over it. RIFF and BMP only
+    /// state a size in the header: if that is wrong, skipping would hide
+    /// the files after it.
+    walked: bool,
 }
 
 const KINDS: &[Kind] = &[
-    Kind { folder: "Photos (JPEG)", test: |b| b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF && (b[3] & 0xF0 == 0xE0 || b[3] == 0xDB || b[3] == 0xEE), measure: jpeg },
-    Kind { folder: "Pictures (PNG)", test: |b| b.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR"[..8].as_ref()), measure: png },
-    Kind { folder: "Pictures (GIF)", test: |b| b.starts_with(b"GIF87a") || b.starts_with(b"GIF89a"), measure: gif },
-    Kind { folder: "Pictures (BMP)", test: |b| b.starts_with(b"BM") && b[6..10] == [0, 0, 0, 0] && u32::from_le_bytes([b[14], b[15], b[16], b[17]]) >= 12, measure: bmp },
-    Kind { folder: "Videos and photos (MP4, MOV, HEIC)", test: |b| &b[4..8] == b"ftyp" && u32::from_be_bytes([b[0], b[1], b[2], b[3]]) >= 16 && b[8..12].iter().all(|c| c.is_ascii_graphic() || *c == b' '), measure: isobmff },
-    Kind { folder: "Media (AVI, WAV, WebP)", test: |b| &b[..4] == b"RIFF" && matches!(&b[8..12], b"AVI " | b"WAVE" | b"WEBP"), measure: riff },
-    Kind { folder: "Videos (MKV, WebM)", test: |b| b.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]), measure: ebml },
-    Kind { folder: "Documents (PDF)", test: |b| b.starts_with(b"%PDF-1.") || b.starts_with(b"%PDF-2."), measure: pdf },
-    Kind { folder: "Documents and archives (ZIP, Office)", test: |b| b.starts_with(b"PK\x03\x04") && b[4] < 64, measure: zip },
+    Kind { folder: "Photos (JPEG)", test: |b| b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF && (b[3] & 0xF0 == 0xE0 || b[3] == 0xDB || b[3] == 0xEE), measure: jpeg, walked: true },
+    Kind { folder: "Pictures (PNG)", test: |b| b.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR"[..8].as_ref()), measure: png, walked: true },
+    Kind { folder: "Pictures (GIF)", test: |b| b.starts_with(b"GIF87a") || b.starts_with(b"GIF89a"), measure: gif, walked: true },
+    Kind { folder: "Pictures (BMP)", test: |b| b.starts_with(b"BM") && b[6..10] == [0, 0, 0, 0] && u32::from_le_bytes([b[14], b[15], b[16], b[17]]) >= 12, measure: bmp, walked: false },
+    Kind { folder: "Videos and photos (MP4, MOV, HEIC)", test: |b| &b[4..8] == b"ftyp" && u32::from_be_bytes([b[0], b[1], b[2], b[3]]) >= 16 && b[8..12].iter().all(|c| c.is_ascii_graphic() || *c == b' '), measure: isobmff, walked: true },
+    Kind { folder: "Media (AVI, WAV, WebP)", test: |b| &b[..4] == b"RIFF" && matches!(&b[8..12], b"AVI " | b"WAVE" | b"WEBP"), measure: riff, walked: false },
+    Kind { folder: "Videos (MKV, WebM)", test: |b| b.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]), measure: ebml, walked: true },
+    Kind { folder: "Documents (PDF)", test: |b| b.starts_with(b"%PDF-1.") || b.starts_with(b"%PDF-2."), measure: pdf, walked: true },
+    Kind { folder: "Documents and archives (ZIP, Office)", test: |b| b.starts_with(b"PK\x03\x04") && b[4] < 64, measure: zip, walked: true },
 ];
 
 fn jpeg(c: &mut Cursor<'_, dyn Volume + '_>, s: u64) -> Option<(u64, &'static str)> {
@@ -131,7 +142,11 @@ fn jpeg(c: &mut Cursor<'_, dyn Volume + '_>, s: u64) -> Option<(u64, &'static st
                 }
                 if c.byte(p)? == 0xFF {
                     let n = c.byte(p + 1)?;
-                    if n != 0 && !(0xD0..=0xD7).contains(&n) && n != 0xFF {
+                    if n == 0xFF {
+                        p += 1; // fill byte: the marker may follow
+                        continue;
+                    }
+                    if n != 0 && !(0xD0..=0xD7).contains(&n) {
                         break;
                     }
                     p += 1;
@@ -216,10 +231,8 @@ fn isobmff(c: &mut Cursor<'_, dyn Volume + '_>, s: u64) -> Option<(u64, &'static
             0 => return None, // "to the end of the file": unknown length
             n => n,
         };
-        if size < 8 || p + size - s > (8u64 << 30) {
-            break;
-        }
-        p += size;
+        let Some(end) = p.checked_add(size).filter(|&e| size >= 8 && e - s <= (8u64 << 30)) else { break };
+        p = end;
         boxes += 1;
     }
     (boxes >= 2).then_some((p - s, ext))
@@ -250,24 +263,75 @@ fn vint(c: &mut Cursor<'_, dyn Volume + '_>, p: u64) -> Option<(u64, u64)> {
     Some((if unknown { u64::MAX } else { v }, n))
 }
 
+/// EBML element ID (1 to 4 bytes, marker bits kept) and its length.
+fn ebml_id(c: &mut Cursor<'_, dyn Volume + '_>, p: u64) -> Option<(u32, u64)> {
+    let first = c.byte(p)?;
+    let n = first.leading_zeros() as u64 + 1;
+    if n > 4 {
+        return None;
+    }
+    let mut id = first as u32;
+    for i in 1..n {
+        id = id << 8 | c.byte(p + i)? as u32;
+    }
+    Some((id, n))
+}
+
+/// Top-level elements of a Matroska Segment: SeekHead, Info, Tracks,
+/// Cluster, Cues, Chapters, Tags, Attachments, Void, CRC-32.
+const SEGMENT_CHILDREN: &[u32] = &[0x114D_9B74, 0x1549_A966, 0x1654_AE6B, CLUSTER, 0x1C53_BB6B, 0x1043_A770, 0x1254_C367, 0x1941_A469, 0xEC, 0xBF];
+const CLUSTER: u32 = 0x1F43_B675;
+/// Inside a Cluster: Timestamp, SimpleBlock, BlockGroup, Position,
+/// PrevSize, SilentTracks, Void, CRC-32.
+const CLUSTER_CHILDREN: &[u32] = &[0xE7, 0xA3, 0xA0, 0xA7, 0xAB, 0x5854, 0xEC, 0xBF];
+
+/// End of the run of elements from `p` whose IDs are in `ids`. Live
+/// recordings (OBS, browsers) write the Segment and Clusters with an
+/// unknown size; a Cluster like that is walked through its children.
+fn ebml_walk(c: &mut Cursor<'_, dyn Volume + '_>, mut p: u64, limit: u64, ids: &[u32], in_cluster: bool) -> Option<u64> {
+    let mut elements = 0u32;
+    while p < limit {
+        let Some((id, n)) = ebml_id(c, p) else { break };
+        if !ids.contains(&id) {
+            break;
+        }
+        let Some((size, m)) = vint(c, p + n) else { break };
+        let body = p + n + m;
+        p = match size {
+            u64::MAX if id == CLUSTER && !in_cluster => ebml_walk(c, body, limit, CLUSTER_CHILDREN, true)?,
+            u64::MAX => return None,
+            _ => body.checked_add(size)?,
+        };
+        elements += 1;
+    }
+    (elements > 0 && p <= limit).then_some(p)
+}
+
 fn ebml(c: &mut Cursor<'_, dyn Volume + '_>, s: u64) -> Option<(u64, &'static str)> {
     let (hsize, n) = vint(c, s + 4)?;
-    let head_end = s + 4 + n + hsize;
+    if hsize == u64::MAX {
+        return None;
+    }
+    let head_end = (s + 4 + n).checked_add(hsize)?;
     let doc = c.find(s + 4 + n, head_end, b"webm");
     // Segment element 0x18538067 follows the header.
     if c.bytes::<4>(head_end)? != [0x18, 0x53, 0x80, 0x67] {
         return None;
     }
     let (seg, m) = vint(c, head_end + 4)?;
-    if seg == u64::MAX {
-        return None;
-    }
-    Some((head_end + 4 + m + seg - s, if doc.is_some() { "webm" } else { "mkv" }))
+    let body = head_end + 4 + m;
+    let end = if seg == u64::MAX { ebml_walk(c, body, s.saturating_add(16 << 30), SEGMENT_CHILDREN, false)? } else { body.checked_add(seg)? };
+    Some((end - s, if doc.is_some() { "webm" } else { "mkv" }))
 }
 
 fn pdf(c: &mut Cursor<'_, dyn Volume + '_>, s: u64) -> Option<(u64, &'static str)> {
     let limit = s + (512 << 20);
     let mut end = c.find(s, limit, b"%%EOF")? + 5;
+    // Another PDF starting first means this one's end was overwritten: its
+    // "%%EOF" belongs to the next file.
+    if c.find(s + 5, end, b"%PDF-").is_some() {
+        return None;
+    }
     // Incremental updates add another %%EOF soon after.
     while let Some(next) = c.find(end, (end + (64 << 10)).min(limit), b"%%EOF") {
         if c.find(end, next, b"%PDF-").is_some() {
@@ -284,6 +348,14 @@ fn pdf(c: &mut Cursor<'_, dyn Volume + '_>, s: u64) -> Option<(u64, &'static str
 fn zip(c: &mut Cursor<'_, dyn Volume + '_>, s: u64) -> Option<(u64, &'static str)> {
     let eocd = c.find(s, s + (512 << 20), b"PK\x05\x06")?;
     let comment = c.bytes::<2>(eocd + 20).map(u16::from_le_bytes)? as u64;
+    // The central directory sits right before the end record, at an
+    // offset counted from the archive's start: otherwise this end record
+    // belongs to a later archive (the start of this one survived, its end
+    // did not). ZIP64 (offset 0xFFFFFFFF) is taken as it is.
+    let (cd_size, cd_off) = (c.le32(eocd + 12)?, c.le32(eocd + 16)?);
+    if cd_off != 0xFFFF_FFFF && cd_off + cd_size != eocd - s {
+        return None;
+    }
     let len = eocd + 22 + comment - s;
     let head = (s + 30, (s + len).min(s + (256 << 10)));
     let has = |c: &mut Cursor<'_, dyn Volume + '_>, n: &[u8]| c.find(head.0, head.1, n).is_some();
@@ -343,7 +415,7 @@ pub fn search_free(vol: &(impl Volume + ?Sized), total: u64, used: Option<&super
             if at >= skip_to && !used.is_some_and(|u| u.is_used(at)) {
                 let head = &buf[k..k + HEAD];
                 if let Some(kind) = KINDS.iter().find(|kd| (kd.test)(head)) {
-                    match (kind.measure)(&mut cur, at).filter(|(len, _)| at + len <= total) {
+                    match (kind.measure)(&mut cur, at).filter(|(len, _)| at.checked_add(*len).is_some_and(|e| e <= total)) {
                         Some((len, ext)) => {
                             let n = items.len() + 1;
                             // Photos and videos carry their capture time: name
@@ -373,7 +445,9 @@ pub fn search_free(vol: &(impl Volume + ?Sized), total: u64, used: Option<&super
                                 condition: Condition::Good,
                                 data: Data::Runs(vec![Run { lcn: Some(at / SECTOR), clusters: len.div_ceil(SECTOR) }]),
                             });
-                            skip_to = at + len;
+                            if kind.walked {
+                                skip_to = at + len;
+                            }
                         }
                         None => incomplete += 1,
                     }
@@ -395,6 +469,19 @@ pub fn search_free(vol: &(impl Volume + ?Sized), total: u64, used: Option<&super
             if used.is_some() { " Only free space was searched: files that still exist were skipped." } else { "" }
         )),
     })
+}
+
+/// A search by content on `vol`. With `free_only`, space used by existing
+/// files is skipped (NTFS, FAT, exFAT); if that map cannot be read, the
+/// whole source is searched and the listing's note says so.
+pub fn search_volume(vol: &(impl Volume + ?Sized), total: u64, free_only: bool, progress: impl FnMut(u64, usize) -> bool) -> io::Result<Listing> {
+    let used = if free_only { super::used_space(vol).ok() } else { None };
+    let mut l = search_free(vol, total, used.as_ref(), progress)?;
+    if free_only && used.is_none() {
+        let n = l.note.get_or_insert_with(String::new);
+        n.push_str(" The map of used space could not be read, so everything was searched: files that still exist are found too.");
+    }
+    Ok(l)
 }
 
 /// Plausible capture times only: 1990 to 2100.
@@ -478,9 +565,10 @@ fn movie_date(c: &mut Cursor<'_, dyn Volume + '_>, s: u64, len: u64) -> Option<i
         if size < 8 {
             return None;
         }
+        let box_end = p.checked_add(size)?;
         if &ty == b"moov" {
             let mut q = p + 8;
-            while q + 8 <= p + size {
+            while q + 8 <= box_end {
                 let (n, t) = (c.be32(q)?, c.bytes::<4>(q + 4)?);
                 if &t == b"mvhd" {
                     let ct = if c.byte(q + 8)? == 1 { u64::from_be_bytes(c.bytes::<8>(q + 12)?) as i64 } else { c.be32(q + 12)? as i64 };
@@ -489,11 +577,11 @@ fn movie_date(c: &mut Cursor<'_, dyn Volume + '_>, s: u64, len: u64) -> Option<i
                 if n < 8 {
                     return None;
                 }
-                q += n;
+                q = q.checked_add(n)?;
             }
             return None;
         }
-        p += size;
+        p = box_end;
     }
     None
 }
@@ -558,9 +646,14 @@ mod tests {
         f.extend_from_slice(&(name.len() as u16).to_le_bytes());
         f.extend_from_slice(&[0, 0]);
         f.extend_from_slice(name.as_bytes());
+        let cd_off = f.len() as u32;
         f.extend_from_slice(b"PK\x01\x02 central directory ");
         f.extend_from_slice(name.as_bytes());
-        f.extend_from_slice(b"PK\x05\x06\0\0\0\0\x01\0\x01\0\0\0\0\0\0\0\0\0\0\0");
+        let cd_size = f.len() as u32 - cd_off;
+        f.extend_from_slice(b"PK\x05\x06\0\0\0\0\x01\0\x01\0");
+        f.extend_from_slice(&cd_size.to_le_bytes());
+        f.extend_from_slice(&cd_off.to_le_bytes());
+        f.extend_from_slice(&[0, 0]);
         f
     }
 
@@ -652,6 +745,121 @@ mod tests {
         assert_eq!(free.items.len(), 1, "free space only: just the deleted one");
         assert_eq!(read_item(vol.as_slice(), &free, 0, u64::MAX).unwrap().0, gone);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn mkv_live(clusters: usize) -> Vec<u8> {
+        // EBML header with DocType "webm", then a Segment and Clusters of
+        // unknown size (all ones), as browsers and OBS write while recording.
+        let mut f = vec![0x1A, 0x45, 0xDF, 0xA3, 0x87, 0x42, 0x82, 0x84]; // header of 7 bytes: DocType, 4 bytes
+        f.extend_from_slice(b"webm");
+        f.extend_from_slice(&[0x18, 0x53, 0x80, 0x67, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]);
+        f.extend_from_slice(&[0x15, 0x49, 0xA9, 0x66, 0x83, 1, 2, 3]); // Info, 3 bytes
+        for k in 0..clusters {
+            f.extend_from_slice(&[0x1F, 0x43, 0xB6, 0x75, 0xFF]); // Cluster, unknown size
+            f.extend_from_slice(&[0xE7, 0x81, k as u8]); // Timestamp
+            for _ in 0..3 {
+                f.extend_from_slice(&[0xA3, 0x40, 0x80]); // SimpleBlock, 128 bytes
+                f.extend((0..128).map(|i| (i * 7 + k) as u8));
+            }
+        }
+        f
+    }
+
+    #[test]
+    fn live_recordings_with_unknown_sizes_are_found() {
+        let mut img = vec![0u8; 1 << 20];
+        let f = mkv_live(5);
+        put(&mut img, 512 * 4, &f);
+        let l = search(img.as_slice(), img.len() as u64, |_, _| true).unwrap();
+        assert_eq!(l.items.len(), 1);
+        assert_eq!(l.items[0].name, "found-000001.webm");
+        assert_eq!(l.items[0].size, f.len() as u64);
+    }
+
+    /// A start whose end is lost must not swallow the files after it.
+    #[test]
+    fn a_lost_end_does_not_hide_later_files() {
+        let mut img = vec![0u8; 4 << 20];
+        // A ZIP start whose end was overwritten, a photo, then a whole ZIP:
+        // the first start must not run to the second archive's end record.
+        let zip = zip_file("word/document.xml");
+        put(&mut img, 0, &zip[..40]);
+        let photo = jpeg_file(30_000);
+        put(&mut img, 512 * 10, &photo);
+        put(&mut img, 512 * 200, &zip);
+        // A RIFF header claiming 2 MiB, with a photo inside that range.
+        put(&mut img, 512 * 400, b"RIFF\0\0\x20\0AVI LIST");
+        put(&mut img, 512 * 410, &photo);
+        // A PDF start whose end is gone, then a whole PDF.
+        put(&mut img, 512 * 5000, b"%PDF-1.4\nlost");
+        put(&mut img, 512 * 5010, b"%PDF-1.7\nbody\n%%EOF\n");
+        let l = search(img.as_slice(), img.len() as u64, |_, _| true).unwrap();
+        let got: Vec<(u64, &str)> = l.items.iter().map(|i| (match &i.data { Data::Runs(r) => r[0].lcn.unwrap(), _ => 0 }, i.name.rsplit('.').next().unwrap())).collect();
+        assert_eq!(got, [(10, "jpg"), (200, "docx"), (400, "avi"), (410, "jpg"), (5010, "pdf")]);
+    }
+
+    #[test]
+    fn jpeg_end_after_a_fill_byte() {
+        let mut f = jpeg_file(1000);
+        let n = f.len();
+        f.splice(n - 2..n - 2, [0xFF]); // ... FF FF D9
+        let mut img = vec![0u8; 1 << 20];
+        put(&mut img, 0, &f);
+        put(&mut img, 512 * 100, &jpeg_file(2000));
+        let l = search(img.as_slice(), img.len() as u64, |_, _| true).unwrap();
+        assert_eq!(l.items.len(), 2);
+        assert_eq!(l.items[0].size, f.len() as u64);
+    }
+
+    /// Hostile sizes: unknown EBML header size, a 64-bit MP4 box size that
+    /// wraps around. No panic, no endless loop.
+    #[test]
+    fn hostile_sizes_are_rejected() {
+        let mut img = vec![0u8; 1 << 20];
+        put(&mut img, 0, &[0x1A, 0x45, 0xDF, 0xA3, 0xFF, 0x18, 0x53, 0x80, 0x67]);
+        let mut mp4 = Vec::new();
+        mp4.extend_from_slice(&24u32.to_be_bytes());
+        mp4.extend_from_slice(b"ftypisom\0\0\x02\0isomiso2");
+        mp4.extend_from_slice(&16u32.to_be_bytes());
+        mp4.extend_from_slice(b"free\0\0\0\0\0\0\0\0");
+        mp4.extend_from_slice(&1u32.to_be_bytes());
+        mp4.extend_from_slice(b"mdat");
+        mp4.extend_from_slice(&(u64::MAX - 15).to_be_bytes()); // back 16 bytes
+        put(&mut img, 512 * 8, &mp4);
+        let l = search(img.as_slice(), img.len() as u64, |_, _| true).unwrap();
+        assert!(l.items.iter().all(|i| i.size <= img.len() as u64));
+    }
+
+    /// The end record is found when it straddles a read block.
+    #[test]
+    fn find_across_blocks() {
+        let mut img = vec![0u8; 3 << 20];
+        let mut zip = zip_file("a.txt");
+        let tail = zip.split_off(zip.len() - 22); // the end record
+        let gap = (1 << 20) - zip.len() - 2; // "PK" at 1 MiB - 2
+        let cd_off = u32::from_le_bytes(tail[16..20].try_into().unwrap());
+        let mut f = zip[..cd_off as usize].to_vec();
+        let cd = zip[cd_off as usize..].to_vec();
+        f.extend(std::iter::repeat_n(0u8, gap)); // file data before the directory
+        f[18..22].copy_from_slice(&(gap as u32).to_le_bytes()); // keep it a plausible header
+        let new_off = f.len() as u32;
+        f.extend_from_slice(&cd);
+        let mut t = tail.clone();
+        t[16..20].copy_from_slice(&new_off.to_le_bytes());
+        f.extend_from_slice(&t);
+        put(&mut img, 0, &f);
+        let l = search(img.as_slice(), img.len() as u64, |_, _| true).unwrap();
+        assert_eq!(l.items.len(), 1);
+        assert_eq!(l.items[0].size, f.len() as u64);
+    }
+
+    #[test]
+    fn free_only_without_a_filesystem_says_so() {
+        let mut img = vec![0u8; 1 << 20];
+        put(&mut img, 0, &jpeg_file(1000));
+        let l = search_volume(img.as_slice(), img.len() as u64, true, |_, _| true).unwrap();
+        assert_eq!(l.items.len(), 1);
+        assert!(l.note.unwrap().contains("could not be read"));
     }
 
     #[test]

@@ -805,8 +805,7 @@ impl RecoveryUi {
         let task = Task::spawn(move |t| {
             recover::with_volume(&s2, |vol| {
                 t.total.store(s2.len, Relaxed);
-                let used = if free_only { recover::used_space(vol).ok() } else { None };
-                recover::carve::search_free(vol, s2.len, used.as_ref(), |d, n| {
+                recover::carve::search_volume(vol, s2.len, free_only, |d, n| {
                     t.done.store(d, Relaxed);
                     *t.note.lock().unwrap() = n.to_string();
                     !t.cancelled()
@@ -944,7 +943,8 @@ impl RecoveryUi {
         let bad = |i: usize| self.rec_check.as_ref().and_then(|c| c.get(i)).and_then(Verdict::good) == Some(false);
         // Filtered, sorted view (recomputed when the filter changes, and as
         // content checks arrive while bad files are hidden).
-        let checked = if self.rec_hide_bad { self.rec_check.as_ref().map_or(0, |c| c.task.done.load(Relaxed) as usize / 500) } else { 0 };
+        // Every 500 results, and once more when the check is over.
+        let checked = if self.rec_hide_bad { self.rec_check.as_ref().map_or(0, |c| c.task.done.load(Relaxed) as usize / 500 * 2 + c.task.is_finished() as usize) } else { 0 };
         let kind = self.rec_type.map_or(usize::MAX, Category::index);
         let key = (self.rec_filter.to_lowercase(), self.rec_all, self.rec_hide_bad, Arc::as_ptr(&listing) as usize, kind, checked);
         if self.rec_view_key.as_ref() != Some(&key) {

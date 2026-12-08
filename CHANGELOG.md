@@ -6,6 +6,24 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Search by content: a file whose end was lost (a ZIP or PDF start with
+  its end overwritten, a RIFF or BMP header with a wrong size) no longer
+  swallows the files after it; ZIP ends are checked against the central
+  directory.
+- Search by content finds live recordings (WebM/MKV written by browsers
+  and OBS with unknown sizes), and JPEGs ending in a fill byte are measured
+  exactly.
+- Search by content: hostile sizes in MP4 and Matroska headers can no
+  longer crash it or make it loop forever; end markers are searched a block
+  at a time (much faster when an end is missing).
+- "Free space only" says so when the used-space map could not be read and
+  the whole source was searched.
+- Recover files: "Hide unrecoverable" also hides the last files the content
+  check marks, and on volumes with fewer than 500 deleted files.
+- TUI: the `v` preview reads in the background, so a failing disk no longer
+  freezes the screen.
+
 ## [0.4.0] - 2026-12-08
 
 ### Added
