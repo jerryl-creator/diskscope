@@ -358,7 +358,74 @@ pub fn supported(fs: Fs) -> bool {
     matches!(fs, Fs::Ntfs | Fs::Fat12 | Fs::Fat16 | Fs::Fat32 | Fs::ExFat)
 }
 
-fn list_ntfs(vol: &(impl Volume + ?Sized), mut progress: impl FnMut(u64, u64) -> bool) -> io::Result<Listing> {
+/// Where the time of an NTFS file list went, for the self-test report: is
+/// a slow list waiting on the disk, or on parsing?
+#[derive(Debug, Clone, Default)]
+pub struct ListTiming {
+    /// Bytes of MFT read and records walked.
+    pub mft_bytes: u64,
+    pub records: u64,
+    pub read_mft: std::time::Duration,
+    pub parse: std::time::Duration,
+    pub bitmap: std::time::Duration,
+    pub build: std::time::Duration,
+}
+
+impl ListTiming {
+    pub fn summary(&self) -> String {
+        let rate = |bytes: u64, d: std::time::Duration| human((bytes as f64 / d.as_secs_f64().max(1e-6)) as u64);
+        format!(
+            "time: MFT read {:.1} s ({} at {}/s), {} records parsed {:.1} s, volume bitmap {:.1} s, list built {:.1} s",
+            self.read_mft.as_secs_f64(),
+            human(self.mft_bytes),
+            rate(self.mft_bytes, self.read_mft),
+            self.records,
+            self.parse.as_secs_f64(),
+            self.bitmap.as_secs_f64(),
+            self.build.as_secs_f64()
+        )
+    }
+}
+
+/// A volume that adds up the time spent in reads.
+struct TimedReads<'a, V: Volume + ?Sized> {
+    inner: &'a V,
+    nanos: std::cell::Cell<u64>,
+    bytes: std::cell::Cell<u64>,
+}
+
+impl<V: Volume + ?Sized> Volume for TimedReads<'_, V> {
+    fn read_at(&self, off: u64, buf: &mut [u8]) -> io::Result<()> {
+        let t = std::time::Instant::now();
+        let r = self.inner.read_at(off, buf);
+        self.nanos.set(self.nanos.get() + t.elapsed().as_nanos() as u64);
+        self.bytes.set(self.bytes.get() + buf.len() as u64);
+        r
+    }
+}
+
+impl<V: Volume + ?Sized> TimedReads<'_, V> {
+    /// Read time and bytes so far, starting the count again.
+    fn take(&self) -> (std::time::Duration, u64) {
+        (std::time::Duration::from_nanos(self.nanos.replace(0)), self.bytes.replace(0))
+    }
+}
+
+/// [`list`] that also says where the time went (NTFS only; `None` for
+/// FAT and exFAT, which are quick).
+pub fn list_timed(vol: &(impl Volume + ?Sized)) -> io::Result<(Listing, Option<ListTiming>)> {
+    match fsprobe::probe(vol, 0).map(|p| p.fs) {
+        Some(Fs::Ntfs) => list_ntfs_timed(vol, |_, _| true).map(|(l, t)| (l, Some(t))),
+        _ => list(vol, |_, _| true).map(|l| (l, None)),
+    }
+}
+
+fn list_ntfs(vol: &(impl Volume + ?Sized), progress: impl FnMut(u64, u64) -> bool) -> io::Result<Listing> {
+    list_ntfs_timed(vol, progress).map(|(l, _)| l)
+}
+
+fn list_ntfs_timed(vol: &(impl Volume + ?Sized), mut progress: impl FnMut(u64, u64) -> bool) -> io::Result<(Listing, ListTiming)> {
+    let vol = &TimedReads { inner: vol, nanos: Default::default(), bytes: Default::default() };
     let mut boot = [0u8; 512];
     vol.read_at(0, &mut boot)?;
     let b = ntfs::parse_boot(&boot)?;
@@ -376,8 +443,24 @@ fn list_ntfs(vol: &(impl Volume + ?Sized), mut progress: impl FnMut(u64, u64) ->
         }
     };
     let mut recs: Vec<Rec> = Vec::new();
-    ntfs::walk_mft(vol, |n| progress(n, total_records), |recno, rec| parse_record(rec, recno, b.sector, &mut recs))?;
-    Ok(build_ntfs(vol, &b, &recs))
+    let mut timing = ListTiming::default();
+    vol.take();
+    let t = std::time::Instant::now();
+    ntfs::walk_mft(vol, |n| progress(n, total_records), |recno, rec| {
+        timing.records += 1;
+        parse_record(rec, recno, b.sector, &mut recs)
+    })?;
+    let walk = t.elapsed();
+    (timing.read_mft, timing.mft_bytes) = vol.take();
+    timing.parse = walk.saturating_sub(timing.read_mft);
+    let t = std::time::Instant::now();
+    let bitmap = ntfs_bitmap(vol, &b, &recs);
+    timing.bitmap = t.elapsed();
+    let t = std::time::Instant::now();
+    let note = bitmap.is_none().then(|| "The volume bitmap could not be read, so it is unknown whether deleted files were overwritten.".to_string());
+    let listing = build_items(&b, &recs, bitmap, note);
+    timing.build = t.elapsed();
+    Ok((listing, timing))
 }
 
 /// Only the given MFT records of an NTFS volume (plus the volume bitmap),
@@ -977,6 +1060,17 @@ mod tests {
         }
         vol[46 * CLUSTER..47 * CLUSTER].fill(0xAB);
         vol
+    }
+
+    #[test]
+    fn timed_list_matches_and_counts_the_mft() {
+        let vol = volume();
+        let plain = list(vol.as_slice(), |_, _| true).unwrap();
+        let (l, t) = list_timed(vol.as_slice()).unwrap();
+        let t = t.expect("NTFS gives a breakdown");
+        assert_eq!(l.items.len(), plain.items.len());
+        assert!(t.records > 0 && t.mft_bytes >= t.records * 1024, "{t:?}");
+        assert!(t.summary().starts_with("time: MFT read"));
     }
 
     #[test]

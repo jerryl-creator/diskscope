@@ -286,13 +286,19 @@ fn ntfs_checks(r: &mut Runner, disks: &[Disk]) {
     r.add("Recovery volumes", Outcome::Pass, sources.iter().map(|s| s.label.clone()).collect::<Vec<_>>().join("; "), t0);
     for s in sources.iter().take(3) {
         let t0 = Instant::now();
-        match crate::recover::with_volume(s, |v| crate::recover::list(v, |_, _| true)) {
-            Ok(l) => {
+        match crate::recover::with_volume(s, |v| crate::recover::list_timed(v)) {
+            Ok((l, timing)) => {
                 let good = l.items.iter().filter(|i| i.deleted && i.condition == crate::recover::Condition::Good).count();
                 r.add(
                     format!("File list {}", s.label),
                     Outcome::Pass,
-                    format!("{} files, {} deleted ({good} rated good){}", l.items.len(), l.deleted, l.note.as_ref().map_or(String::new(), |n| format!("; {n}"))),
+                    format!(
+                        "{} files, {} deleted ({good} rated good){}{}",
+                        l.items.len(),
+                        l.deleted,
+                        l.note.as_ref().map_or(String::new(), |n| format!("; {n}")),
+                        timing.map_or(String::new(), |t| format!("; {}", t.summary()))
+                    ),
                     t0,
                 );
             }

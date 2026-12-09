@@ -26,6 +26,8 @@ follow [Semantic Versioning](https://semver.org/).
   frame.
 - File types are told apart without an allocation per file (disk usage
   scans and Recover files).
+- Self-test: the NTFS file list line says where the time went (MFT read
+  and its speed, records parsed, volume bitmap, list built).
 
 ## [0.4.1] - 2026-12-08
 
