@@ -13,6 +13,7 @@ mod parts;
 mod platform;
 mod preview_view;
 mod recovery;
+mod thumbs;
 mod report;
 mod settings;
 mod theme;

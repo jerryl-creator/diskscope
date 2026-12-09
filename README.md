@@ -177,7 +177,9 @@ Screenshots are made from a demo folder and disk image by
   a thumbnail for photos, text or a hex dump otherwise, and a verdict on
   whether the data still looks like the file its name says (a `.jpg` that
   no longer starts like a JPEG, or reads as all zeros, was overwritten or
-  erased by TRIM). **Search by content** finds photos, videos and
+  erased by TRIM). The GUI checks every deleted file this way in the
+  background (✓ / ⚠), shows photos as a **thumbnail grid**, filters by
+  kind and sorts by condition, size, date or name. **Search by content** finds photos, videos and
   documents (JPEG, PNG, GIF, BMP, MP4/MOV/HEIC, AVI, WAV, WebP, MKV, PDF,
   ZIP/DOCX/XLSX/PPTX) by their data when the filesystem is gone: a
   formatted card, a "RAW" drive, a whole disk or image. Copies the chosen

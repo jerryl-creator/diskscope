@@ -6,6 +6,15 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Recover files (GUI): a **photo grid** with thumbnails, read in the
+  background for the tiles on screen; erased photos show as such. Picking
+  the Images chip switches to it; List / Grid toggles.
+- Recover files (GUI): sort by condition ("Best"), size, date or name by
+  clicking a column heading (again to reverse); a Modified column.
+- Recover files (GUI): **Recover this file** in the preview copies just
+  that file to the Save to folder.
+
 ## [0.4.1] - 2026-12-08
 
 ### Fixed

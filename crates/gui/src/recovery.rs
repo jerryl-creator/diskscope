@@ -89,6 +89,13 @@ pub struct RecoveryUi {
     rec_counts: [usize; Category::COUNT],
     /// Background check of the listed files' contents.
     rec_check: Option<Check>,
+    rec_sort: Sort,
+    rec_sort_desc: bool,
+    /// Photo grid instead of the list.
+    rec_grid: bool,
+    thumbs: crate::thumbs::Thumbs,
+    /// Bytes the running recovery copies.
+    rec_job_bytes: u64,
 
     rep_path: String,
     rep_job: Option<Arc<Task<PathBuf>>>,
@@ -136,6 +143,12 @@ impl Default for RecoveryUi {
             rec_type: None,
             rec_counts: [0; Category::COUNT],
             rec_check: None,
+            rec_sort: Sort::Best,
+            rec_sort_desc: false,
+            // Screenshots (docs/make-screenshots.sh) can start in the photo grid.
+            rec_grid: std::env::var_os("DISKSCOPE_RECOVER_GRID").is_some(),
+            thumbs: Default::default(),
+            rec_job_bytes: 0,
             rec_result: None,
             rec_problems: Vec::new(),
             rep_path: String::new(),
@@ -189,6 +202,7 @@ impl RecoveryUi {
             || self.rec_list.is_some()
             || self.rec_job.is_some()
             || self.preview.busy()
+            || self.thumbs.busy()
             || self.rec_check.as_ref().is_some_and(|c| !c.task.is_finished())
             || self.rep_job.is_some()
     }
@@ -209,6 +223,7 @@ impl RecoveryUi {
         if let Some(c) = &self.rec_check {
             c.task.stop();
         }
+        self.thumbs.stop();
     }
 
     /// Opens the lost-partition scan for the selected disk.
@@ -946,7 +961,8 @@ impl RecoveryUi {
         // Every 500 results, and once more when the check is over.
         let checked = if self.rec_hide_bad { self.rec_check.as_ref().map_or(0, |c| c.task.done.load(Relaxed) as usize / 500 * 2 + c.task.is_finished() as usize) } else { 0 };
         let kind = self.rec_type.map_or(usize::MAX, Category::index);
-        let key = (self.rec_filter.to_lowercase(), self.rec_all, self.rec_hide_bad, Arc::as_ptr(&listing) as usize, kind, checked);
+        let sort = self.rec_sort as usize * 2 + self.rec_sort_desc as usize;
+        let key = (self.rec_filter.to_lowercase(), self.rec_all, self.rec_hide_bad, Arc::as_ptr(&listing) as usize, kind, checked, sort);
         if self.rec_view_key.as_ref() != Some(&key) {
             let base: Vec<usize> = listing
                 .items
@@ -962,10 +978,18 @@ impl RecoveryUi {
             }
             self.rec_counts = counts;
             let mut v: Vec<usize> = base.into_iter().filter(|&i| self.rec_type.is_none_or(|t| Category::of(&listing.items[i].name) == t)).collect();
-            v.sort_by_key(|&i| {
-                let it = &listing.items[i];
-                (it.condition.rank(), std::cmp::Reverse(it.size))
-            });
+            match self.rec_sort {
+                Sort::Best => v.sort_by_key(|&i| {
+                    let it = &listing.items[i];
+                    (it.condition.rank(), std::cmp::Reverse(it.size))
+                }),
+                Sort::Size => v.sort_by_key(|&i| listing.items[i].size),
+                Sort::Date => v.sort_by_key(|&i| listing.items[i].modified),
+                Sort::Name => v.sort_by_cached_key(|&i| listing.items[i].name.to_lowercase()),
+            }
+            if self.rec_sort_desc {
+                v.reverse();
+            }
             self.rec_view = v;
             self.rec_view_key = Some(key);
         }
@@ -982,6 +1006,13 @@ impl RecoveryUi {
                 if ui.button("Select none").clicked() {
                     self.rec_checked.clear();
                 }
+                ui.separator();
+                if ui.selectable_label(!self.rec_grid, format!("{}  List", icons::ROWS)).clicked() {
+                    self.rec_grid = false;
+                }
+                if ui.selectable_label(self.rec_grid, format!("{}  Grid", icons::GRID_FOUR)).on_hover_text("Thumbnails: see which photos are worth recovering").clicked() {
+                    self.rec_grid = true;
+                }
             });
             // Kinds of file, with counts: one click shows one kind.
             ui.horizontal_wrapped(|ui| {
@@ -993,6 +1024,9 @@ impl RecoveryUi {
                     let n = self.rec_counts[c.index()];
                     if n > 0 && ui.selectable_label(self.rec_type == Some(c), format!("{} {n}", c.label())).clicked() {
                         self.rec_type = if self.rec_type == Some(c) { None } else { Some(c) };
+                        if self.rec_type == Some(Category::Images) {
+                            self.rec_grid = true; // photos are easiest to judge by eye
+                        }
                     }
                 }
             });
@@ -1013,72 +1047,151 @@ impl RecoveryUi {
                 ui.colored_label(YELLOW, n);
             }
             ui.add_space(4.0);
-            let row_h = 26.0;
-            // The page scrolls; the list gets its own room (up to ~16 rows).
-            let height = (self.rec_view.len() as f32 * row_h + 8.0).clamp(row_h * 3.0, 420.0);
-            egui::ScrollArea::vertical().max_height(height).auto_shrink([false, true]).show_rows(ui, row_h, self.rec_view.len(), |ui, range| {
-                for k in range {
-                    let i = self.rec_view[k];
-                    let it = &listing.items[i];
-                    ui.horizontal(|ui| {
-                        ui.set_height(row_h);
-                        let mut on = self.rec_checked.contains(&i);
-                        if ui.add_enabled(it.condition.recoverable(), egui::Checkbox::without_text(&mut on)).changed() {
-                            if on {
-                                self.rec_checked.insert(i);
-                            } else {
-                                self.rec_checked.remove(&i);
-                            }
-                        }
-                        let c = match it.condition {
-                            recover::Condition::Good => GREEN,
-                            recover::Condition::Empty => p.weak,
-                            recover::Condition::Partial(_) => YELLOW,
-                            _ => RED,
-                        };
-                        let (r, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
-                        ui.painter().circle_filled(r.center(), 4.5, c);
-                        // Content check: does it still look like the file?
-                        match self.rec_check.as_ref().and_then(|ch| ch.get(i)) {
-                            Some(v) => {
-                                let (icon, col) = match v.good() {
-                                    Some(true) => (icons::SHIELD_CHECK, GREEN),
-                                    Some(false) => (icons::WARNING, RED),
-                                    None => ("·", p.weak),
-                                };
-                                ui.add_sized([16.0, row_h], egui::Label::new(RichText::new(icon).color(col))).on_hover_text(v.message());
-                            }
-                            None => {
-                                ui.add_sized([16.0, row_h], egui::Label::new(""));
-                            }
-                        }
-                        ui.add_sized([70.0, row_h], egui::Label::new(RichText::new(human(it.size)).color(p.text)));
-                        let name = if it.deleted { RichText::new(&it.name).color(p.text) } else { RichText::new(&it.name).color(p.weak) };
-                        let name = if self.preview.selected() == Some(i) { name.underline() } else { name };
-                        let resp = ui.add(egui::Label::new(name).truncate().sense(Sense::click()));
-                        if resp.clicked() {
-                            preview_pick = Some(i);
-                        }
-                        resp.on_hover_cursor(egui::CursorIcon::PointingHand)
-                            .on_hover_text(format!("{}\n{} · {}{}\nClick to preview", it.path(), it.condition.label(), if it.deleted { "deleted" } else { "exists" }, if it.modified != 0 { format!(" · modified {}", date(it.modified)) } else { String::new() }));
-                        if !it.folder.is_empty() {
-                            ui.add(egui::Label::new(RichText::new(format!("{}  {}", icons::FOLDER_SIMPLE, it.folder.replace('/', std::path::MAIN_SEPARATOR_STR))).small().color(p.weak)).truncate());
-                        }
-                    });
+            ui.horizontal(|ui| {
+                // Column headings over the list; a compact "Sort by" row over the grid.
+                let grid = self.rec_grid;
+                if grid {
+                    ui.label(RichText::new("Sort by").small().color(p.weak));
                 }
+                let w = |w: f32| if grid { 0.0 } else { w };
+                let (sort, desc) = (&mut self.rec_sort, &mut self.rec_sort_desc);
+                sort_head(ui, w(LEAD_W), "Best", Sort::Best, false, sort, desc);
+                sort_head(ui, w(SIZE_W), "Size", Sort::Size, true, sort, desc);
+                sort_head(ui, w(DATE_W), if grid { "Date" } else { "Modified" }, Sort::Date, true, sort, desc);
+                sort_head(ui, 0.0, "Name", Sort::Name, false, sort, desc);
             });
+            if self.rec_grid {
+                let side = 150.0;
+                let gap = ui.spacing().item_spacing.x;
+                let per_row = (((ui.available_width() + gap) / (side + gap)).floor() as usize).max(1);
+                let rows = self.rec_view.len().div_ceil(per_row);
+                let row_h = side + 36.0;
+                let height = (rows as f32 * (row_h + ui.spacing().item_spacing.y)).clamp(row_h, 3.0 * row_h + 60.0);
+                let mut visible = Vec::new();
+                egui::ScrollArea::vertical().id_salt("recover-grid").max_height(height).auto_shrink([false, true]).show_rows(ui, row_h, rows, |ui, range| {
+                    for r in range {
+                        ui.horizontal(|ui| {
+                            for k in r * per_row..((r + 1) * per_row).min(self.rec_view.len()) {
+                                let i = self.rec_view[k];
+                                visible.push(i);
+                                let verdict = self.rec_check.as_ref().and_then(|c| c.get(i));
+                                let (toggled, open) = tile(ui, i, &listing.items[i], self.thumbs.get(i), verdict, self.rec_checked.contains(&i), self.preview.selected() == Some(i), side);
+                                match toggled {
+                                    Some(true) => {
+                                        self.rec_checked.insert(i);
+                                    }
+                                    Some(false) => {
+                                        self.rec_checked.remove(&i);
+                                    }
+                                    None => {}
+                                }
+                                if open {
+                                    preview_pick = Some(i);
+                                }
+                            }
+                        });
+                    }
+                });
+                let ctx = ui.ctx().clone();
+                self.thumbs.update(&ctx, &src, &listing, &visible);
+            } else {
+                let row_h = 26.0;
+                // The page scrolls; the list gets its own room (up to ~16 rows).
+                let height = (self.rec_view.len() as f32 * (row_h + ui.spacing().item_spacing.y) + 4.0).clamp(row_h * 3.0, 420.0);
+                egui::ScrollArea::vertical().max_height(height).auto_shrink([false, true]).show_rows(ui, row_h, self.rec_view.len(), |ui, range| {
+                    for k in range {
+                        let i = self.rec_view[k];
+                        let it = &listing.items[i];
+                        ui.horizontal(|ui| {
+                            ui.set_height(row_h);
+                            ui.allocate_ui_with_layout(vec2(LEAD_W, row_h), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                                ui.set_width(LEAD_W);
+                                let mut on = self.rec_checked.contains(&i);
+                                if ui.add_enabled(it.condition.recoverable(), egui::Checkbox::without_text(&mut on)).changed() {
+                                    if on {
+                                        self.rec_checked.insert(i);
+                                    } else {
+                                        self.rec_checked.remove(&i);
+                                    }
+                                }
+                                let c = match it.condition {
+                                    recover::Condition::Good => GREEN,
+                                    recover::Condition::Empty => p.weak,
+                                    recover::Condition::Partial(_) => YELLOW,
+                                    _ => RED,
+                                };
+                                let (r, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
+                                ui.painter().circle_filled(r.center(), 4.5, c);
+                                // Content check: does it still look like the file?
+                                match self.rec_check.as_ref().and_then(|ch| ch.get(i)) {
+                                    Some(v) => {
+                                        let (icon, col) = match v.good() {
+                                            Some(true) => (icons::SHIELD_CHECK, GREEN),
+                                            Some(false) => (icons::WARNING, RED),
+                                            None => ("·", p.weak),
+                                        };
+                                        ui.add_sized([16.0, row_h], egui::Label::new(RichText::new(icon).color(col))).on_hover_text(v.message());
+                                    }
+                                    None => {
+                                        ui.add_sized([16.0, row_h], egui::Label::new(""));
+                                    }
+                                }
+                            });
+                            ui.add_sized([SIZE_W, row_h], egui::Label::new(RichText::new(human(it.size)).color(p.text)));
+                            ui.add_sized([DATE_W, row_h], egui::Label::new(RichText::new(date(it.modified)).small().color(p.weak)));
+                            let name = if it.deleted { RichText::new(&it.name).color(p.text) } else { RichText::new(&it.name).color(p.weak) };
+                            let name = if self.preview.selected() == Some(i) { name.underline() } else { name };
+                            let resp = ui.add(egui::Label::new(name).truncate().sense(Sense::click()));
+                            if resp.clicked() {
+                                preview_pick = Some(i);
+                            }
+                            resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+                                .on_hover_text(format!("{}\n{} · {}{}\nClick to preview", it.path(), it.condition.label(), if it.deleted { "deleted" } else { "exists" }, if it.modified != 0 { format!(" · modified {}", date(it.modified)) } else { String::new() }));
+                            if !it.folder.is_empty() {
+                                ui.add(egui::Label::new(RichText::new(format!("{}  {}", icons::FOLDER_SIMPLE, it.folder.replace('/', std::path::MAIN_SEPARATOR_STR))).small().color(p.weak)).truncate());
+                            }
+                        });
+                    }
+                });
+            }
             if self.rec_view.is_empty() {
                 ui.label(RichText::new(if listing.deleted == 0 && !self.rec_all { "No deleted files are recorded on this volume." } else { "No files match." }).color(p.weak));
             }
-            ui.label(RichText::new("Click a name to preview it before recovering.").small().color(p.weak));
+            ui.label(RichText::new(if self.rec_grid { "Click a picture to preview it; tick it to recover." } else { "Click a name to preview it before recovering." }).small().color(p.weak));
         });
         if let Some(i) = preview_pick {
             self.preview.request(i, src.clone(), listing.clone());
         }
-        self.preview.show(ui, &listing);
+        if self.preview.show(ui, &listing, self.rec_job.is_none())
+            && let Some(i) = self.preview.selected()
+        {
+            self.start_recover(vec![i], src.clone(), listing.clone(), disks);
+        }
         ui.add_space(12.0);
 
         None
+    }
+
+    /// Copies `picks` to the Save to folder in the background, unless the
+    /// folder has a problem (shown in the bar).
+    fn start_recover(&mut self, picks: Vec<usize>, src: recover::Source, listing: Arc<Listing>, disks: &[Disk]) {
+        let bytes: u64 = picks.iter().map(|&i| listing.items[i].size).sum();
+        let dest = PathBuf::from(self.rec_dest.trim());
+        self.rec_problems = recover::dest_problems(&dest, &src, bytes, disks);
+        if !self.rec_problems.is_empty() {
+            return;
+        }
+        self.rec_job_bytes = bytes;
+        self.rec_job = Some(Task::spawn(move |t| {
+            recover::with_volume(&src, |vol| {
+                recover::recover(vol, &listing, &picks, &dest, |b| {
+                    t.done.store(b, Relaxed);
+                    !t.cancelled()
+                })
+            })
+            .map_err(|e| e.to_string())
+        }));
+        self.rec_result = None;
     }
 
     /// The bar pinned under Recover files: what is ticked, where it goes,
@@ -1102,26 +1215,12 @@ impl RecoveryUi {
                 ui.add_space(8.0);
                 if let Some(t) = &self.rec_job {
                     ui.spinner();
-                    ui.label(format!("Copying… {} of {}", human(t.done.load(Relaxed)), human(bytes)));
+                    ui.label(format!("Copying… {} of {}", human(t.done.load(Relaxed)), human(self.rec_job_bytes)));
                     if ui.button("Stop").clicked() {
                         t.stop();
                     }
                 } else if accent_button(ui, !picks.is_empty(), icons::ARROW_U_UP_LEFT, &format!("Recover {} file(s), {}", picks.len(), human(bytes))) {
-                    let dest = PathBuf::from(self.rec_dest.trim());
-                    self.rec_problems = recover::dest_problems(&dest, &src, bytes, disks);
-                    if self.rec_problems.is_empty() {
-                        let (l, s, picks) = (listing.clone(), src.clone(), picks.clone());
-                        self.rec_job = Some(Task::spawn(move |t| {
-                            recover::with_volume(&s, |vol| {
-                                recover::recover(vol, &l, &picks, &dest, |b| {
-                                    t.done.store(b, Relaxed);
-                                    !t.cancelled()
-                                })
-                            })
-                            .map_err(|e| e.to_string())
-                        }));
-                        self.rec_result = None;
-                    }
+                    self.start_recover(picks.clone(), src.clone(), listing.clone(), disks);
                 }
             });
             problems(ui, &self.rec_problems);
@@ -1224,7 +1323,125 @@ fn all_sources(disks: &[Disk]) -> Vec<recover::Source> {
     v
 }
 
-type ViewKey = (String, bool, bool, usize, usize, usize);
+type ViewKey = (String, bool, bool, usize, usize, usize, usize);
+
+/// Order of the Recover files list.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Sort {
+    /// Most likely to come back whole first, then largest.
+    Best,
+    Size,
+    Date,
+    Name,
+}
+
+/// Width of the tick, condition dot and content mark at the start of a row.
+const LEAD_W: f32 = 64.0;
+const SIZE_W: f32 = 70.0;
+const DATE_W: f32 = 84.0;
+
+/// A column heading that sorts by it; clicking the active one flips the
+/// order. `first_desc`: the first click sorts largest / newest first.
+fn sort_head(ui: &mut egui::Ui, width: f32, label: &str, by: Sort, first_desc: bool, sort: &mut Sort, desc: &mut bool) {
+    let p = pal(ui);
+    let on = *sort == by;
+    let text = if on { format!("{label} {}", if *desc { icons::CARET_DOWN } else { icons::CARET_UP }) } else { label.to_string() };
+    let b = egui::Button::new(RichText::new(text).small().strong().color(if on { p.accent } else { p.weak })).frame(false);
+    let r = if width > 0.0 { ui.add_sized([width, 18.0], b) } else { ui.add(b) };
+    if r.on_hover_text("Sort by this; click again to reverse").clicked() {
+        if on {
+            *desc = !*desc;
+        } else {
+            *sort = by;
+            *desc = first_desc;
+        }
+    }
+}
+
+/// One line of text cut to `width` with "…".
+fn one_line(ui: &egui::Ui, text: &str, size: f32, color: Color32, width: f32) -> Arc<egui::Galley> {
+    let mut job = egui::text::LayoutJob::single_section(text.to_owned(), egui::TextFormat::simple(egui::FontId::proportional(size), color));
+    job.wrap = egui::text::TextWrapping { max_width: width, max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
+    ui.painter().layout_job(job)
+}
+
+/// One tile of the photo grid: the thumbnail (or why there is none), a
+/// tick box, the content mark, name, size and date. Returns the new tick
+/// state if it was clicked, and whether the picture was clicked (preview).
+#[allow(clippy::too_many_arguments)]
+fn tile(ui: &mut egui::Ui, id: usize, it: &recover::Item, thumb: Option<&crate::thumbs::Thumb>, verdict: Option<Verdict>, ticked: bool, previewed: bool, side: f32) -> (Option<bool>, bool) {
+    use crate::thumbs::Thumb;
+    let p = pal(ui);
+    let (rect, resp) = ui.allocate_exact_size(vec2(side, side + 36.0), Sense::click());
+    let pic = egui::Rect::from_min_size(rect.min, vec2(side, side));
+    let stroke = if previewed {
+        egui::Stroke::new(2.0, p.accent)
+    } else if ticked {
+        egui::Stroke::new(1.5, p.accent.gamma_multiply(0.7))
+    } else {
+        egui::Stroke::new(1.0, p.border)
+    };
+    ui.painter().rect(pic, 8.0, p.track, stroke, egui::StrokeKind::Inside);
+    let bad = verdict.and_then(Verdict::good) == Some(false) || matches!(thumb, Some(Thumb::None(Some(v))) if v.good() == Some(false));
+    match thumb {
+        Some(Thumb::Image(t)) => {
+            let s = t.resolution_vec2();
+            let scale = ((side - 10.0) / s.x).min((side - 10.0) / s.y);
+            let r = egui::Rect::from_center_size(pic.center(), s * scale);
+            egui::Image::new((t.id(), r.size())).corner_radius(4).paint_at(ui, r);
+        }
+        Some(Thumb::Loading) => {
+            // A child Ui: placing it must not move this row's cursor.
+            ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_center_size(pic.center(), vec2(22.0, 22.0)))).add(egui::Spinner::new());
+        }
+        _ => {
+            let ext = it.name.rsplit_once('.').map(|(_, e)| e.to_uppercase()).unwrap_or_default();
+            let (icon, c, text) = if bad {
+                (icons::WARNING, RED, "Erased or overwritten".to_string())
+            } else if diskscope_core::preview::is_image(&it.name) {
+                (icons::IMAGE, p.weak, "No preview".to_string())
+            } else {
+                (icons::FILE, p.weak, ext)
+            };
+            ui.painter().text(pic.center() - vec2(0.0, 10.0), egui::Align2::CENTER_CENTER, icon, egui::FontId::proportional(34.0), c);
+            let g = one_line(ui, &text, 11.0, c, side - 12.0);
+            ui.painter().galley(pic.center() + vec2(-g.size().x / 2.0, 18.0), g, c);
+        }
+    }
+    // The tick box, drawn here so it shows on dark and busy pictures alike
+    // (and takes no room in the row).
+    let tick = egui::Rect::from_min_size(pic.min + vec2(7.0, 7.0), vec2(20.0, 20.0));
+    let can = it.condition.recoverable();
+    let t = ui.interact(tick.expand(3.0), ui.scope_id().with(("tile-tick", id)), if can { Sense::click() } else { Sense::hover() });
+    let edge = if t.hovered() && can { p.accent } else { p.weak };
+    if ticked {
+        ui.painter().rect(tick, 5.0, p.accent, egui::Stroke::NONE, egui::StrokeKind::Inside);
+        ui.painter().text(tick.center(), egui::Align2::CENTER_CENTER, icons::CHECK, egui::FontId::proportional(14.0), theme::text_on(p.accent));
+    } else {
+        ui.painter().rect(tick, 5.0, p.card.gamma_multiply(if can { 0.9 } else { 0.5 }), egui::Stroke::new(1.5, edge), egui::StrokeKind::Inside);
+    }
+    let toggled = t.on_hover_text(if can { "Tick to recover" } else { "Nothing left to recover" }).clicked().then_some(!ticked);
+    if let Some(v) = verdict {
+        let (icon, c) = match v.good() {
+            Some(true) => (icons::SHIELD_CHECK, GREEN),
+            Some(false) => (icons::WARNING, RED),
+            None => ("", p.weak),
+        };
+        ui.painter().text(pic.right_top() + vec2(-14.0, 16.0), egui::Align2::CENTER_CENTER, icon, egui::FontId::proportional(16.0), c);
+    }
+    let name = one_line(ui, &it.name, 12.5, if it.deleted { p.text } else { p.weak }, side);
+    ui.painter().galley(egui::pos2(rect.min.x, pic.max.y + 4.0), name, p.text);
+    let sub = one_line(ui, &format!("{} · {}", human(it.size), date(it.modified)), 11.0, p.weak, side);
+    ui.painter().galley(egui::pos2(rect.min.x, pic.max.y + 20.0), sub, p.weak);
+    let open = resp.clicked();
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(format!(
+        "{}\n{}{}\nClick to preview",
+        it.path(),
+        it.condition.label(),
+        verdict.map(|v| format!("\n{}", v.message())).unwrap_or_default()
+    ));
+    (toggled, open)
+}
 
 /// "Does this file still look like itself?" for the listed files, filled
 /// in the background, best-rated files first.

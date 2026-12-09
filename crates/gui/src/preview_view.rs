@@ -55,9 +55,12 @@ impl PreviewUi {
         self.task = Some(Task::spawn(move |_| load(&src, &listing, i).map_err(|e| e.to_string())));
     }
 
-    pub fn show(&mut self, ui: &mut egui::Ui, listing: &Listing) {
-        let Some(i) = self.item else { return };
-        let Some(it) = listing.items.get(i) else { return };
+    /// Shows the preview card; true when "Recover this file" was clicked
+    /// (enabled when `can_recover`).
+    pub fn show(&mut self, ui: &mut egui::Ui, listing: &Listing, can_recover: bool) -> bool {
+        let Some(i) = self.item else { return false };
+        let Some(it) = listing.items.get(i) else { return false };
+        let mut recover = false;
         if let Some(t) = &self.task
             && let Some(r) = t.take()
         {
@@ -83,6 +86,13 @@ impl PreviewUi {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.small_button("Close").clicked() {
                         self.item = None;
+                    }
+                    if ui
+                        .add_enabled(can_recover && it.condition.recoverable(), egui::Button::new(format!("{}  Recover this file", icons::ARROW_U_UP_LEFT)))
+                        .on_hover_text("Copies just this file to the Save to folder")
+                        .clicked()
+                    {
+                        recover = true;
                     }
                 });
             });
@@ -122,6 +132,7 @@ impl PreviewUi {
             }
             ui.label(RichText::new(format!("First {} read from the disk; nothing is written.", human(l.read as u64))).small().color(p.weak));
         });
+        recover
     }
 }
 
