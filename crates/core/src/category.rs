@@ -47,8 +47,16 @@ impl Category {
         let Some((_, ext)) = name.rsplit_once('.') else {
             return Category::Other;
         };
-        let ext = ext.to_ascii_lowercase();
-        match ext.as_str() {
+        // Lower-cased on the stack: this runs for every file of a scan.
+        let mut buf = [0u8; 8];
+        if ext.len() > buf.len() {
+            return Category::Other; // longer than any extension below
+        }
+        let buf = &mut buf[..ext.len()];
+        for (b, c) in buf.iter_mut().zip(ext.bytes()) {
+            *b = c.to_ascii_lowercase();
+        }
+        match std::str::from_utf8(buf).unwrap_or("") {
             "mp4" | "mkv" | "mov" | "avi" | "wmv" | "webm" | "m4v" | "flv" | "mpg" | "mpeg" | "ts" | "m2ts"
             | "3gp" | "vob" | "bik" | "bk2" | "usm" => Category::Video,
             "jpg" | "jpeg" | "png" | "gif" | "bmp" | "webp" | "tif" | "tiff" | "heic" | "heif" | "raw" | "cr2"

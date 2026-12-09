@@ -12,6 +12,7 @@ use diskscope_core::assistant::{self, Situation, Tool};
 use diskscope_core::category::Category;
 use diskscope_core::preview::Verdict;
 use std::sync::Mutex;
+use std::sync::atomic::AtomicUsize;
 use diskscope_core::drives::Disk;
 use diskscope_core::imaging::{self, St};
 use diskscope_core::lost::{self, FoundBy};
@@ -954,8 +955,6 @@ impl RecoveryUi {
 
         let (src, listing) = self.listing.clone()?;
         let mut preview_pick = None;
-        // Files whose content check says erased or overwritten.
-        let bad = |i: usize| self.rec_check.as_ref().and_then(|c| c.get(i)).and_then(Verdict::good) == Some(false);
         // Filtered, sorted view (recomputed when the filter changes, and as
         // content checks arrive while bad files are hidden).
         // Every 500 results, and once more when the check is over.
@@ -964,20 +963,27 @@ impl RecoveryUi {
         let sort = self.rec_sort as usize * 2 + self.rec_sort_desc as usize;
         let key = (self.rec_filter.to_lowercase(), self.rec_all, self.rec_hide_bad, Arc::as_ptr(&listing) as usize, kind, checked, sort);
         if self.rec_view_key.as_ref() != Some(&key) {
-            let base: Vec<usize> = listing
-                .items
-                .iter()
-                .enumerate()
-                .filter(|(i, it)| (key.1 || it.deleted) && (!key.2 || (it.condition.recoverable() && !bad(*i))))
-                .filter(|(_, it)| key.0.is_empty() || it.name.to_lowercase().contains(&key.0) || it.folder.to_lowercase().contains(&key.0))
-                .map(|(i, _)| i)
-                .collect();
+            // One lock for the whole pass (the check keeps writing to it).
+            let verdicts = self.rec_check.as_ref().map(|c| c.verdicts.clone());
+            let guard = verdicts.as_ref().map(|v| v.lock().unwrap());
+            let bad = |i: usize| guard.as_ref().and_then(|v| v.get(i).copied().flatten()).and_then(Verdict::good) == Some(false);
             let mut counts = [0usize; Category::COUNT];
-            for &i in &base {
-                counts[Category::of(&listing.items[i].name).index()] += 1;
+            let mut v: Vec<usize> = Vec::new();
+            for (i, it) in listing.items.iter().enumerate() {
+                if !(key.1 || it.deleted) || (key.2 && (!it.condition.recoverable() || bad(i))) {
+                    continue;
+                }
+                if !key.0.is_empty() && !it.name.to_lowercase().contains(&key.0) && !it.folder.to_lowercase().contains(&key.0) {
+                    continue;
+                }
+                let cat = Category::of(&it.name);
+                counts[cat.index()] += 1;
+                if self.rec_type.is_none_or(|t| t == cat) {
+                    v.push(i);
+                }
             }
+            drop(guard);
             self.rec_counts = counts;
-            let mut v: Vec<usize> = base.into_iter().filter(|&i| self.rec_type.is_none_or(|t| Category::of(&listing.items[i].name) == t)).collect();
             match self.rec_sort {
                 Sort::Best => v.sort_by_key(|&i| {
                     let it = &listing.items[i];
@@ -1001,6 +1007,8 @@ impl RecoveryUi {
                 ui.checkbox(&mut self.rec_hide_bad, "Hide unrecoverable");
                 let what = self.rec_type.map_or("shown".to_string(), |t| t.label().to_lowercase());
                 if ui.button(format!("Select all {what}")).on_hover_text("Leaves out files the content check found erased or overwritten").clicked() {
+                    let verdicts = self.rec_check.as_ref().map(|c| c.verdicts.lock().unwrap());
+                    let bad = |i: usize| verdicts.as_ref().and_then(|v| v.get(i).copied().flatten()).and_then(Verdict::good) == Some(false);
                     self.rec_checked.extend(self.rec_view.iter().copied().filter(|&i| listing.items[i].condition.recoverable() && !bad(i)));
                 }
                 if ui.button("Select none").clicked() {
@@ -1447,6 +1455,9 @@ fn tile(ui: &mut egui::Ui, id: usize, it: &recover::Item, thumb: Option<&crate::
 /// in the background, best-rated files first.
 struct Check {
     verdicts: Arc<Mutex<Vec<Option<Verdict>>>>,
+    /// Running totals: (look intact, erased or overwritten).
+    good: Arc<AtomicUsize>,
+    gone: Arc<AtomicUsize>,
     task: Arc<Task<()>>,
     /// How many files are being checked.
     planned: usize,
@@ -1462,12 +1473,19 @@ impl Check {
         order.truncate(CHECK_MAX);
         let verdicts = Arc::new(Mutex::new(vec![None; l.items.len()]));
         let (v2, planned) = (verdicts.clone(), order.len());
+        let (good, gone) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+        let (g2, x2) = (good.clone(), gone.clone());
         let task = Task::spawn(move |t| {
             t.total.store(order.len() as u64, Relaxed);
             recover::with_volume(&src, |vol| {
                 let mut n = 0;
                 recover::check_items(vol, &l, &order, |i, v| {
                     v2.lock().unwrap()[i] = Some(v);
+                    match v.good() {
+                        Some(true) => g2.fetch_add(1, Relaxed),
+                        Some(false) => x2.fetch_add(1, Relaxed),
+                        None => 0,
+                    };
                     n += 1;
                     t.done.store(n, Relaxed);
                     !t.cancelled()
@@ -1476,7 +1494,7 @@ impl Check {
             })
             .map_err(|e| e.to_string())
         });
-        Check { verdicts, task, planned }
+        Check { verdicts, good, gone, task, planned }
     }
 
     fn get(&self, i: usize) -> Option<Verdict> {
@@ -1485,17 +1503,6 @@ impl Check {
 
     /// (checked, look intact, erased or overwritten)
     fn tally(&self) -> (usize, usize, usize) {
-        let v = self.verdicts.lock().unwrap();
-        let mut t = (0, 0, 0);
-        for x in v.iter().flatten() {
-            t.0 += 1;
-            match x.good() {
-                Some(true) => t.1 += 1,
-                Some(false) => t.2 += 1,
-                None => {}
-            }
-        }
-        t
+        (self.task.done.load(Relaxed) as usize, self.good.load(Relaxed), self.gone.load(Relaxed))
     }
 }
-

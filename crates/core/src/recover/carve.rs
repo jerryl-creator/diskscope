@@ -18,7 +18,9 @@ const CHUNK: usize = 4 << 20;
 /// Bytes each format's start test may look at.
 const HEAD: usize = 32;
 
-/// Reads a volume through a small cache, byte by byte when needed.
+/// Reads a volume through one buffer: the search loads each chunk into it,
+/// and the format readers measure files from the same bytes, so a file is
+/// read from the disk once (raw device reads on Windows bypass the cache).
 struct Cursor<'a, V: Volume + ?Sized> {
     vol: &'a V,
     end: u64,
@@ -45,6 +47,34 @@ impl<'a, V: Volume + ?Sized> Cursor<'a, V> {
             self.at = start;
         }
         self.cache.get((pos - self.at) as usize).copied()
+    }
+    /// Loads [pos, pos + len) into the buffer; false if it cannot be read.
+    fn load(&mut self, pos: u64, len: usize) -> bool {
+        self.cache.resize(len, 0);
+        if self.vol.read_at(pos, &mut self.cache).is_err() {
+            self.cache.clear();
+            return false;
+        }
+        self.at = pos;
+        true
+    }
+    /// Whether the buffer holds [pos, pos + len).
+    fn holds(&self, pos: u64, len: usize) -> bool {
+        self.at <= pos && pos + len as u64 <= self.at + self.cache.len() as u64
+    }
+    /// First 0xFF byte in [from, limit): a whole buffer at a time.
+    fn next_ff(&mut self, from: u64, limit: u64) -> Option<u64> {
+        let mut p = from;
+        while p < limit {
+            self.byte(p)?; // loads the block holding p
+            let lo = (p - self.at) as usize;
+            let hi = ((limit - self.at).min(self.cache.len() as u64)) as usize;
+            if let Some(k) = self.cache[lo..hi].iter().position(|&b| b == 0xFF) {
+                return Some(p + k as u64);
+            }
+            p = self.at + hi as u64;
+        }
+        None
     }
     fn bytes<const N: usize>(&mut self, pos: u64) -> Option<[u8; N]> {
         let mut out = [0u8; N];
@@ -137,21 +167,16 @@ fn jpeg(c: &mut Cursor<'_, dyn Volume + '_>, s: u64) -> Option<(u64, &'static st
             // Entropy-coded data: up to the next marker that is not a
             // stuffed 0xFF00 or a restart marker.
             loop {
-                if p > limit {
-                    return None;
+                p = c.next_ff(p, limit)?;
+                let n = c.byte(p + 1)?;
+                if n == 0xFF {
+                    p += 1; // fill byte: the marker may follow
+                    continue;
                 }
-                if c.byte(p)? == 0xFF {
-                    let n = c.byte(p + 1)?;
-                    if n == 0xFF {
-                        p += 1; // fill byte: the marker may follow
-                        continue;
-                    }
-                    if n != 0 && !(0xD0..=0xD7).contains(&n) {
-                        break;
-                    }
-                    p += 1;
+                if n != 0 && !(0xD0..=0xD7).contains(&n) {
+                    break;
                 }
-                p += 1;
+                p += 2;
             }
         }
         if p > limit {
@@ -392,7 +417,6 @@ pub fn search_free(vol: &(impl Volume + ?Sized), total: u64, used: Option<&super
     let mut items: Vec<Item> = Vec::new();
     let mut names: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     let mut incomplete = 0usize;
-    let mut buf = vec![0u8; CHUNK];
     let mut pos = 0u64;
     // Bytes up to here belong to a file already found: no headers inside.
     let mut skip_to = 0u64;
@@ -401,20 +425,32 @@ pub fn search_free(vol: &(impl Volume + ?Sized), total: u64, used: Option<&super
             break;
         }
         let n = (CHUNK as u64).min(total - pos) as usize;
-        if used.is_some_and(|u| u.all_used(pos, n as u64)) {
-            pos += n as u64; // all in use by existing files: not even read
+        let end = pos + n as u64;
+        // Inside a file already found, or all in use by existing files:
+        // nothing to look at, so not even read.
+        let start = skip_to.div_ceil(SECTOR) * SECTOR;
+        if start >= end || used.is_some_and(|u| u.all_used(pos, n as u64)) {
+            pos = end;
             continue;
         }
-        if vol.read_at(pos, &mut buf[..n]).is_err() {
-            pos += n as u64; // unreadable area: go on
+        let from = pos.max(start);
+        let len = (end - from) as usize;
+        if !cur.load(from, len) {
+            pos = end; // unreadable area: go on
             continue;
         }
-        let mut k = 0usize;
-        while k + HEAD <= n {
-            let at = pos + k as u64;
+        let mut at = from;
+        while at + HEAD as u64 <= end {
             if at >= skip_to && !used.is_some_and(|u| u.is_used(at)) {
-                let head = &buf[k..k + HEAD];
-                if let Some(kind) = KINDS.iter().find(|kd| (kd.test)(head)) {
+                // A reader that looked far ahead (a false start) moved the
+                // buffer: load the rest of this chunk again.
+                if !cur.holds(at, HEAD) && !cur.load(at, (end - at) as usize) {
+                    break;
+                }
+                let mut head = [0u8; HEAD];
+                let o = (at - cur.at) as usize;
+                head.copy_from_slice(&cur.cache[o..o + HEAD]);
+                if let Some(kind) = KINDS.iter().find(|kd| (kd.test)(&head)) {
                     match (kind.measure)(&mut cur, at).filter(|(len, _)| at.checked_add(*len).is_some_and(|e| e <= total)) {
                         Some((len, ext)) => {
                             let n = items.len() + 1;
@@ -453,9 +489,9 @@ pub fn search_free(vol: &(impl Volume + ?Sized), total: u64, used: Option<&super
                     }
                 }
             }
-            k += SECTOR as usize;
+            at += SECTOR;
         }
-        pos += n as u64;
+        pos = end;
     }
     progress(pos.min(total), items.len());
     let count = items.len();

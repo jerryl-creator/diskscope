@@ -15,6 +15,18 @@ follow [Semantic Versioning](https://semver.org/).
 - Recover files (GUI): **Recover this file** in the preview copies just
   that file to the Save to folder.
 
+### Changed
+- Search by content is about 4x faster on photo-heavy data (1.3 GB/s
+  instead of 340 MB/s from cache) and reads each found file from the disk
+  once instead of about 2.5 times: the search and the file measurement share
+  one buffer, space inside a found file is no longer read, and JPEG data is
+  scanned a block at a time. Same files found, same sizes.
+- Recover files: the list is rebuilt in one pass (half the time on large
+  volumes), and the content-check totals no longer scan every file each
+  frame.
+- File types are told apart without an allocation per file (disk usage
+  scans and Recover files).
+
 ## [0.4.1] - 2026-12-08
 
 ### Fixed
