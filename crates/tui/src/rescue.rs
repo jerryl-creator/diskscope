@@ -943,7 +943,11 @@ impl Rescue {
         }
         if let Some((_, t)) = &self.rec_list {
             out.push(Line::raw(if self.carving {
-                format!("Searching by content… {} of {} · {} found (x stops)", human(t.done.load(Relaxed)), human(t.total.load(Relaxed)), t.note())
+{
+                let (d, n) = (t.done.load(Relaxed), t.total.load(Relaxed));
+                let eta = diskscope_core::units::time_left(d, n, t.elapsed_secs()).map(|e| format!(" · {e}")).unwrap_or_default();
+                format!("Searching by content… {} of {} · {} found{eta} (x stops)", human(d), human(n), t.note())
+            }
             } else {
                 format!("Reading the file table… {} records", t.done.load(Relaxed))
             }));

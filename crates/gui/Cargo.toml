@@ -16,3 +16,6 @@ windows-sys = { version = "0.101", features = ["Win32_UI_WindowsAndMessaging", "
 
 [build-dependencies]
 embed-resource = "3.0.12"
+
+[dev-dependencies]
+egui_kittest = "0.38"

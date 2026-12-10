@@ -27,6 +27,8 @@ pub struct Settings {
     pub accent: Option<String>,
     /// UI zoom factor, e.g. "1.25".
     pub zoom: Option<String>,
+    /// Recover files: the last Save to folder.
+    pub recover_dest: Option<String>,
 }
 
 /// The user's config folder, also when running as administrator.
@@ -54,6 +56,7 @@ impl Settings {
                     "theme_light" => s.theme_light = ThemeName::parse(&v),
                     "accent" => s.accent = Some(v),
                     "zoom" => s.zoom = Some(v),
+                    "recover_dest" if !v.is_empty() => s.recover_dest = Some(v),
                     _ => {}
                 }
             }
@@ -93,6 +96,9 @@ impl Settings {
         }
         if let Some(p) = &self.last_path {
             out.push_str(&format!("last_path={}\n", p.replace('\n', "")));
+        }
+        if let Some(p) = &self.recover_dest {
+            out.push_str(&format!("recover_dest={}\n", p.replace('\n', "")));
         }
         // Written as the user even when running as administrator.
         let _ = diskscope_core::userdirs::write(&dir.join("settings"), out.as_bytes());

@@ -203,6 +203,7 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
             {
                 app.path_input = p.clone();
             }
+            app.recovery.remember_dest(saved.recover_dest.as_deref());
             // A scan started from the command line already set last_path.
             let started = app.settings.last_path.take();
             app.settings = saved;
@@ -765,6 +766,10 @@ impl eframe::App for App {
                     let mut extras = self.surface_extras();
                     extras.extend(self.checks.extras());
                     let out = self.recovery.show(ui, &self.disks, &mut self.disk_sel, &self.health, trim, &extras);
+                    if let Some(d) = self.recovery.take_used_dest() {
+                        self.settings.recover_dest = Some(d);
+                        self.settings.save();
+                    }
                     if let Some(o) = out {
                         self.recovery_out(o);
                     }

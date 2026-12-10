@@ -97,6 +97,8 @@ pub struct RecoveryUi {
     thumbs: crate::thumbs::Thumbs,
     /// Bytes the running recovery copies.
     rec_job_bytes: u64,
+    /// A Save to folder just used, for the app to remember.
+    used_dest: Option<String>,
 
     rep_path: String,
     rep_job: Option<Arc<Task<PathBuf>>>,
@@ -150,6 +152,7 @@ impl Default for RecoveryUi {
             rec_grid: std::env::var_os("DISKSCOPE_RECOVER_GRID").is_some(),
             thumbs: Default::default(),
             rec_job_bytes: 0,
+            used_dest: None,
             rec_result: None,
             rec_problems: Vec::new(),
             rep_path: String::new(),
@@ -451,7 +454,7 @@ impl RecoveryUi {
             ui.add_space(8.0);
             ui.add_enabled_ui(!running, |ui| {
                 egui::Grid::new("imgform").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
-                    ui.label("Copy from");
+                    let name = ui.label("Copy from").id;
                     let label = sources.get(self.img_src).map_or("—".into(), |s| s.label.clone());
                     egui::ComboBox::from_id_salt("imgsrc").width(440.0).selected_text(label).show_ui(ui, |ui| {
                         for (i, s) in sources.iter().enumerate() {
@@ -459,7 +462,7 @@ impl RecoveryUi {
                                 self.img_plan = None;
                             }
                         }
-                    });
+                    }).response.labelled_by(name);
                     ui.end_row();
                     ui.label("Save image as");
                     ui.horizontal(|ui| {
@@ -716,7 +719,9 @@ impl RecoveryUi {
                     ui.end_row();
                     for (i, f) in found.iter().enumerate() {
                         let mut on = self.lost_chosen.contains(&i);
-                        if ui.add_enabled(scan.is_finished(), egui::Checkbox::without_text(&mut on)).changed() {
+                        let tick = ui.add_enabled(scan.is_finished(), egui::Checkbox::without_text(&mut on));
+                        tick.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, scan.is_finished(), on, format!("Choose partition {}", i + 1)));
+                        if tick.changed() {
                             if on {
                                 self.lost_chosen.insert(i);
                             } else {
@@ -795,6 +800,22 @@ impl RecoveryUi {
     }
 
     // ------------------------------------------------------------ files
+
+    /// Fills Save to with the folder used last time, if it still exists
+    /// (a USB drive may be gone). The checks before copying still apply.
+    pub fn remember_dest(&mut self, dest: Option<&str>) {
+        if let Some(d) = dest
+            && self.rec_dest.is_empty()
+            && Path::new(d).is_dir()
+        {
+            self.rec_dest = d.to_string();
+        }
+    }
+
+    /// The Save to folder of a recovery that just started, once.
+    pub fn take_used_dest(&mut self) -> Option<String> {
+        self.used_dest.take()
+    }
 
     /// Reads the file list of `src` in the background.
     fn start_list(&mut self, src: recover::Source) {
@@ -883,13 +904,13 @@ impl RecoveryUi {
             ui.add_space(8.0);
             ui.add_enabled_ui(!busy, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label("Volume");
+                    let name = ui.label("Volume").id;
                     let label = sources.get(self.rec_sel).map_or("no NTFS, FAT or exFAT volume found".into(), |s| s.label.clone());
                     egui::ComboBox::from_id_salt("recsrc").width(460.0).selected_text(label).show_ui(ui, |ui| {
                         for (i, s) in sources.iter().enumerate() {
                             ui.selectable_value(&mut self.rec_sel, i, &s.label);
                         }
-                    });
+                    }).response.labelled_by(name);
                     if ui.add(theme::icon_button(icons::ARROW_CLOCKWISE, "")).on_hover_text("Look for volumes again").clicked() {
                         self.rec_sources = Some(all_sources(disks));
                     }
@@ -917,7 +938,8 @@ impl RecoveryUi {
                     ui.spinner();
                     if self.rec_carving {
                         let (d, n) = (t.done.load(Relaxed), t.total.load(Relaxed));
-                        ui.label(format!("Searching by content… {} of {} · {} found", human(d), human(n), t.note()));
+                        let eta = diskscope_core::units::time_left(d, n, t.elapsed_secs()).map(|e| format!(" · {e}")).unwrap_or_default();
+                        ui.label(format!("Searching by content… {} of {} · {} found{eta}", human(d), human(n), t.note()));
                     } else {
                         ui.label(format!("Reading the file table… {} records", t.done.load(Relaxed)));
                     }
@@ -1115,7 +1137,9 @@ impl RecoveryUi {
                             ui.allocate_ui_with_layout(vec2(LEAD_W, row_h), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                                 ui.set_width(LEAD_W);
                                 let mut on = self.rec_checked.contains(&i);
-                                if ui.add_enabled(it.condition.recoverable(), egui::Checkbox::without_text(&mut on)).changed() {
+                                let tick = ui.add_enabled(it.condition.recoverable(), egui::Checkbox::without_text(&mut on));
+                                tick.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, it.condition.recoverable(), on, format!("Recover {}", it.name)));
+                                if tick.changed() {
                                     if on {
                                         self.rec_checked.insert(i);
                                     } else {
@@ -1190,6 +1214,7 @@ impl RecoveryUi {
             return;
         }
         self.rec_job_bytes = bytes;
+        self.used_dest = Some(dest.display().to_string());
         self.rec_job = Some(Task::spawn(move |t| {
             recover::with_volume(&src, |vol| {
                 recover::recover(vol, &listing, &picks, &dest, |b| {
@@ -1428,6 +1453,7 @@ fn tile(ui: &mut egui::Ui, id: usize, it: &recover::Item, thumb: Option<&crate::
     } else {
         ui.painter().rect(tick, 5.0, p.card.gamma_multiply(if can { 0.9 } else { 0.5 }), egui::Stroke::new(1.5, edge), egui::StrokeKind::Inside);
     }
+    t.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, can, ticked, format!("Recover {}", it.name)));
     let toggled = t.on_hover_text(if can { "Tick to recover" } else { "Nothing left to recover" }).clicked().then_some(!ticked);
     if let Some(v) = verdict {
         let (icon, c) = match v.good() {
@@ -1442,6 +1468,7 @@ fn tile(ui: &mut egui::Ui, id: usize, it: &recover::Item, thumb: Option<&crate::
     let sub = one_line(ui, &format!("{} · {}", human(it.size), date(it.modified)), 11.0, p.weak, side);
     ui.painter().galley(egui::pos2(rect.min.x, pic.max.y + 20.0), sub, p.weak);
     let open = resp.clicked();
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Preview {}", it.name)));
     resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(format!(
         "{}\n{}{}\nClick to preview",
         it.path(),
@@ -1504,5 +1531,147 @@ impl Check {
     /// (checked, look intact, erased or overwritten)
     fn tally(&self) -> (usize, usize, usize) {
         (self.task.done.load(Relaxed) as usize, self.good.load(Relaxed), self.gone.load(Relaxed))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! Clicks through Recover files with egui_kittest: no window, the real
+    //! widgets, background tasks reading a small image file.
+    use super::*;
+    use egui_kittest::Harness;
+    use egui_kittest::kittest::Queryable;
+
+    /// An image file with three JPEGs of different sizes, and its listing
+    /// (from Search by content, so no filesystem tools are needed).
+    fn photos() -> (tempfile_dir::Dir, recover::Source, Arc<Listing>) {
+        let dir = tempfile_dir::Dir::new("gui-recover");
+        let mut img = vec![0u8; 4 << 20];
+        for (k, (w, h)) in [(64u32, 48u32), (320, 240), (160, 120)].into_iter().enumerate() {
+            let pic = image::RgbImage::from_fn(w, h, |x, y| image::Rgb([(x * 3) as u8, (y * 5) as u8, (k * 80) as u8]));
+            let mut jpg = Vec::new();
+            image::DynamicImage::ImageRgb8(pic).write_to(&mut std::io::Cursor::new(&mut jpg), image::ImageFormat::Jpeg).unwrap();
+            let at = (k + 1) << 20;
+            img[at..at + jpg.len()].copy_from_slice(&jpg);
+        }
+        let path = dir.path.join("card.img");
+        std::fs::write(&path, &img).unwrap();
+        let l = recover::carve::search(img.as_slice(), img.len() as u64, |_, _| true).unwrap();
+        assert_eq!(l.items.len(), 3);
+        let src = recover::Source {
+            path: path.display().to_string(),
+            offset: 0,
+            len: img.len() as u64,
+            label: "card.img".into(),
+            disk: None,
+            ssd: false,
+            mount: None,
+            raw: true,
+        };
+        (dir, src, Arc::new(l))
+    }
+
+    fn harness(src: recover::Source, l: Arc<Listing>) -> Harness<'static, RecoveryUi> {
+        let mut r = RecoveryUi { page: Page::Files, ..Default::default() };
+        r.rec_sources = Some(vec![src.clone()]);
+        r.listing = Some((src, l));
+        let health = HashMap::new();
+        let mut fonts_in = false;
+        let mut h = Harness::builder().with_size(vec2(1100.0, 1400.0)).build_ui_state(
+            move |ui, r: &mut RecoveryUi| {
+                // The app's fonts (icons included), as at startup.
+                if !fonts_in {
+                    theme::install(ui.ctx());
+                    theme::apply(ui.ctx(), theme::ThemeName::Midnight);
+                    fonts_in = true;
+                }
+                r.show(ui, &[], &mut 0, &health, None, &[]);
+            },
+            r,
+        );
+        h.run_steps(2);
+        h
+    }
+
+    /// Steps the UI until `done` holds (background reads), at most 10 s.
+    fn wait(h: &mut Harness<'_, RecoveryUi>, done: impl Fn(&RecoveryUi) -> bool) {
+        let t = std::time::Instant::now();
+        while !done(h.state()) {
+            assert!(t.elapsed().as_secs() < 10, "timed out");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            h.step();
+        }
+        h.run_steps(2);
+    }
+
+    #[test]
+    fn headings_sort_the_list() {
+        let (_dir, src, l) = photos();
+        let mut h = harness(src, l.clone());
+        let sizes = |h: &Harness<'_, RecoveryUi>| h.state().rec_view.iter().map(|&i| l.items[i].size).collect::<Vec<_>>();
+        h.get_by_label("Size").click();
+        h.run_steps(2);
+        let s = sizes(&h);
+        assert!(s.windows(2).all(|w| w[0] >= w[1]), "largest first: {s:?}");
+        h.get_by_label_contains("Size ").click(); // the active heading carries an arrow
+        h.run_steps(2);
+        let s = sizes(&h);
+        assert!(s.windows(2).all(|w| w[0] <= w[1]), "then smallest first: {s:?}");
+        h.get_by_label("Name").click();
+        h.run_steps(2);
+        let names: Vec<&str> = h.state().rec_view.iter().map(|&i| l.items[i].name.as_str()).collect();
+        assert_eq!(names, ["found-000001.jpg", "found-000002.jpg", "found-000003.jpg"]);
+    }
+
+    #[test]
+    fn grid_ticks_and_recovers_from_the_preview() {
+        let (dir, src, l) = photos();
+        let mut h = harness(src, l);
+        h.get_by_label_contains("Grid").click();
+        h.run_steps(2);
+        assert!(h.state().rec_grid);
+        // Thumbnails arrive from the background reader.
+        wait(&mut h, |r| (0..3).all(|i| matches!(r.thumbs.get(i), Some(crate::thumbs::Thumb::Image(_)))));
+        h.get_by_label("Recover found-000002.jpg").click();
+        h.run_steps(2);
+        assert_eq!(h.state().rec_checked.iter().copied().collect::<Vec<_>>(), [1]);
+        assert!(h.query_by_label_contains("1 selected").is_some());
+        h.get_by_label("Recover found-000002.jpg").click();
+        h.run_steps(2);
+        assert!(h.state().rec_checked.is_empty(), "a second click unticks");
+
+        // Preview one photo and recover just that one.
+        h.get_by_label("Preview found-000003.jpg").click();
+        h.run_steps(2);
+        assert_eq!(h.state().preview.selected(), Some(2));
+        let out = dir.path.join("out");
+        h.state_mut().rec_dest = out.display().to_string();
+        wait(&mut h, |r| !r.preview.busy());
+        h.get_by_label_contains("Recover this file").click();
+        h.run_steps(1);
+        wait(&mut h, |r| r.rec_job.is_none() && r.rec_result.is_some());
+        assert!(matches!(h.state().rec_result, Some(Ok(_))), "{:?}", h.state().rec_result.as_ref().map(|r| r.as_ref().err()));
+        assert_eq!(std::fs::read_dir(&out).unwrap().count(), 1, "just that file");
+        assert_eq!(h.state_mut().take_used_dest(), Some(out.display().to_string()), "remembered for next time");
+    }
+
+    /// A temporary folder removed on drop (no extra dependency).
+    mod tempfile_dir {
+        pub struct Dir {
+            pub path: std::path::PathBuf,
+        }
+        impl Dir {
+            pub fn new(name: &str) -> Dir {
+                let path = std::env::temp_dir().join(format!("diskscope-{name}-{}-{:?}", std::process::id(), std::thread::current().id()));
+                let _ = std::fs::remove_dir_all(&path);
+                std::fs::create_dir_all(&path).unwrap();
+                Dir { path }
+            }
+        }
+        impl Drop for Dir {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.path);
+            }
+        }
     }
 }

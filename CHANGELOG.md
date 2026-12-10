@@ -14,6 +14,12 @@ follow [Semantic Versioning](https://semver.org/).
   clicking a column heading (again to reverse); a Modified column.
 - Recover files (GUI): **Recover this file** in the preview copies just
   that file to the Save to folder.
+- Search by content shows the time left ("about 12 min left") once it has
+  run a few seconds (GUI and terminal).
+- Recover files (GUI) remembers the Save to folder between runs, if it is
+  still there.
+- Automated click tests for Recover files (sorting, the photo grid's tick
+  boxes, Recover this file), run on every change.
 
 ### Changed
 - Search by content is about 4x faster on photo-heavy data (1.3 GB/s
@@ -26,6 +32,8 @@ follow [Semantic Versioning](https://semver.org/).
   frame.
 - File types are told apart without an allocation per file (disk usage
   scans and Recover files).
+- Screen readers: the Volume and Copy from pickers and the file and
+  partition tick boxes now have names.
 - Self-test: the NTFS file list line says where the time went (MFT read
   and its speed, records parsed, volume bitmap, list built).
 
