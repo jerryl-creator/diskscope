@@ -282,35 +282,57 @@ pub(crate) fn walk_mft(
         return Err(bad("MFT data runs are incomplete (attribute list not supported)"));
     }
 
-    let chunk_max = (8 << 20) / b.record * b.record; // ~8 MiB reads
-    let mut buf = vec![0u8; chunk_max];
-    let mut recno: u64 = 0;
-    'runs: for (lcn, clusters) in runs {
-        let mut off = lcn * b.cluster;
-        let mut left = clusters * b.cluster;
-        while left > 0 {
-            if !progress(recno) {
-                return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
-            }
-            let n = (left.min(chunk_max as u64) as usize) / b.record * b.record;
+    // The reads, in record order: (volume offset, bytes), whole records.
+    let chunk_max = (READ_CHUNK / b.record * b.record) as u64;
+    let mut chunks: Vec<(u64, usize)> = Vec::new();
+    let mut want = total * b.record as u64;
+    for (lcn, clusters) in runs {
+        let (mut off, mut left) = (lcn * b.cluster, clusters * b.cluster);
+        while left > 0 && want > 0 {
+            let n = left.min(chunk_max).min(want) / b.record as u64 * b.record as u64;
             if n == 0 {
                 break;
             }
-            vol.read_at(off, &mut buf[..n])?;
-            for rec in buf[..n].chunks_exact_mut(b.record) {
-                if recno >= total {
-                    break 'runs;
-                }
+            chunks.push((off, n as usize));
+            (off, left, want) = (off + n, left - n, want - n);
+        }
+    }
+
+    // Several reads in flight while the records of the oldest are handed to
+    // `f`, in order: the disk (and BitLocker decryption) works in parallel
+    // and parsing overlaps reading. Memory: READ_AHEAD chunks.
+    let mut recno: u64 = 0;
+    std::thread::scope(|s| -> io::Result<()> {
+        let spawn = |(off, n): (u64, usize), mut buf: Vec<u8>| {
+            s.spawn(move || {
+                buf.resize(n, 0);
+                vol.read_at(off, &mut buf).map(|()| buf)
+            })
+        };
+        let mut next = chunks.iter().copied();
+        let mut pending: std::collections::VecDeque<_> = next.by_ref().take(READ_AHEAD).map(|c| spawn(c, Vec::new())).collect();
+        while let Some(read) = pending.pop_front() {
+            let mut buf = read.join().map_err(|_| io::Error::other("MFT read thread failed"))??;
+            if !progress(recno) {
+                return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
+            }
+            for rec in buf.chunks_exact_mut(b.record) {
                 f(recno, rec);
                 recno += 1;
             }
-            off += n as u64;
-            left -= n as u64;
+            if let Some(c) = next.next() {
+                pending.push_back(spawn(c, buf));
+            }
         }
-    }
+        Ok(())
+    })?;
     progress(recno);
     Ok((b, total))
 }
+
+/// MFT reads: this many bytes each, this many in flight.
+const READ_CHUNK: usize = 4 << 20;
+const READ_AHEAD: usize = 4;
 
 /// Reads the whole MFT and returns one entry per record.
 fn read_mft(vol: &(impl Volume + ?Sized), progress: &Progress) -> io::Result<Vec<Entry>> {

@@ -365,7 +365,9 @@ pub struct ListTiming {
     /// Bytes of MFT read and records walked.
     pub mft_bytes: u64,
     pub records: u64,
+    /// Reading the whole MFT, start to end.
     pub read_mft: std::time::Duration,
+    /// Parsing records, done while the next reads are on their way.
     pub parse: std::time::Duration,
     pub bitmap: std::time::Duration,
     pub build: std::time::Duration,
@@ -375,7 +377,7 @@ impl ListTiming {
     pub fn summary(&self) -> String {
         let rate = |bytes: u64, d: std::time::Duration| human((bytes as f64 / d.as_secs_f64().max(1e-6)) as u64);
         format!(
-            "time: MFT read {:.1} s ({} at {}/s), {} records parsed {:.1} s, volume bitmap {:.1} s, list built {:.1} s",
+            "time: MFT read {:.1} s ({} at {}/s), {} records parsed {:.1} s alongside, volume bitmap {:.1} s, list built {:.1} s",
             self.read_mft.as_secs_f64(),
             human(self.mft_bytes),
             rate(self.mft_bytes, self.read_mft),
@@ -387,27 +389,23 @@ impl ListTiming {
     }
 }
 
-/// A volume that adds up the time spent in reads.
-struct TimedReads<'a, V: Volume + ?Sized> {
+/// A volume that counts the bytes read through it.
+struct CountedReads<'a, V: Volume + ?Sized> {
     inner: &'a V,
-    nanos: std::cell::Cell<u64>,
-    bytes: std::cell::Cell<u64>,
+    bytes: std::sync::atomic::AtomicU64,
 }
 
-impl<V: Volume + ?Sized> Volume for TimedReads<'_, V> {
+impl<V: Volume + ?Sized> Volume for CountedReads<'_, V> {
     fn read_at(&self, off: u64, buf: &mut [u8]) -> io::Result<()> {
-        let t = std::time::Instant::now();
-        let r = self.inner.read_at(off, buf);
-        self.nanos.set(self.nanos.get() + t.elapsed().as_nanos() as u64);
-        self.bytes.set(self.bytes.get() + buf.len() as u64);
-        r
+        self.bytes.fetch_add(buf.len() as u64, std::sync::atomic::Ordering::Relaxed);
+        self.inner.read_at(off, buf)
     }
 }
 
-impl<V: Volume + ?Sized> TimedReads<'_, V> {
-    /// Read time and bytes so far, starting the count again.
-    fn take(&self) -> (std::time::Duration, u64) {
-        (std::time::Duration::from_nanos(self.nanos.replace(0)), self.bytes.replace(0))
+impl<V: Volume + ?Sized> CountedReads<'_, V> {
+    /// Bytes so far, starting the count again.
+    fn take(&self) -> u64 {
+        self.bytes.swap(0, std::sync::atomic::Ordering::Relaxed)
     }
 }
 
@@ -425,7 +423,7 @@ fn list_ntfs(vol: &(impl Volume + ?Sized), progress: impl FnMut(u64, u64) -> boo
 }
 
 fn list_ntfs_timed(vol: &(impl Volume + ?Sized), mut progress: impl FnMut(u64, u64) -> bool) -> io::Result<(Listing, ListTiming)> {
-    let vol = &TimedReads { inner: vol, nanos: Default::default(), bytes: Default::default() };
+    let vol = &CountedReads { inner: vol, bytes: Default::default() };
     let mut boot = [0u8; 512];
     vol.read_at(0, &mut boot)?;
     let b = ntfs::parse_boot(&boot)?;
@@ -446,13 +444,16 @@ fn list_ntfs_timed(vol: &(impl Volume + ?Sized), mut progress: impl FnMut(u64, u
     let mut timing = ListTiming::default();
     vol.take();
     let t = std::time::Instant::now();
+    let mut parse_ns = 0u64;
     ntfs::walk_mft(vol, |n| progress(n, total_records), |recno, rec| {
+        let p = std::time::Instant::now();
         timing.records += 1;
-        parse_record(rec, recno, b.sector, &mut recs)
+        parse_record(rec, recno, b.sector, &mut recs);
+        parse_ns += p.elapsed().as_nanos() as u64;
     })?;
-    let walk = t.elapsed();
-    (timing.read_mft, timing.mft_bytes) = vol.take();
-    timing.parse = walk.saturating_sub(timing.read_mft);
+    timing.read_mft = t.elapsed();
+    timing.mft_bytes = vol.take();
+    timing.parse = std::time::Duration::from_nanos(parse_ns);
     let t = std::time::Instant::now();
     let bitmap = ntfs_bitmap(vol, &b, &recs);
     timing.bitmap = t.elapsed();

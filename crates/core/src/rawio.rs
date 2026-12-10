@@ -8,7 +8,7 @@ use std::fs::{File, OpenOptions};
 use std::io;
 
 /// Random-access source of bytes.
-pub trait Volume {
+pub trait Volume: Sync {
     fn read_at(&self, off: u64, buf: &mut [u8]) -> io::Result<()>;
 }
 

@@ -296,3 +296,67 @@ fn real_ntfs_image() {
     assert!(extra.is_empty(), "extra: {extra:?}");
     assert!(wrong.is_empty(), "wrong sizes: {wrong:?}");
 }
+
+/// An MFT of `records` empty records in three uneven fragments, each
+/// record holding its own number in the base-record field; it spans many
+/// read chunks, so the reads in flight must still arrive in order.
+fn big_mft(records: usize) -> Vec<u8> {
+    let clusters = records * RECORD / CLUSTER;
+    let (a, b) = (clusters * 3 / 10 + 1, clusters * 4 / 10);
+    let runs = [(10u64, a as u64), (20 + a as u64, b as u64), (40 + (a + b) as u64, (clusters - a - b) as u64)];
+    let mut vol = vec![0u8; (60 + clusters) * CLUSTER];
+    vol[3..11].copy_from_slice(b"NTFS    ");
+    put16(&mut vol, 0x0B, SECTOR as u16);
+    vol[0x0D] = (CLUSTER / SECTOR) as u8;
+    put64(&mut vol, 0x30, 10);
+    vol[0x40] = (-10i8) as u8;
+    let mut i = 0;
+    for (lcn, len) in runs {
+        for k in 0..len as usize * CLUSTER / RECORD {
+            let rec = if i == 0 {
+                record(FILE, 0, &[file_name(5, "$MFT", 3), nonresident_data(0, (records * RECORD) as u64, &runs)])
+            } else {
+                record(0, i as u64, &[])
+            };
+            let at = lcn as usize * CLUSTER + k * RECORD;
+            vol[at..at + RECORD].copy_from_slice(&rec);
+            i += 1;
+        }
+    }
+    vol
+}
+
+#[test]
+fn walks_a_large_fragmented_mft_in_order() {
+    let records = 20_000; // ~20 MiB: several reads in flight
+    let vol = big_mft(records);
+    let mut seen = 0u64;
+    let (_, total) = walk_mft(vol.as_slice(), |_| true, |recno, rec| {
+        assert_eq!(recno, seen, "records in order");
+        if recno > 0 {
+            assert_eq!(u64_at(rec, 0x20), Some(recno), "record {recno} is its own");
+        }
+        seen += 1;
+    })
+    .unwrap();
+    assert_eq!((total, seen), (records as u64, records as u64));
+}
+
+#[test]
+fn a_failed_read_late_in_the_mft_is_reported() {
+    struct Bad<'a>(&'a [u8], u64);
+    impl Volume for Bad<'_> {
+        fn read_at(&self, off: u64, buf: &mut [u8]) -> io::Result<()> {
+            if off <= self.1 && self.1 < off + buf.len() as u64 {
+                return Err(io::Error::other("bad sector"));
+            }
+            self.0.read_at(off, buf)
+        }
+    }
+    let vol = big_mft(20_000);
+    let bad = (vol.len() - 70 * CLUSTER) as u64; // inside the last fragment
+    let mut seen = 0u64;
+    let err = walk_mft(&Bad(&vol, bad), |_| true, |_, _| seen += 1).unwrap_err();
+    assert_eq!(err.to_string(), "bad sector");
+    assert!(seen > 0 && seen < 20_000, "records before the bad read were handed over: {seen}");
+}

@@ -27,6 +27,10 @@ follow [Semantic Versioning](https://semver.org/).
   once instead of about 2.5 times: the search and the file measurement share
   one buffer, space inside a found file is no longer read, and JPEG data is
   scanned a block at a time. Same files found, same sizes.
+- NTFS (Recover files' Read file list, and Disk usage on Windows): the MFT
+  is read with four reads in flight and parsed while the next ones load.
+  On a BitLocker system drive the self-test showed 4.0 s of 5.9 s spent
+  reading 906 MB of MFT at 228 MB/s, under the disk's 440 MB/s.
 - Recover files: the list is rebuilt in one pass (half the time on large
   volumes), and the content-check totals no longer scan every file each
   frame.
