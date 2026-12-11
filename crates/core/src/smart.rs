@@ -17,12 +17,18 @@ pub enum Status {
 }
 
 impl Status {
+    /// English, as saved in the health history.
     pub fn label(self) -> &'static str {
         match self {
             Status::Good => "Good",
             Status::Warning => "Warning",
             Status::Failing => "Failing",
         }
+    }
+
+    /// In the current language, for display.
+    pub fn text(self) -> &'static str {
+        crate::i18n::tr(self.label())
     }
 }
 
@@ -97,11 +103,11 @@ pub fn unsupported(disk: &Disk, e: io::Error) -> io::Error {
     }
     let what = if virt {
         // VirtualBox answers with "I/O device error" (1117), others vary.
-        "This is a virtual disk: it has no SMART data. That is normal in a virtual machine."
+        crate::t!("This is a virtual disk: it has no SMART data. That is normal in a virtual machine.")
     } else if disk.bus == Bus::Usb {
-        "This USB drive does not pass SMART data through: most flash drives and many USB enclosures don't. That is normal, not a fault."
+        crate::t!("This USB drive does not pass SMART data through: most flash drives and many USB enclosures don't. That is normal, not a fault.")
     } else {
-        "This drive or its controller does not answer SMART queries."
+        crate::t!("This drive or its controller does not answer SMART queries.")
     };
     io::Error::new(io::ErrorKind::Unsupported, format!("{what} ({e})"))
 }
@@ -155,21 +161,21 @@ pub fn parse_nvme(log: &[u8]) -> Health {
         notes.push(n.to_string());
     };
     for (bit, msg) in [
-        (0, "available spare below threshold"),
-        (1, "temperature outside safe range"),
-        (2, "reliability degraded by media errors"),
-        (3, "drive is in read-only mode"),
-        (4, "volatile memory backup failed"),
+        (0, crate::t!("available spare below threshold")),
+        (1, crate::t!("temperature outside safe range")),
+        (2, crate::t!("reliability degraded by media errors")),
+        (3, crate::t!("drive is in read-only mode")),
+        (4, crate::t!("volatile memory backup failed")),
     ] {
         if critical & (1 << bit) != 0 {
             flag(Status::Failing, msg);
         }
     }
     if used >= 100 {
-        flag(Status::Warning, "rated endurance used up");
+        flag(Status::Warning, crate::t!("rated endurance used up"));
     }
     if media_errors > 0 {
-        flag(Status::Warning, &format!("{media_errors} media/integrity errors"));
+        flag(Status::Warning, &crate::tf!("{media_errors} media/integrity errors"));
     }
 
     // One "data unit" is 1000 × 512 bytes.
@@ -178,7 +184,7 @@ pub fn parse_nvme(log: &[u8]) -> Health {
     let mut facts = vec![
         ("Temperature", temperature_c.map_or("-".into(), |t| format!("{t} °C"))),
         ("Life used", format!("{used}%")),
-        ("Available spare", format!("{spare}% (threshold {spare_thresh}%)")),
+        ("Available spare", crate::tf!("{spare}% (threshold {spare_thresh}%)")),
         ("Power-on hours", hours.to_string()),
         ("Power cycles", power_cycles.to_string()),
         ("Unsafe shutdowns", unsafe_shutdowns.to_string()),
@@ -297,7 +303,7 @@ pub fn parse_ata(data: &[u8], thresholds: Option<&[u8]>) -> Health {
     for a in &attributes {
         if a.failing {
             status = Status::Failing;
-            notes.push(format!("{} below threshold", a.name));
+            notes.push(crate::tf!("{} below threshold", a.name));
         } else if a.watch && a.id != 199 && a.raw > 0 {
             status = status.max(Status::Warning);
             notes.push(format!("{}: {}", a.name, a.raw));
@@ -366,7 +372,7 @@ fn denied(e: io::Error) -> io::Error {
     if e.kind() == io::ErrorKind::PermissionDenied {
         io::Error::new(
             e.kind(),
-            format!("permission denied ({})", crate::ELEVATE_HINT),
+            crate::tf!("permission denied ({})", crate::elevate_hint()),
         )
     } else {
         e
@@ -439,7 +445,7 @@ mod imp {
             return Err(denied(io::Error::last_os_error()));
         }
         if r > 0 {
-            return Err(io::Error::other(format!("NVMe status 0x{r:x}")));
+            return Err(io::Error::other(crate::tf!("NVMe status 0x{r:x}")));
         }
         Ok(buf)
     }
@@ -521,7 +527,7 @@ mod imp {
         if hdr.host_status != 0 || key == 0x05 || buf.iter().all(|&b| b == 0) {
             return Err(io::Error::new(
                 io::ErrorKind::Unsupported,
-                "ATA commands not available (device or USB bridge does not pass them through)",
+                crate::t!("ATA commands not available (device or USB bridge does not pass them through)"),
             ));
         }
         Ok(buf)
@@ -591,7 +597,7 @@ mod imp {
         let off = 8 + win::u32_at(&out, 8 + 16) as usize;
         out.get(off..off + len)
             .map(<[u8]>::to_vec)
-            .ok_or_else(|| io::Error::other("short NVMe response"))
+            .ok_or_else(|| io::Error::other(crate::t!("short NVMe response")))
     }
 
     pub fn ata_identify(disk: &Disk) -> io::Result<Vec<u8>> {
@@ -600,7 +606,7 @@ mod imp {
     }
 
     fn drive_number(disk: &Disk) -> u8 {
-        disk.name.trim_start_matches("PhysicalDrive").parse().unwrap_or(0)
+        disk.name.trim_start_matches(crate::t!("PhysicalDrive")).parse().unwrap_or(0)
     }
 
     fn ata_cmd(h: &Handle, drive: u8, feature: u8) -> io::Result<Vec<u8>> {
@@ -624,7 +630,7 @@ mod imp {
         let out = h.ioctl(SMART_RCV_DRIVE_DATA, &q, 16 + 512)?;
         out.get(16..16 + 512)
             .map(<[u8]>::to_vec)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::Unsupported, "SMART not available"))
+            .ok_or_else(|| io::Error::new(io::ErrorKind::Unsupported, crate::t!("SMART not available")))
     }
 
     pub fn ata_smart(disk: &Disk) -> io::Result<(Vec<u8>, Option<Vec<u8>>)> {

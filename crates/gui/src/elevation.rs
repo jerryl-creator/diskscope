@@ -1,6 +1,7 @@
 //! "Restart as administrator": any page can ask through [`button`]; the
 //! app starts the elevated copy and closes once that copy is up.
 
+use diskscope_core::{t, tf};
 use crate::icons;
 use crate::theme::{YELLOW, pal};
 use diskscope_core::elevate;
@@ -19,13 +20,13 @@ pub fn button(ui: &mut egui::Ui) {
         return;
     }
     if elevate::available() {
-        let b = egui::Button::new(RichText::new(format!("{}  Restart as administrator", icons::SHIELD_CHECK)).color(YELLOW));
-        if ui.add(b).on_hover_text("Opens a new window with administrator rights on the same page").clicked() {
+        let b = egui::Button::new(RichText::new(tf!("{}  Restart as administrator", icons::SHIELD_CHECK)).color(YELLOW));
+        if ui.add(b).on_hover_text(t!("Opens a new window with administrator rights on the same page")).clicked() {
             REQUESTED.store(true, Relaxed);
         }
     } else {
         let p = pal(ui);
-        ui.label(RichText::new(format!("Needs administrator rights: {}", elevate::manual_command(true))).small().color(p.weak));
+        ui.label(RichText::new(tf!("Needs administrator rights: {}", elevate::manual_command(true))).small().color(p.weak));
     }
 }
 
@@ -81,7 +82,7 @@ impl Elevating {
 
     #[cfg(not(any(unix, windows)))]
     fn start(_args: Vec<String>) -> Result<Elevating, String> {
-        Err("Not supported on this system".into())
+        Err(t!("Not supported on this system").into())
     }
 
     pub fn poll(&mut self) -> Poll {
@@ -94,8 +95,8 @@ impl Elevating {
             match self.child.try_wait() {
                 Ok(None) => Poll::Waiting,
                 // 126: dialog dismissed, 127: not authorised / failed.
-                Ok(Some(s)) if matches!(s.code(), Some(126 | 127)) => Poll::Failed("Not restarted: permission was not given.".into()),
-                Ok(Some(s)) => Poll::Failed(format!("The administrator window closed before it opened ({s}).")),
+                Ok(Some(s)) if matches!(s.code(), Some(126 | 127)) => Poll::Failed(t!("Not restarted: permission was not given.").into()),
+                Ok(Some(s)) => Poll::Failed(tf!("The administrator window closed before it opened ({s}).")),
                 Err(e) => Poll::Failed(e.to_string()),
             }
         }
@@ -104,16 +105,16 @@ impl Elevating {
             match self.rx.try_recv() {
                 Ok(Ok(())) => Poll::Done,
                 Ok(Err(e)) if e.kind() == std::io::ErrorKind::PermissionDenied => {
-                    Poll::Failed("Not restarted: the administrator prompt was declined.".into())
+                    Poll::Failed(t!("Not restarted: the administrator prompt was declined.").into())
                 }
-                Ok(Err(e)) => Poll::Failed(format!("Could not restart as administrator: {e}")),
+                Ok(Err(e)) => Poll::Failed(tf!("Could not restart as administrator: {e}")),
                 Err(std::sync::mpsc::TryRecvError::Empty) => Poll::Waiting,
-                Err(_) => Poll::Failed("Could not restart as administrator.".into()),
+                Err(_) => Poll::Failed(t!("Could not restart as administrator.").into()),
             }
         }
         #[cfg(not(any(unix, windows)))]
         {
-            Poll::Failed("Not supported on this system".into())
+            Poll::Failed(t!("Not supported on this system").into())
         }
     }
 
@@ -124,13 +125,13 @@ impl Elevating {
             ui.set_width(420.0);
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label(RichText::new("Waiting for permission…").strong());
+                ui.label(RichText::new(t!("Waiting for permission…")).strong());
             });
             ui.add_space(6.0);
-            let how = if cfg!(windows) { "Answer the Windows administrator prompt." } else { "Enter your password in the system dialog." };
-            ui.label(RichText::new(format!("{how} A new diskscope window opens on this page, and this one closes.")).color(p.weak));
+            let how = if cfg!(windows) { t!("Answer the Windows administrator prompt.") } else { t!("Enter your password in the system dialog.") };
+            ui.label(RichText::new(tf!("{how} A new diskscope window opens on this page, and this one closes.")).color(p.weak));
             if self.since.elapsed().as_secs() > 60 {
-                ui.label(RichText::new("No answer yet? The dialog may be behind other windows.").small().color(p.weak));
+                ui.label(RichText::new(t!("No answer yet? The dialog may be behind other windows.")).small().color(p.weak));
             }
         });
     }

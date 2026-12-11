@@ -20,12 +20,12 @@ pub enum Kind {
 impl Kind {
     pub fn label(self) -> &'static str {
         match self {
-            Kind::Temp => "Temp files",
-            Kind::BrowserCache => "Browser cache",
-            Kind::AppCache => "App cache",
-            Kind::CrashDumps => "Crash dumps",
-            Kind::BuildOutput => "Build output",
-            Kind::OldDownload => "Old download",
+            Kind::Temp => crate::t!("Temp files"),
+            Kind::BrowserCache => crate::t!("Browser cache"),
+            Kind::AppCache => crate::t!("App cache"),
+            Kind::CrashDumps => crate::t!("Crash dumps"),
+            Kind::BuildOutput => crate::t!("Build output"),
+            Kind::OldDownload => crate::t!("Old download"),
         }
     }
 }
@@ -65,36 +65,36 @@ fn classify_dir(n: &Node, up: &[String], parent: Option<&Node>) -> Option<(Kind,
 
     // Windows user temp: AppData\Local\Temp; system temp: Windows\Temp.
     if name == "temp" && ((p1 == "local" && p2 == "appdata") || p1 == "windows") {
-        return Some((Kind::Temp, "Temporary files left by installers and apps".into()));
+        return Some((Kind::Temp, crate::t!("Temporary files left by installers and apps").into()));
     }
     if name == "crashdumps" && p1 == "local" || name == "minidump" && p1 == "windows" {
-        return Some((Kind::CrashDumps, "Crash reports, only useful for debugging a past crash".into()));
+        return Some((Kind::CrashDumps, crate::t!("Crash reports, only useful for debugging a past crash").into()));
     }
     // Chromium browsers (Chrome, Edge, Brave…): caches inside a profile.
     if matches!(name.as_str(), "cache" | "code cache" | "gpucache" | "shadercache" | "grshadercache")
-        && under("user data")
+        && under(crate::t!("user data"))
     {
-        return Some((Kind::BrowserCache, "Browser cache; the browser downloads it again when needed".into()));
+        return Some((Kind::BrowserCache, crate::t!("Browser cache; the browser downloads it again when needed").into()));
     }
     // Firefox profile cache.
     if name == "cache2" && (under("profiles") || under("firefox")) {
-        return Some((Kind::BrowserCache, "Firefox cache; downloaded again when needed".into()));
+        return Some((Kind::BrowserCache, crate::t!("Firefox cache; downloaded again when needed").into()));
     }
     // Linux/XDG user cache folder.
     if name == ".cache" && !up.is_empty() {
-        return Some((Kind::AppCache, "App caches in your home folder; apps rebuild them".into()));
+        return Some((Kind::AppCache, crate::t!("App caches in your home folder; apps rebuild them").into()));
     }
     // Build output next to its project file.
     if let Some(parent) = parent {
         if name == "target" && has_child(parent, "Cargo.toml") {
-            return Some((Kind::BuildOutput, "Rust build output; `cargo build` recreates it".into()));
+            return Some((Kind::BuildOutput, crate::t!("Rust build output; `cargo build` recreates it").into()));
         }
         if name == "node_modules" && has_child(parent, "package.json") {
-            return Some((Kind::BuildOutput, "Node packages; `npm install` restores them".into()));
+            return Some((Kind::BuildOutput, crate::t!("Node packages; `npm install` restores them").into()));
         }
     }
     if name == "__pycache__" {
-        return Some((Kind::BuildOutput, "Compiled Python files; recreated automatically".into()));
+        return Some((Kind::BuildOutput, crate::t!("Compiled Python files; recreated automatically").into()));
     }
     None
 }
@@ -130,7 +130,7 @@ pub fn suggest(root: &Node, now: u32) -> Vec<Suggestion> {
                     path: p,
                     size: c.size,
                     kind: Kind::OldDownload,
-                    why: format!("Installer or archive in Downloads, untouched for {days} days"),
+                    why: crate::tf!("Installer or archive in Downloads, untouched for {days} days"),
                 });
             }
         }

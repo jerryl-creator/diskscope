@@ -50,11 +50,11 @@ pub fn time_left(done: u64, total: u64, elapsed_secs: u64) -> Option<String> {
     }
     let left = ((total - done) as f64 * elapsed_secs as f64 / done as f64).round() as u64;
     Some(match left {
-        0..60 => "under a minute left".into(),
-        60..3600 => format!("about {} min left", left.div_ceil(60)),
+        0..60 => crate::t!("under a minute left").into(),
+        60..3600 => crate::tf!("about {} min left", left.div_ceil(60)),
         _ => {
             let m = left.div_ceil(60);
-            format!("about {} h {} min left", m / 60, m % 60)
+            crate::tf!("about {} h {} min left", m / 60, m % 60)
         }
     })
 }

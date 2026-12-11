@@ -76,11 +76,11 @@ impl Side {
     pub fn image(path: &Path) -> io::Result<Side> {
         let meta = std::fs::metadata(path)?;
         if !meta.is_file() {
-            return Err(io::Error::other("not a regular file"));
+            return Err(io::Error::other(crate::t!("not a regular file")));
         }
         Ok(Side {
             path: path.display().to_string(),
-            label: format!("image {}", path.file_name().unwrap_or_default().to_string_lossy()),
+            label: crate::tf!("image {}", path.file_name().unwrap_or_default().to_string_lossy()),
             size: meta.len() / 512 * 512,
             sector: 512,
             disk: None,
@@ -148,26 +148,25 @@ impl Plan {
 
     /// Plain lines for `theme::plan`: steps, then "! caution" and "✗ problem".
     pub fn describe(&self) -> String {
-        let mut s = format!("Copy {}\n  onto {}\n", self.source.label, self.dest.label);
+        let mut s = crate::tf!("Copy {}\n  onto {}\n", self.source.label, self.dest.label);
         match self.table.style {
-            Some(st) => s.push_str(&format!(
-                "Partition table: {}, {} partition(s), written fresh for the new drive's size\n",
+            Some(st) => s.push_str(&crate::tf!("Partition table: {}, {} partition(s), written fresh for the new drive's size\n",
                 st.label(),
                 self.table.entries.len()
             )),
-            None => s.push_str("No partition table: the filesystem fills the drive and is copied as it is\n"),
+            None => s.push_str(crate::t!("No partition table: the filesystem fills the drive and is copied as it is\n")),
         }
         for p in &self.parts {
             let fs = p.fs.map_or("unknown".to_string(), |f| f.label().to_string());
             s.push_str(&format!("  #{} {} {}: {} ({})\n", p.number, human(p.len), fs, human(p.copy), p.how));
         }
-        s.push_str(&format!("In all: {} to copy. Unreadable spots are retried, then written as zeros.\n", human(self.copy_bytes)));
+        s.push_str(&crate::tf!("In all: {} to copy. Unreadable spots are retried, then written as zeros.\n", human(self.copy_bytes)));
         if let Some((n, old, new)) = self.grow {
-            s.push_str(&format!("Partition #{n} grows from {} to {} (its filesystem is extended afterwards, see below)\n", human(old), human(new)));
+            s.push_str(&crate::tf!("Partition #{n} grows from {} to {} (its filesystem is extended afterwards, see below)\n", human(old), human(new)));
         } else if self.spare >= MIB * 16 {
-            s.push_str(&format!("{} stays unallocated at the end of the new drive\n", human(self.spare)));
+            s.push_str(&crate::tf!("{} stays unallocated at the end of the new drive\n", human(self.spare)));
         }
-        s.push_str("Then everything written is read back from the new drive and compared.");
+        s.push_str(crate::t!("Then everything written is read back from the new drive and compared."));
         for w in &self.warnings {
             s.push_str(&format!("\n! {w}"));
         }
@@ -203,7 +202,7 @@ pub fn plan(source: &Side, dest: &Side, grow: bool, health: Health) -> Plan {
         Ok(f) => plan_from(&f, source, dest, grow, health),
         Err(e) => {
             let mut p = plan_from(&[0u8; 0][..], source, dest, grow, health);
-            p.problems = vec![format!("{} can't be read: {e}", source.label)];
+            p.problems = vec![crate::tf!("{} can't be read: {e}", source.label)];
             p
         }
     }
@@ -239,44 +238,42 @@ pub fn plan_from(src: &(impl Volume + ?Sized), source: &Side, dest: &Side, grow:
 fn checks(p: &mut Plan, health: Health) {
     let (s, d) = (&p.source, &p.dest);
     if s.path == d.path {
-        p.problems.push("same drive: pick a different drive to copy onto".into());
+        p.problems.push(crate::t!("same drive: pick a different drive to copy onto").into());
         return;
     }
     if let (Some(sd), Some(dd)) = (&s.disk, &d.disk)
         && sd.name == dd.name
     {
-        p.problems.push("same drive: pick a different drive to copy onto".into());
+        p.problems.push(crate::t!("same drive: pick a different drive to copy onto").into());
         return;
     }
     if s.sector != d.sector {
-        p.problems.push(format!(
-            "the drives use different sector sizes ({} and {} bytes): partitions would land in the wrong place. A copy between them needs a file-by-file backup instead.",
+        p.problems.push(crate::tf!("the drives use different sector sizes ({} and {} bytes): partitions would land in the wrong place. A copy between them needs a file-by-file backup instead.",
             s.sector, d.sector
         ));
     }
     if let Some(sd) = &s.disk
         && sd.is_system
     {
-        p.problems.push(format!(
-            "{} is running the operating system right now, so it keeps changing while it is copied. Copying the running system is not supported yet; start the computer from another drive (a live USB) and copy it from there.",
+        p.problems.push(crate::tf!("{} is running the operating system right now, so it keeps changing while it is copied. Copying the running system is not supported yet; start the computer from another drive (a live USB) and copy it from there.",
             sd.name
         ));
     }
     if let Some(dd) = &d.disk {
         if dd.is_system {
-            p.problems.push(format!("{} holds the running operating system: it can't be copied onto", dd.name));
+            p.problems.push(crate::tf!("{} holds the running operating system: it can't be copied onto", dd.name));
         }
         for x in &dd.partitions {
             if let Some(m) = &x.mount {
                 if cfg!(windows) {
-                    p.warnings.push(format!("{m} on the new drive is taken offline for the copy: close any programs using it"));
+                    p.warnings.push(crate::tf!("{m} on the new drive is taken offline for the copy: close any programs using it"));
                 } else {
-                    p.problems.push(format!("{} on the new drive is mounted at {m}: unmount it first", x.name));
+                    p.problems.push(crate::tf!("{} on the new drive is mounted at {m}: unmount it first", x.name));
                 }
             }
         }
         for u in crate::partition::safety::in_use(dd) {
-            p.problems.push(format!("on the new drive, {u}"));
+            p.problems.push(crate::tf!("on the new drive, {u}"));
         }
         let parts: Vec<String> = dd
             .partitions
@@ -287,39 +284,37 @@ fn checks(p: &mut Plan, health: Health) {
                     t.push_str(&format!(" {fs}"));
                 }
                 if let (Some(tot), Some(free)) = (x.fs_total, x.fs_free) {
-                    t.push_str(&format!(" ({} of files)", human(tot.saturating_sub(free))));
+                    t.push_str(&crate::tf!(" ({} of files)", human(tot.saturating_sub(free))));
                 }
                 t
             })
             .collect();
         if !parts.is_empty() {
-            p.warnings.push(format!("Everything on {} is erased: {}", d.name(), parts.join(", ")));
+            p.warnings.push(crate::tf!("Everything on {} is erased: {}", d.name(), parts.join(", ")));
         }
     }
     if let Some(sd) = &s.disk {
         let mounted: Vec<String> = sd.partitions.iter().filter_map(|x| x.mount.clone()).collect();
         if !mounted.is_empty() && !sd.is_system {
-            p.warnings.push(format!(
-                "{} is in use ({}). Files changed during the copy can come out damaged on the new drive: {}",
+            p.warnings.push(crate::tf!("{} is in use ({}). Files changed during the copy can come out damaged on the new drive: {}",
                 s.name(),
                 mounted.join(", "),
-                if cfg!(windows) { "close programs that use it and don't save files to it meanwhile" } else { "unmount it first if you can" }
+                if cfg!(windows) { crate::t!("close programs that use it and don't save files to it meanwhile") } else { crate::t!("unmount it first if you can") }
             ));
         }
     }
     match health.dest {
-        Some(Status::Failing) => p.problems.push(format!("{} reports that it is failing: copying onto it would put your data on a dying drive", d.name())),
-        Some(Status::Warning) => p.warnings.push(format!("{} reports a health warning: check it (Health tab) before trusting it with a copy", d.name())),
+        Some(Status::Failing) => p.problems.push(crate::tf!("{} reports that it is failing: copying onto it would put your data on a dying drive", d.name())),
+        Some(Status::Warning) => p.warnings.push(crate::tf!("{} reports a health warning: check it (Health tab) before trusting it with a copy", d.name())),
         _ => {}
     }
     if matches!(health.source, Some(Status::Failing | Status::Warning)) {
-        p.warnings.push(format!(
-            "{} reports health problems. Copy it now and don't run other tests on it first: every hour of use can cost data. Unreadable spots are retried and reported.",
+        p.warnings.push(crate::tf!("{} reports health problems. Copy it now and don't run other tests on it first: every hour of use can cost data. Unreadable spots are retried and reported.",
             s.name()
         ));
     }
     if (s.disk.is_some() || d.disk.is_some()) && crate::is_elevated() == Some(false) {
-        p.problems.push(format!("reading and writing whole drives needs admin rights ({})", crate::ELEVATE_HINT));
+        p.problems.push(crate::tf!("reading and writing whole drives needs admin rights ({})", crate::elevate_hint()));
     }
 }
 
@@ -327,16 +322,16 @@ fn checks(p: &mut Plan, health: Health) {
 fn layout(p: &mut Plan, src: &(impl Volume + ?Sized), grow: bool) -> Result<(), String> {
     let (ss, src_total, dst_total) = (p.source.sector, p.source.size / p.source.sector, p.dest.size / p.dest.sector);
     if src_total < 2 {
-        return Err("the source is empty".into());
+        return Err(crate::t!("the source is empty").into());
     }
-    let w = read_window(src, p.source.size).map_err(|e| format!("the start of {} can't be read: {e}", p.source.name()))?;
+    let w = read_window(src, p.source.size).map_err(|e| crate::tf!("the start of {} can't be read: {e}", p.source.name()))?;
     let t = parse(&w, ss);
     if let Some(why) = &t.read_only {
         let resized = why.contains("does not end at the end of the disk");
         let extended = why.contains("extended");
         let whole_fs = t.style.is_none() && why.contains("not a partition table");
         if !(resized || extended || whole_fs) {
-            return Err(format!("the source's partition table can't be used ({why}). Use Image disk to copy it sector by sector instead."));
+            return Err(crate::tf!("the source's partition table can't be used ({why}). Use Image disk to copy it sector by sector instead."));
         }
     }
     let mut parts: Vec<(u32, u64, u64, Option<u8>)> = t.entries.iter().map(|e| (e.number, e.start * ss, e.sectors() * ss, mbr_id(&e.ptype))).collect();
@@ -361,15 +356,14 @@ fn layout(p: &mut Plan, src: &(impl Volume + ?Sized), grow: bool) -> Result<(), 
         dt.last_usable = last;
         let max_end = t.entries.iter().map(|e| e.end).max().unwrap_or(0);
         if dst_total == 0 || max_end > last {
-            return Err(format!(
-                "{} is too small: the partitions reach {}, and it has room up to {}. Shrinking partitions isn't supported yet.",
+            return Err(crate::tf!("{} is too small: the partitions reach {}, and it has room up to {}. Shrinking partitions isn't supported yet.",
                 p.dest.name(),
                 human((max_end + 1) * ss),
                 human((last + 1).min(dst_total) * ss)
             ));
         }
     } else if p.dest.size < need_end {
-        return Err(format!("{} is too small: the filesystem needs {}, it has {}", p.dest.name(), human(need_end), human(p.dest.size)));
+        return Err(crate::tf!("{} is too small: the filesystem needs {}, it has {}", p.dest.name(), human(need_end), human(p.dest.size)));
     }
 
     // Growing the last partition into the extra room.
@@ -397,26 +391,23 @@ fn layout(p: &mut Plan, src: &(impl Volume + ?Sized), grow: bool) -> Result<(), 
                 e.end = new_end;
                 p.spare = 0;
                 p.after.push(match fs {
-                    Some(Fs::Ntfs) => format!(
-                        "Partition #{} is larger now, but its NTFS volume still has the old size. In Windows: open Disk Management, right-click the volume, choose Extend Volume (takes seconds, keeps files).",
+                    Some(Fs::Ntfs) => crate::tf!("Partition #{} is larger now, but its NTFS volume still has the old size. In Windows: open Disk Management, right-click the volume, choose Extend Volume (takes seconds, keeps files).",
                         last.number
                     ),
-                    Some(Fs::Ext2 | Fs::Ext3 | Fs::Ext4) => format!(
-                        "Partition #{} is larger now; grow its ext4 filesystem to match: sudo resize2fs /dev/<new drive's partition {}> (works while mounted).",
+                    Some(Fs::Ext2 | Fs::Ext3 | Fs::Ext4) => crate::tf!("Partition #{} is larger now; grow its ext4 filesystem to match: sudo resize2fs /dev/<new drive's partition {}> (works while mounted).",
                         last.number, last.number
                     ),
-                    Some(Fs::Btrfs) => "The last partition is larger now; grow Btrfs with: sudo btrfs filesystem resize max <mount point>.".into(),
-                    Some(Fs::Xfs) => "The last partition is larger now; grow XFS with: sudo xfs_growfs <mount point>.".into(),
-                    _ => "The last partition is larger now; its filesystem still has the old size until it is extended.".into(),
+                    Some(Fs::Btrfs) => crate::t!("The last partition is larger now; grow Btrfs with: sudo btrfs filesystem resize max <mount point>.").into(),
+                    Some(Fs::Xfs) => crate::t!("The last partition is larger now; grow XFS with: sudo xfs_growfs <mount point>.").into(),
+                    _ => crate::t!("The last partition is larger now; its filesystem still has the old size until it is extended.").into(),
                 });
             } else if grow && blocked {
-                p.after.push(format!(
-                    "The last partition (#{}) is a system or recovery partition, so the extra {} was left unallocated. Create a new partition there, or extend the partition before it with a partition tool that can move the recovery partition.",
+                p.after.push(crate::tf!("The last partition (#{}) is a system or recovery partition, so the extra {} was left unallocated. Create a new partition there, or extend the partition before it with a partition tool that can move the recovery partition.",
                     last.number,
                     human(extra)
                 ));
             } else if grow && !growable {
-                p.after.push(format!("The last partition's filesystem can't be extended afterwards, so the extra {} was left unallocated.", human(extra)));
+                p.after.push(crate::tf!("The last partition's filesystem can't be extended afterwards, so the extra {} was left unallocated.", human(extra)));
             }
         }
     }
@@ -431,7 +422,7 @@ fn layout(p: &mut Plan, src: &(impl Volume + ?Sized), grow: bool) -> Result<(), 
         let probe = fsprobe::probe(&vol, 0);
         let fs = probe.as_ref().map(|x| x.fs);
         let (ranges, how) = if id.is_some_and(|i| EXTENDED.contains(&i)) {
-            (vec![(0, len)], "whole: holds the logical partitions".to_string())
+            (vec![(0, len)], crate::t!("whole: holds the logical partitions").to_string())
         } else {
             used_ranges(&vol, fs, len)
         };
@@ -452,10 +443,10 @@ fn layout(p: &mut Plan, src: &(impl Volume + ?Sized), grow: bool) -> Result<(), 
     // The head goes last; drop it from the main list.
     p.areas = subtract(&p.areas, 0, p.head);
     if encrypted {
-        p.after.push("Encrypted partitions are copied as they are (still encrypted). Windows may ask for the BitLocker recovery key the first time it starts from the new drive: have it ready (aka.ms/myrecoverykey).".into());
+        p.after.push(crate::t!("Encrypted partitions are copied as they are (still encrypted). Windows may ask for the BitLocker recovery key the first time it starts from the new drive: have it ready (aka.ms/myrecoverykey).").into());
     }
     p.after.push(
-        "Before starting from the new drive, unplug the old one. Two drives with the same contents confuse both Windows and Linux (they share IDs). If Windows shows the new drive as \"Offline (signature collision)\", don't set it online: shut down and unplug the old drive instead."
+        crate::t!("Before starting from the new drive, unplug the old one. Two drives with the same contents confuse both Windows and Linux (they share IDs). If Windows shows the new drive as \"Offline (signature collision)\", don't set it online: shut down and unplug the old drive instead.")
             .into(),
     );
     Ok(())
@@ -470,19 +461,19 @@ fn mbr_id(t: &PartType) -> Option<u8> {
 
 /// Used ranges of one partition, relative to its start, and how they were found.
 fn used_ranges(vol: &(impl Volume + ?Sized), fs: Option<Fs>, len: u64) -> (Vec<(u64, u64)>, String) {
-    let whole = |why: &str| (vec![(0, len)], format!("whole: {why}"));
+    let whole = |why: &str| (vec![(0, len)], crate::tf!("whole: {why}"));
     match fs {
         Some(Fs::Ntfs | Fs::Fat12 | Fs::Fat16 | Fs::Fat32 | Fs::ExFat) => match crate::recover::used_space(vol) {
-            Ok(u) => (u.ranges(len), "used space only".into()),
-            Err(e) => whole(&format!("its allocation map can't be read ({e})")),
+            Ok(u) => (u.ranges(len), crate::t!("used space only").into()),
+            Err(e) => whole(&crate::tf!("its allocation map can't be read ({e})")),
         },
         Some(Fs::Ext2 | Fs::Ext3 | Fs::Ext4) => match ext_used(vol, len) {
-            Ok(r) => (r, "used space only".into()),
+            Ok(r) => (r, crate::t!("used space only").into()),
             Err(e) => whole(&e),
         },
-        Some(f) if f.is_encrypted() => whole("encrypted, its free space can't be told apart"),
-        Some(f) => whole(&format!("{} free space isn't read", f.label())),
-        None => whole("no filesystem recognised"),
+        Some(f) if f.is_encrypted() => whole(crate::t!("encrypted, its free space can't be told apart")),
+        Some(f) => whole(&crate::tf!("{} free space isn't read", f.label())),
+        None => whole(crate::t!("no filesystem recognised")),
     }
 }
 
@@ -528,15 +519,15 @@ fn subtract(v: &[(u64, u64)], a: u64, len: u64) -> Vec<(u64, u64)> {
 /// fully used.
 pub fn ext_used(vol: &(impl Volume + ?Sized), len: u64) -> Result<Vec<(u64, u64)>, String> {
     let mut sb = [0u8; 1024];
-    vol.read_at(1024, &mut sb).map_err(|e| format!("superblock unreadable ({e})"))?;
+    vol.read_at(1024, &mut sb).map_err(|e| crate::tf!("superblock unreadable ({e})"))?;
     let u16_ = |o: usize| u16::from_le_bytes([sb[o], sb[o + 1]]) as u64;
     let u32_ = |o: usize| u32::from_le_bytes(sb[o..o + 4].try_into().unwrap()) as u64;
     if u16_(0x38) != 0xEF53 {
-        return Err("not an ext filesystem".into());
+        return Err(crate::t!("not an ext filesystem").into());
     }
     let log = u32_(0x18);
     if log > 6 {
-        return Err("unusual block size".into());
+        return Err(crate::t!("unusual block size").into());
     }
     let block = 1024u64 << log;
     let (incompat, ro) = (u32_(0x60), u32_(0x64));
@@ -546,10 +537,10 @@ pub fn ext_used(vol: &(impl Volume + ?Sized), len: u64) -> Result<Vec<(u64, u64)
     const RO_BIGALLOC: u64 = 0x200;
     const RO_METADATA_CSUM: u64 = 0x400;
     if incompat & INCOMPAT_META_BG != 0 {
-        return Err("meta_bg layout, its map isn't read".into());
+        return Err(crate::t!("meta_bg layout, its map isn't read").into());
     }
     if ro & RO_BIGALLOC != 0 {
-        return Err("bigalloc layout, its map isn't read".into());
+        return Err(crate::t!("bigalloc layout, its map isn't read").into());
     }
     let mut blocks = u32_(0x04);
     let desc = if incompat & INCOMPAT_64BIT != 0 {
@@ -561,19 +552,19 @@ pub fn ext_used(vol: &(impl Volume + ?Sized), len: u64) -> Result<Vec<(u64, u64)
     let first = u32_(0x14);
     let per_group = u32_(0x20);
     if per_group == 0 || per_group > block * 8 || blocks == 0 || desc > 1024 {
-        return Err("damaged superblock".into());
+        return Err(crate::t!("damaged superblock").into());
     }
     if blocks.saturating_mul(block) > len {
-        return Err("the filesystem is larger than its partition".into());
+        return Err(crate::t!("the filesystem is larger than its partition").into());
     }
     let uninit_valid = ro & (RO_GDT_CSUM | RO_METADATA_CSUM) != 0;
     let groups = (blocks - first).div_ceil(per_group);
     let gdt_len = groups * desc;
     if gdt_len > 256 << 20 {
-        return Err("too many block groups".into());
+        return Err(crate::t!("too many block groups").into());
     }
     let mut gdt = vec![0u8; gdt_len as usize];
-    vol.read_at((first + 1) * block, &mut gdt).map_err(|e| format!("group descriptors unreadable ({e})"))?;
+    vol.read_at((first + 1) * block, &mut gdt).map_err(|e| crate::tf!("group descriptors unreadable ({e})"))?;
 
     let mut out: Vec<(u64, u64)> = Vec::new();
     let mut push = |a: u64, b: u64| {
@@ -602,9 +593,9 @@ pub fn ext_used(vol: &(impl Volume + ?Sized), len: u64) -> Result<Vec<(u64, u64)
         }
         let at = lo | (hi << 32);
         if at == 0 || at >= blocks {
-            return Err(format!("group {g}'s bitmap points outside the filesystem"));
+            return Err(crate::tf!("group {g}'s bitmap points outside the filesystem"));
         }
-        vol.read_at(at * block, &mut bm).map_err(|e| format!("a block bitmap is unreadable ({e})"))?;
+        vol.read_at(at * block, &mut bm).map_err(|e| crate::tf!("a block bitmap is unreadable ({e})"))?;
         let mut run: Option<u64> = None;
         for i in 0..n {
             let used = bm[(i / 8) as usize] & (1 << (i % 8)) != 0;
@@ -793,7 +784,7 @@ pub fn start(plan: Plan) -> Arc<Job> {
         let _awake = crate::keep_awake();
         let outcome = match open_both(&j.plan) {
             Ok((src, dst)) => run(&src, &dst, &j),
-            Err(e) => Outcome::Failed { error: e, state: "Nothing was written.".into() },
+            Err(e) => Outcome::Failed { error: e, state: crate::t!("Nothing was written.").into() },
         };
         finish(&j, outcome);
     });
@@ -842,15 +833,15 @@ fn open_both(plan: &Plan) -> Result<(SrcFile, DiskDest), String> {
     // The drives as they are now: something may have been plugged,
     // mounted or swapped since the plan was made.
     if plan.source.disk.is_some() || plan.dest.disk.is_some() {
-        let now = crate::drives::list().map_err(|e| format!("drives can't be listed: {e}"))?;
-        for (side, what) in [(&plan.source, "drive to copy"), (&plan.dest, "new drive")] {
+        let now = crate::drives::list().map_err(|e| crate::tf!("drives can't be listed: {e}"))?;
+        for (side, what) in [(&plan.source, crate::t!("drive to copy")), (&plan.dest, crate::t!("new drive"))] {
             if let Some(d) = &side.disk {
                 match now.iter().find(|x| x.path == d.path) {
-                    None => return Err(format!("the {what} ({}) is no longer connected", side.name())),
+                    None => return Err(crate::tf!("the {what} ({}) is no longer connected", side.name())),
                     Some(x) if x.size != d.size || x.model != d.model => {
-                        return Err(format!("{} is not the same drive as when the plan was made: check again", d.path));
+                        return Err(crate::tf!("{} is not the same drive as when the plan was made: check again", d.path));
                     }
-                    Some(x) if x.is_system => return Err(format!("{} now holds the running system", x.name)),
+                    Some(x) if x.is_system => return Err(crate::tf!("{} now holds the running system", x.name)),
                     _ => {}
                 }
             }
@@ -859,23 +850,23 @@ fn open_both(plan: &Plan) -> Result<(SrcFile, DiskDest), String> {
             && !cfg!(windows)
             && let Some(x) = now.iter().find(|x| x.path == dd.path).and_then(|d| d.partitions.iter().find(|p| p.mount.is_some()))
         {
-            return Err(format!("{} on the new drive was mounted meanwhile: unmount it first", x.name));
+            return Err(crate::tf!("{} on the new drive was mounted meanwhile: unmount it first", x.name));
         }
     }
-    let buffered = crate::rawio::open_read(&plan.source.path).map_err(|e| format!("{} can't be read: {e}", plan.source.name()))?;
+    let buffered = crate::rawio::open_read(&plan.source.path).map_err(|e| crate::tf!("{} can't be read: {e}", plan.source.name()))?;
     let src = SrcFile { buffered, direct: crate::rawio::open_direct(&plan.source.path).ok() };
     #[cfg(windows)]
     let locks = match &plan.dest.disk {
         Some(d) => Locks(
             crate::win::lock_volumes(&d.partitions.iter().filter_map(|p| p.mount.clone()).collect::<Vec<_>>())
-                .map_err(|e| format!("the new drive is in use: {e}. Close programs and windows that use it, then try again."))?,
+                .map_err(|e| crate::tf!("the new drive is in use: {e}. Close programs and windows that use it, then try again."))?,
         ),
         None => Locks(Vec::new()),
     };
-    let f = crate::partition::io::open_rw(&plan.dest.path).map_err(|e| format!("{} can't be opened for writing: {e}", plan.dest.name()))?;
+    let f = crate::partition::io::open_rw(&plan.dest.path).map_err(|e| crate::tf!("{} can't be opened for writing: {e}", plan.dest.name()))?;
     let size = crate::rawio::size_of_path(&plan.dest.path).unwrap_or(plan.dest.size);
     if size / plan.dest.sector * plan.dest.sector < plan.dest.size {
-        return Err(format!("{} is smaller than expected ({} instead of {})", plan.dest.name(), human(size), human(plan.dest.size)));
+        return Err(crate::tf!("{} is smaller than expected ({} instead of {})", plan.dest.name(), human(size), human(plan.dest.size)));
     }
     Ok((
         src,
@@ -901,13 +892,13 @@ fn hash(b: &[u8]) -> u64 {
 /// The whole copy, on any source and destination (tests use faulty ones).
 pub fn run(src: &(impl Volume + ?Sized), dst: &dyn Dest, job: &Job) -> Outcome {
     let plan = &job.plan;
-    let no_table = "The new drive has no partition table now, and part of its old contents is overwritten: nothing on it is usable. Start the copy again to finish it.";
+    let no_table = crate::t!("The new drive has no partition table now, and part of its old contents is overwritten: nothing on it is usable. Start the copy again to finish it.");
     let fail = |e: String| Outcome::Failed { error: e, state: no_table.into() };
     let write_err = |at: u64, e: io::Error| {
         if dst.present() {
-            format!("Writing to {} failed at {}: {e}. The new drive may be faulty.", plan.dest.name(), human(at))
+            crate::tf!("Writing to {} failed at {}: {e}. The new drive may be faulty.", plan.dest.name(), human(at))
         } else {
-            format!("{} was disconnected during the copy (at {}).", plan.dest.name(), human(at))
+            crate::tf!("{} was disconnected during the copy (at {}).", plan.dest.name(), human(at))
         }
     };
 
@@ -919,7 +910,7 @@ pub fn run(src: &(impl Volume + ?Sized), dst: &dyn Dest, job: &Job) -> Outcome {
     for at in [0, dsize.saturating_sub(MIB)] {
         let n = MIB.min(dsize - at);
         if let Err(e) = dst.write_at(at, &zeros[..n as usize]) {
-            return Outcome::Failed { error: write_err(at, e), state: "The new drive may be unchanged, or its partition table may be gone.".into() };
+            return Outcome::Failed { error: write_err(at, e), state: crate::t!("The new drive may be unchanged, or its partition table may be gone.").into() };
         }
     }
     if let Err(e) = dst.flush() {
@@ -983,7 +974,7 @@ pub fn run(src: &(impl Volume + ?Sized), dst: &dyn Dest, job: &Job) -> Outcome {
     let mut first_diff = None;
     for &(off, len, h) in &written {
         if job.stopping() {
-            return Outcome::Stopped { state: format!("{no_table} (It stopped while checking the copy.)") };
+            return Outcome::Stopped { state: crate::tf!("{no_table} (It stopped while checking the copy.)") };
         }
         let b = &mut buf[..len as usize];
         match dst.read_back(off, b) {
@@ -994,17 +985,16 @@ pub fn run(src: &(impl Volume + ?Sized), dst: &dyn Dest, job: &Job) -> Outcome {
             }
             Err(e) => {
                 return fail(if dst.present() {
-                    format!("The new drive could not read back what was written at {}: {e}. It may be faulty.", human(off))
+                    crate::tf!("The new drive could not read back what was written at {}: {e}. It may be faulty.", human(off))
                 } else {
-                    format!("{} was disconnected while the copy was checked.", plan.dest.name())
+                    crate::tf!("{} was disconnected while the copy was checked.", plan.dest.name())
                 });
             }
         }
         job.verified.fetch_add(len, Relaxed);
     }
     if differ > 0 {
-        return fail(format!(
-            "{} of the new drive read back differently from what was written (first at {}). The drive is faulty, or it is a fake-capacity drive that reports more space than it has. Don't use it.",
+        return fail(crate::tf!("{} of the new drive read back differently from what was written (first at {}). The drive is faulty, or it is a fake-capacity drive that reports more space than it has. Don't use it.",
             human(differ),
             human(first_diff.unwrap_or(0))
         ));
@@ -1024,9 +1014,9 @@ pub fn run(src: &(impl Volume + ?Sized), dst: &dyn Dest, job: &Job) -> Outcome {
 
 fn place(plan: &Plan, at: u64) -> String {
     match plan.parts.iter().find(|p| at >= p.start && at < p.start + p.len) {
-        Some(p) if plan.table.style.is_some() => format!("partition #{}", p.number),
-        Some(_) => "the filesystem".into(),
-        None => "boot area".into(),
+        Some(p) if plan.table.style.is_some() => crate::tf!("partition #{}", p.number),
+        Some(_) => crate::t!("the filesystem").into(),
+        None => crate::t!("boot area").into(),
     }
 }
 
@@ -1045,12 +1035,12 @@ fn write_zeros(dst: &dyn Dest, a: u64, l: u64, written: &mut Written) -> io::Res
 
 /// Writes the boot area and the new table, then reads them back.
 fn write_head(dst: &dyn Dest, plan: &Plan, head: &[u8]) -> Result<(), String> {
-    let werr = |e: io::Error| format!("Writing the partition table to {} failed: {e}", plan.dest.name());
+    let werr = |e: io::Error| crate::tf!("Writing the partition table to {} failed: {e}", plan.dest.name());
     dst.write_at(0, head).map_err(werr)?;
     if plan.table.style.is_some() {
-        let mut w = load_window(dst, plan.dest.size).map_err(|e| format!("reading back the boot area failed: {e}"))?;
+        let mut w = load_window(dst, plan.dest.size).map_err(|e| crate::tf!("reading back the boot area failed: {e}"))?;
         let before = parse(&w, plan.dest.sector);
-        render(&mut w, &before, &plan.dest_table).map_err(|e| format!("the new partition table could not be built: {e}"))?;
+        render(&mut w, &before, &plan.dest_table).map_err(|e| crate::tf!("the new partition table could not be built: {e}"))?;
         // GPT rendering writes a fresh protective MBR; keep the source's
         // boot code (BIOS bootloaders on GPT disks live there).
         if plan.table.style == Some(Style::Gpt) && head.len() >= 440 {
@@ -1061,12 +1051,12 @@ fn write_head(dst: &dyn Dest, plan: &Plan, head: &[u8]) -> Result<(), String> {
         }
     }
     dst.flush().map_err(werr)?;
-    let check = load_window(dst, plan.dest.size).map_err(|e| format!("reading back the partition table failed: {e}"))?;
+    let check = load_window(dst, plan.dest.size).map_err(|e| crate::tf!("reading back the partition table failed: {e}"))?;
     if plan.table.style.is_some() && !same(&parse(&check, plan.dest.sector), &plan.dest_table) {
-        return Err("the partition table read back from the new drive is not the one written: the drive may be faulty".into());
+        return Err(crate::t!("the partition table read back from the new drive is not the one written: the drive may be faulty").into());
     }
     if check.regions[0].1.len() >= 440 && head.len() >= 440 && check.regions[0].1[..440] != head[..440] {
-        return Err("the boot code read back from the new drive differs from what was written".into());
+        return Err(crate::t!("the boot code read back from the new drive differs from what was written").into());
     }
     Ok(())
 }
@@ -1104,7 +1094,7 @@ fn copy(src: &(impl Volume + ?Sized), dst: &dyn Dest, job: &Job, written: &mut W
     let mut since_flush = 0u64;
     let fail = |e: String| Outcome::Failed {
         error: e,
-        state: "The new drive has no partition table now, and part of its old contents is overwritten: nothing on it is usable. Start the copy again to finish it.".into(),
+        state: crate::t!("The new drive has no partition table now, and part of its old contents is overwritten: nothing on it is usable. Start the copy again to finish it.").into(),
     };
     let src_gone = || !present(&plan.source.path);
 
@@ -1168,7 +1158,7 @@ fn copy(src: &(impl Volume + ?Sized), dst: &dyn Dest, job: &Job, written: &mut W
                         errors_in_row += 1;
                         if errors_in_row >= 8 && src_gone() {
                             stop_reader.store(true, Relaxed);
-                            return Err(fail(format!("{} was disconnected during the copy (at {}).", plan.source.name(), human(at))));
+                            return Err(fail(crate::tf!("{} was disconnected during the copy (at {}).", plan.source.name(), human(at))));
                         }
                     }
                 }
@@ -1207,7 +1197,7 @@ fn copy(src: &(impl Volume + ?Sized), dst: &dyn Dest, job: &Job, written: &mut W
                     job.map.lock().unwrap().set(o, n, St::Bad);
                     sectors_failed_in_row += 1;
                     if sectors_failed_in_row >= 64 && src_gone() {
-                        return Err(fail(format!("{} was disconnected during the copy.", plan.source.name())));
+                        return Err(fail(crate::tf!("{} was disconnected during the copy.", plan.source.name())));
                     }
                 }
             }
@@ -1247,9 +1237,9 @@ fn next_area(job: &Job, pos: u64, st: St) -> Option<(u64, u64)> {
 
 fn write_error(dst: &dyn Dest, plan: &Plan, at: u64, e: io::Error) -> String {
     if dst.present() {
-        format!("Writing to {} failed at {}: {e}. The new drive may be faulty.", plan.dest.name(), human(at))
+        crate::tf!("Writing to {} failed at {}: {e}. The new drive may be faulty.", plan.dest.name(), human(at))
     } else {
-        format!("{} was disconnected during the copy (at {}).", plan.dest.name(), human(at))
+        crate::tf!("{} was disconnected during the copy (at {}).", plan.dest.name(), human(at))
     }
 }
 

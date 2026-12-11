@@ -28,6 +28,7 @@ pub mod elevate;
 mod fuzz;
 pub mod fsprobe;
 pub mod history;
+pub mod i18n;
 pub mod identity;
 pub mod imaging;
 pub mod layout;
@@ -94,3 +95,8 @@ pub const ELEVATE_HINT: &str = if cfg!(windows) {
 } else {
     "run with sudo"
 };
+
+/// [`ELEVATE_HINT`] in the chosen language.
+pub fn elevate_hint() -> &'static str {
+    i18n::tr(ELEVATE_HINT)
+}

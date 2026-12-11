@@ -1,6 +1,7 @@
 //! Details panel beside the treemap: what the selected tile (or the
 //! current folder) holds, by file type, and its largest files.
 
+use diskscope_core::{t, tf};
 use crate::files_view::date;
 use crate::icons;
 use crate::theme::{self, card, pal};
@@ -41,7 +42,7 @@ pub fn show(
             if all.len() > 1 {
                 let items: Vec<&Node> = all.iter().filter_map(|&i| node.children.get(i)).collect();
                 let total: u64 = items.iter().map(|n| n.size).sum();
-                ui.label(RichText::new(format!("{} items selected", items.len())).strong().size(16.0).color(p.text));
+                ui.label(RichText::new(tf!("{} items selected", items.len())).strong().size(16.0).color(p.text));
                 ui.label(RichText::new(human(total)).size(24.0).color(p.text));
                 ui.add_space(6.0);
                 for n in items.iter().take(12) {
@@ -51,13 +52,13 @@ pub fn show(
                     });
                 }
                 if items.len() > 12 {
-                    ui.label(RichText::new(format!("…and {} more", items.len() - 12)).small().color(p.weak));
+                    ui.label(RichText::new(tf!("…and {} more", items.len() - 12)).small().color(p.weak));
                 }
                 ui.add_space(8.0);
-                if ui.add(theme::icon_button(icons::TRASH, &format!("Move {} items to trash…", items.len()))).clicked() {
+                if ui.add(theme::icon_button(icons::TRASH, &tf!("Move {} items to trash…", items.len()))).clicked() {
                     act = Some(Act::Trash(all.iter().copied().collect()));
                 }
-                ui.label(RichText::new("Ctrl+click a tile to add or remove it.").small().color(p.weak));
+                ui.label(RichText::new(t!("Ctrl+click a tile to add or remove it.")).small().color(p.weak));
                 return;
             }
 
@@ -74,15 +75,15 @@ pub fn show(
             ui.label(RichText::new(human(target.size)).size(26.0).color(p.text));
             let mut facts = Vec::new();
             if is_child && node.size > 0 {
-                facts.push(format!("{:.1}% of {}", target.size as f64 / node.size as f64 * 100.0, node.name));
+                facts.push(tf!("{:.1}% of {}", target.size as f64 / node.size as f64 * 100.0, node.name));
             }
             if target.is_dir {
-                facts.push(format!("{} files", target.files));
+                facts.push(tf!("{} files", target.files));
             } else {
                 facts.push(Category::of(&target.name).label().to_string());
             }
             if target.modified != 0 {
-                facts.push(format!("changed {}", date(target.modified)));
+                facts.push(tf!("changed {}", date(target.modified)));
             }
             for f in facts {
                 ui.label(RichText::new(f).small().color(p.weak));
@@ -90,7 +91,7 @@ pub fn show(
 
             if target.is_dir && target.size > 0 {
                 ui.add_space(10.0);
-                ui.label(RichText::new("What's inside").strong().color(p.text));
+                ui.label(RichText::new(t!("What's inside")).strong().color(p.text));
                 let sizes = target.category_sizes();
                 let mut cats: Vec<Category> = Category::ALL.into_iter().filter(|c| sizes[c.index()] > 0).collect();
                 cats.sort_by_key(|c| std::cmp::Reverse(sizes[c.index()]));
@@ -117,7 +118,7 @@ pub fn show(
                 let found = &cache.as_ref().unwrap().1;
                 if !found.hits.is_empty() {
                     ui.add_space(10.0);
-                    ui.label(RichText::new("Largest files").strong().color(p.text));
+                    ui.label(RichText::new(t!("Largest files")).strong().color(p.text));
                     for h in &found.hits {
                         if let Some(f) = target.at(&h.path) {
                             ui.horizontal(|ui| {
@@ -131,23 +132,23 @@ pub fn show(
 
             ui.add_space(12.0);
             ui.horizontal_wrapped(|ui| {
-                if is_child && target.is_dir && !target.children.is_empty() && ui.add(theme::icon_button(icons::FOLDER_OPEN, "Open")).clicked() {
+                if is_child && target.is_dir && !target.children.is_empty() && ui.add(theme::icon_button(icons::FOLDER_OPEN, t!("Open"))).clicked() {
                     act = selected.map(Act::Open);
                 }
                 let rel = selected.filter(|_| is_child).map(|i| vec![i]).unwrap_or_default();
                 if ui
-                    .add(theme::icon_button(icons::ARROW_SQUARE_OUT, &format!("Show in {}", crate::platform::file_manager_name())))
+                    .add(theme::icon_button(icons::ARROW_SQUARE_OUT, &tf!("Show in {}", crate::platform::file_manager_name())))
                     .clicked()
                 {
                     act = Some(Act::Reveal(rel));
                 }
-                if is_child && ui.add(theme::icon_button(icons::TRASH, "Trash…")).clicked() {
+                if is_child && ui.add(theme::icon_button(icons::TRASH, t!("Trash…"))).clicked() {
                     act = selected.map(|i| Act::Trash(vec![i]));
                 }
             });
             if !is_child {
                 ui.add_space(4.0);
-                ui.label(RichText::new("Click a tile for its details.").small().color(p.weak));
+                ui.label(RichText::new(t!("Click a tile for its details.")).small().color(p.weak));
             }
         });
     });

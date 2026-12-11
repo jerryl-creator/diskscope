@@ -1,6 +1,7 @@
 //! Speed test and free-space fill & verify pages of the Tests tab. Both
 //! only write their own test files on a mounted drive, and delete them.
 
+use diskscope_core::{t, tf};
 use crate::icons;
 use crate::theme::{self, GREEN, RED, YELLOW, card, pal};
 use diskscope_core::bench::{self, Bench};
@@ -32,7 +33,7 @@ fn volumes(disks: &[Disk]) -> Vec<Vol> {
     for d in disks {
         for p in &d.partitions {
             let Some(m) = p.mount.clone().filter(|m| m != "[swap]" && !m.starts_with("/boot") && m != "/efi") else { continue };
-            let free = p.fs_free.map_or(String::new(), |f| format!(" · {} free", human(f)));
+            let free = p.fs_free.map_or(String::new(), |f| tf!(" · {} free", human(f)));
             let tag = if d.removable { "removable, " } else { "" };
             let key = (!d.removable, d.is_system, std::cmp::Reverse(p.fs_free.unwrap_or(0)));
             v.push((key, Vol { label: format!("{m}  ({tag}{}, {}{free})", d.model, p.fs.clone().unwrap_or_default()), path: verify::test_dir_for(std::path::Path::new(&m)), disk: d.name.clone() }));
@@ -78,8 +79,8 @@ impl Default for ChecksUi {
 fn vol_picker(ui: &mut egui::Ui, id: &str, vols: &[Vol], sel: &mut usize, custom: &mut String) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
-        ui.label("Drive");
-        let label = if !custom.trim().is_empty() { "custom folder".to_string() } else { vols.get(*sel).map_or("no mounted drive".into(), |v| v.label.clone()) };
+        ui.label(t!("Drive"));
+        let label = if !custom.trim().is_empty() { t!("custom folder").to_string() } else { vols.get(*sel).map_or(t!("no mounted drive").into(), |v| v.label.clone()) };
         egui::ComboBox::from_id_salt(id).width(440.0).selected_text(label).show_ui(ui, |ui| {
             for (i, v) in vols.iter().enumerate() {
                 if ui.selectable_value(sel, i, &v.label).changed() {
@@ -90,8 +91,8 @@ fn vol_picker(ui: &mut egui::Ui, id: &str, vols: &[Vol], sel: &mut usize, custom
         });
     });
     ui.horizontal(|ui| {
-        ui.label("or folder");
-        changed |= ui.add(egui::TextEdit::singleline(custom).hint_text("any folder on the drive to test").desired_width(380.0)).changed();
+        ui.label(t!("or folder"));
+        changed |= ui.add(egui::TextEdit::singleline(custom).hint_text(t!("any folder on the drive to test")).desired_width(380.0)).changed();
     });
     changed
 }
@@ -128,10 +129,10 @@ impl ChecksUi {
     pub fn extras(&self) -> Vec<Extra> {
         let mut out = Vec::new();
         if let Some(b) = self.bench.as_ref().filter(|b| b.is_finished() && !b.rows.lock().unwrap().is_empty()) {
-            out.push(Extra { title: "Speed test".into(), lines: b.summary() });
+            out.push(Extra { title: t!("Speed test").into(), lines: b.summary() });
         }
         if let Some(v) = self.verify.as_ref().filter(|v| v.is_finished()) {
-            out.push(Extra { title: "Fill & verify".into(), lines: vec![v.plan.dir.display().to_string(), v.verdict().text] });
+            out.push(Extra { title: t!("Fill & verify").into(), lines: vec![v.plan.dir.display().to_string(), v.verdict().text] });
         }
         out
     }
@@ -143,32 +144,32 @@ impl ChecksUi {
         let vols = volumes(disks);
         let running = self.bench.as_ref().is_some_and(|b| !b.is_finished());
         card(ui, |ui| {
-            theme::intro(ui, "speed", "Measures how fast the drive reads and writes, with a temporary test file. It runs sequential and random reads and writes, bypassing the system cache. Only the test file is written; it is deleted at the end.");
+            theme::intro(ui, "speed", t!("Measures how fast the drive reads and writes, with a temporary test file. It runs sequential and random reads and writes, bypassing the system cache. Only the test file is written; it is deleted at the end."));
             ui.add_enabled_ui(!running, |ui| {
                 if vol_picker(ui, "bvol", &vols, &mut self.b_vol, &mut self.b_custom) {
                     self.b_plan = None;
                 }
                 ui.horizontal(|ui| {
-                    ui.label("Test file size");
+                    ui.label(t!("Test file size"));
                     for (i, (l, _)) in SIZES.iter().enumerate() {
                         if ui.selectable_value(&mut self.b_size, i, *l).changed() {
                             self.b_plan = None;
                         }
                     }
-                    ui.label(RichText::new("larger shows when an SSD's fast cache runs out").small().color(p.weak));
+                    ui.label(RichText::new(t!("larger shows when an SSD's fast cache runs out")).small().color(p.weak));
                 });
             });
             ui.add_space(6.0);
             ui.horizontal(|ui| {
                 if running {
-                    if ui.add(theme::icon_button(icons::STOP, "Stop")).clicked() {
+                    if ui.add(theme::icon_button(icons::STOP, t!("Stop"))).clicked() {
                         self.bench.as_ref().unwrap().stop();
                     }
                 } else {
                     let dir = chosen_dir(&vols, self.b_vol, &self.b_custom);
                     let plan = dir.map(|d| bench::plan(&d, SIZES[self.b_size].1));
                     let ok = plan.as_ref().is_some_and(bench::Plan::ok);
-                    if start_button(ui, ok, "Start speed test") {
+                    if start_button(ui, ok, t!("Start speed test")) {
                         self.bench = Some(bench::start(plan.clone().unwrap()));
                     }
                     self.b_plan = plan;
@@ -183,7 +184,7 @@ impl ChecksUi {
         let Some(b) = self.bench.clone() else { return };
         card(ui, |ui| {
             if let Some(e) = b.error.lock().unwrap().clone() {
-                theme::note(ui, RED, icons::X_CIRCLE, "The test failed", &e);
+                theme::note(ui, RED, icons::X_CIRCLE, t!("The test failed"), &e);
                 ui.add_space(6.0);
             }
             ui.horizontal(|ui| {
@@ -192,7 +193,7 @@ impl ChecksUi {
                 }
                 ui.label(RichText::new(b.phase()).strong().color(p.text));
                 if b.is_finished() && !b.uncached.load(Relaxed) {
-                    ui.colored_label(YELLOW, "· this filesystem does not allow bypassing the cache: read results may be too high");
+                    ui.colored_label(YELLOW, t!("· this filesystem does not allow bypassing the cache: read results may be too high"));
                 }
             });
             if !b.is_finished() {
@@ -212,7 +213,7 @@ impl ChecksUi {
                     ui.painter().rect_filled(f, 4.0, if r.name.contains("write") { YELLOW } else { p.accent });
                     ui.label(RichText::new(format!("{}/s", human(r.speed as u64))).strong().color(p.text));
                     if let (Some(i), Some(l)) = (r.iops, r.latency_us) {
-                        ui.label(RichText::new(format!("{i:.0} IOPS · {l:.0} µs")).color(p.weak));
+                        ui.label(RichText::new(tf!("{i:.0} IOPS · {l:.0} µs")).color(p.weak));
                     }
                 });
             }
@@ -220,7 +221,7 @@ impl ChecksUi {
             let curve = b.curve.lock().unwrap().clone();
             if curve.len() >= 3 {
                 ui.add_space(10.0);
-                ui.label(RichText::new("Sequential write speed over the test file").strong().color(p.text));
+                ui.label(RichText::new(t!("Sequential write speed over the test file")).strong().color(p.text));
                 let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 110.0), Sense::hover());
                 let painter = ui.painter();
                 painter.rect_filled(rect, 8.0, p.track.gamma_multiply(0.5));
@@ -235,7 +236,7 @@ impl ChecksUi {
                 let low = curve.iter().copied().fold(f64::MAX, f64::min);
                 let first = curve[..curve.len().min(3)].iter().sum::<f64>() / curve.len().min(3) as f64;
                 if low < first * 0.5 {
-                    ui.label(RichText::new(format!("Speed dropped from about {}/s to {}/s: the drive's fast write cache filled up. That is normal for many SSDs and USB sticks.", human(first as u64), human(low as u64))).small().color(p.weak));
+                    ui.label(RichText::new(tf!("Speed dropped from about {}/s to {}/s: the drive's fast write cache filled up. That is normal for many SSDs and USB sticks.", human(first as u64), human(low as u64))).small().color(p.weak));
                 }
             }
         });
@@ -249,7 +250,7 @@ impl ChecksUi {
         let running = self.verify.as_ref().is_some_and(|v| !v.is_finished());
         card(ui, |ui| {
             ui.label(
-                RichText::new("Fills free space with test files, reads everything back and checks every byte. Catches fake-capacity USB sticks and SD cards, bad areas and data that changes after writing. Existing files are not touched; the test files are deleted at the end.")
+                RichText::new(t!("Fills free space with test files, reads everything back and checks every byte. Catches fake-capacity USB sticks and SD cards, bad areas and data that changes after writing. Existing files are not touched; the test files are deleted at the end."))
                     .color(p.weak),
             );
             ui.add_space(8.0);
@@ -258,17 +259,17 @@ impl ChecksUi {
                     self.v_plan = None;
                 }
                 ui.horizontal(|ui| {
-                    ui.label("Amount");
-                    ui.add(egui::TextEdit::singleline(&mut self.v_amount).hint_text("all free space").desired_width(120.0));
-                    ui.label(RichText::new("e.g. 8G; empty = all free space (a small safety margin is kept)").small().color(p.weak));
+                    ui.label(t!("Amount"));
+                    ui.add(egui::TextEdit::singleline(&mut self.v_amount).hint_text(t!("all free space")).desired_width(120.0));
+                    ui.label(RichText::new(t!("e.g. 8G; empty = all free space (a small safety margin is kept)")).small().color(p.weak));
                 });
-                ui.checkbox(&mut self.v_keep, "Keep the test files afterwards (to check them again later)");
+                ui.checkbox(&mut self.v_keep, t!("Keep the test files afterwards (to check them again later)"));
             });
             ui.add_space(6.0);
             let amount = if self.v_amount.trim().is_empty() { Ok(None) } else { units::parse(&self.v_amount).map(Some).ok_or(()) };
             ui.horizontal(|ui| {
                 if running {
-                    if ui.add(theme::icon_button(icons::STOP, "Stop")).clicked() {
+                    if ui.add(theme::icon_button(icons::STOP, t!("Stop"))).clicked() {
                         self.verify.as_ref().unwrap().stop();
                     }
                 } else {
@@ -280,14 +281,14 @@ impl ChecksUi {
                         _ => None,
                     };
                     let ok = plan.as_ref().is_some_and(verify::Plan::ok);
-                    if start_button(ui, ok, "Start fill & verify") {
+                    if start_button(ui, ok, t!("Start fill & verify")) {
                         self.verify = Some(verify::start(plan.clone().unwrap(), self.v_keep));
                     }
                     self.v_plan = plan;
                 }
             });
             if amount.is_err() {
-                ui.colored_label(RED, "Amount not understood (try 8G or 500M).");
+                ui.colored_label(RED, t!("Amount not understood (try 8G or 500M)."));
             }
             if !running && let Some(pl) = &self.v_plan {
                 ui.add_space(6.0);
@@ -303,9 +304,10 @@ impl ChecksUi {
                     ui.spinner();
                 }
                 ui.label(RichText::new(v.phase()).strong().color(p.text));
-                let ws = v.write_speed.lock().unwrap().map_or(String::new(), |s| format!(" · write {}/s", human(s as u64)));
-                let rs = v.read_speed.lock().unwrap().map_or(String::new(), |s| format!(" · read {}/s", human(s as u64)));
-                ui.label(RichText::new(format!("{} written · {} checked{ws}{rs} · {}", human(v.written.load(Relaxed)), human(v.checked.load(Relaxed)), crate::fmt_dur(v.elapsed_secs()))).color(p.weak));
+                let ws = v.write_speed.lock().unwrap().map_or(String::new(), |s| tf!(" · write {}/s", human(s as u64)));
+                let rs = v.read_speed.lock().unwrap().map_or(String::new(), |s| tf!(" · read {}/s", human(s as u64)));
+                let speeds = format!("{ws}{rs}");
+                ui.label(RichText::new(tf!("{} written · {} checked{speeds} · {}", human(v.written.load(Relaxed)), human(v.checked.load(Relaxed)), crate::fmt_dur(v.elapsed_secs()))).color(p.weak));
             });
             if !done {
                 ui.add(egui::ProgressBar::new(v.fraction()).show_percentage().fill(p.accent).corner_radius(6));
@@ -329,7 +331,7 @@ impl ChecksUi {
             }
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new(format!("1 square ≈ {}", human(per as u64 * (1 << 20)))).weak());
+                ui.label(RichText::new(tf!("1 square ≈ {}", human(per as u64 * (1 << 20)))).weak());
                 for c in [Cell::Written, Cell::Ok, Cell::Corrupt, Cell::Unreadable] {
                     let (r, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
                     ui.painter().rect_filled(r, 2.0, color(c, p.track));
@@ -348,7 +350,7 @@ impl ChecksUi {
                 };
                 ui.add(egui::Label::new(RichText::new(verdict.text).strong().color(c)).wrap());
                 if v.keep_files {
-                    ui.label(RichText::new(format!("Test files kept in {}", v.plan.folder.display())).small().color(p.weak));
+                    ui.label(RichText::new(tf!("Test files kept in {}", v.plan.folder.display())).small().color(p.weak));
                 }
             }
         });

@@ -1,6 +1,7 @@
 //! Partitions view (egui). Edits are queued in a core `Editor` (dry run);
 //! only the Write dialog's button touches the disk.
 
+use diskscope_core::{t, tf};
 use diskscope_core::drives::Disk;
 use diskscope_core::partition::{self as pt, Editor, Op, Style, Target, io as ptio};
 use diskscope_core::units::human;
@@ -72,7 +73,7 @@ impl PartsUi {
             }
         }
         self.message = Some(if errors.is_empty() {
-            "Restore queued from the lost-partition scan. Review the result, then Write.".into()
+            t!("Restore queued from the lost-partition scan. Review the result, then Write.").into()
         } else {
             format!("✗ {}", errors.join("; "))
         });
@@ -81,7 +82,7 @@ impl PartsUi {
     fn target(&self, disk: Option<&Disk>) -> Result<Target, String> {
         match &self.image {
             Some(p) => Target::image(p).map_err(|e| format!("{}: {e}", p.display())),
-            None => disk.map(Target::disk).ok_or_else(|| "no disk selected".into()),
+            None => disk.map(Target::disk).ok_or_else(|| t!("no disk selected").into()),
         }
     }
 
@@ -112,7 +113,7 @@ impl PartsUi {
         if let Some(Ok(ed)) = &mut self.editor {
             let desc = op.describe(&ed.current);
             self.message = Some(match ed.push(op) {
-                Ok(()) => format!("Queued: {desc}"),
+                Ok(()) => tf!("Queued: {desc}"),
                 Err(e) => format!("✗ {e}"),
             });
         }
@@ -129,8 +130,8 @@ impl PartsUi {
         theme::page_title(
             ui,
             icons::SQUARES_FOUR,
-            "Partitions",
-            "Changes are queued as a dry run. Nothing is written until you review and confirm.",
+            t!("Partitions"),
+            t!("Changes are queued as a dry run. Nothing is written until you review and confirm."),
         );
         ui.horizontal(|ui| {
             let locked = self.pending() || self.image.is_some();
@@ -142,14 +143,14 @@ impl PartsUi {
                     }
                 });
             });
-            if ui.add_enabled(!self.pending(), theme::icon_button(icons::ARROW_CLOCKWISE, "Reload")).clicked() {
+            if ui.add_enabled(!self.pending(), theme::icon_button(icons::ARROW_CLOCKWISE, t!("Reload"))).clicked() {
                 self.load(disk);
             }
         });
         ui.horizontal(|ui| {
-            ui.label(RichText::new(format!("{}  Disk image", icons::FLOPPY_DISK)).color(p.weak));
+            ui.label(RichText::new(tf!("{}  Disk image", icons::FLOPPY_DISK)).color(p.weak));
             ui.add(egui::TextEdit::singleline(&mut self.image_input).hint_text("/path/to/disk.img").desired_width(360.0));
-            if ui.add_enabled(!self.pending(), theme::icon_button(icons::FOLDER_SIMPLE, "Open")).clicked() {
+            if ui.add_enabled(!self.pending(), theme::icon_button(icons::FOLDER_SIMPLE, t!("Open"))).clicked() {
                 let p = PathBuf::from(self.image_input.trim());
                 match Target::image(&p) {
                     Ok(_) => {
@@ -159,7 +160,7 @@ impl PartsUi {
                     Err(e) => self.message = Some(format!("✗ {e}")),
                 }
             }
-            if self.image.is_some() && ui.add_enabled(!self.pending(), egui::Button::new("Back to disks")).clicked() {
+            if self.image.is_some() && ui.add_enabled(!self.pending(), egui::Button::new(t!("Back to disks"))).clicked() {
                 self.image = None;
                 self.load(disk);
             }
@@ -173,9 +174,9 @@ impl PartsUi {
                 for b in &self.blockers {
                     body += &format!("\n• {b}");
                 }
-                theme::note(ui, YELLOW, icons::LOCK_SIMPLE, "This disk's partition table can't be read here", &body);
+                theme::note(ui, YELLOW, icons::LOCK_SIMPLE, t!("This disk's partition table can't be read here"), &body);
                 ui.add_space(8.0);
-                theme::note(ui, p.accent, icons::LIGHTBULB, "Want to practise?", "Open a disk-image file above: changes to an image never touch a real disk.");
+                theme::note(ui, p.accent, icons::LIGHTBULB, t!("Want to practise?"), t!("Open a disk-image file above: changes to an image never touch a real disk."));
                 return;
             }
             None => return,
@@ -185,14 +186,13 @@ impl PartsUi {
         let mut action: Option<Action> = None;
         card(ui, |ui| {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(t.style.map_or("No partition table", Style::label)).strong().size(17.0).color(p.text));
+            ui.label(RichText::new(t.style.map_or(t!("No partition table"), Style::label)).strong().size(17.0).color(p.text));
             ui.label(
-                RichText::new(format!(
-                    "{} · {} B sectors · {} partition(s){}",
+                RichText::new(tf!("{} · {} B sectors · {} partition(s){}",
                     human(t.total_sectors * t.sector),
                     t.sector,
                     t.entries.len(),
-                    if self.image.is_some() { " · image file" } else { "" }
+                    if self.image.is_some() { t!(" · image file") } else { "" }
                 ))
                 .weak(),
             );
@@ -201,34 +201,34 @@ impl PartsUi {
         widgets::layout_bar(ui, &widgets::segs_from_table(t, &ed.original), 30.0);
         ui.add_space(8.0);
         if let Some(r) = &t.read_only {
-            theme::note(ui, YELLOW, icons::WARNING, "Read-only", r);
+            theme::note(ui, YELLOW, icons::WARNING, t!("Read-only"), r);
             ui.add_space(6.0);
         }
         if self.blockers.is_empty() {
-            theme::note(ui, GREEN, icons::CHECK_CIRCLE, "Changes allowed", "Still a dry run: nothing is written until you review and confirm.");
+            theme::note(ui, GREEN, icons::CHECK_CIRCLE, t!("Changes allowed"), t!("Still a dry run: nothing is written until you review and confirm."));
         } else {
-            theme::note(ui, RED, icons::LOCK_SIMPLE, "Changes are locked on this disk", &self.blockers.join("\n"));
+            theme::note(ui, RED, icons::LOCK_SIMPLE, t!("Changes are locked on this disk"), &self.blockers.join("\n"));
         }
         });
         ui.add_space(12.0);
 
         ui.horizontal(|ui| {
-            if ui.add(theme::icon_button(icons::FILE_PLUS, "New table…")).clicked() {
+            if ui.add(theme::icon_button(icons::FILE_PLUS, t!("New table…"))).clicked() {
                 action = Some(Action::Open(Dialog::NewTable));
             }
-            if ui.add_enabled(!ed.ops.is_empty(), theme::icon_button(icons::ARROW_U_UP_LEFT, "Undo")).clicked() {
+            if ui.add_enabled(!ed.ops.is_empty(), theme::icon_button(icons::ARROW_U_UP_LEFT, t!("Undo"))).clicked() {
                 action = Some(Action::Undo);
             }
-            if ui.add_enabled(!ed.ops.is_empty(), theme::icon_button(icons::X_CIRCLE, "Clear all")).clicked() {
+            if ui.add_enabled(!ed.ops.is_empty(), theme::icon_button(icons::X_CIRCLE, t!("Clear all"))).clicked() {
                 action = Some(Action::Clear);
             }
-            if ui.add(theme::icon_button(icons::CLOCK_COUNTER_CLOCKWISE, "Restore backup…")).clicked() {
+            if ui.add(theme::icon_button(icons::CLOCK_COUNTER_CLOCKWISE, t!("Restore backup…"))).clicked() {
                 action = Some(Action::Open(Dialog::RestorePath {
                     text: format!("{}{}", ptio::backup_dir().display(), std::path::MAIN_SEPARATOR),
                     error: None,
                 }));
             }
-            let label = RichText::new(format!("{}  Review & write…", icons::FLOPPY_DISK)).strong();
+            let label = RichText::new(tf!("{}  Review & write…", icons::FLOPPY_DISK)).strong();
             let write = if ed.ops.is_empty() {
                 egui::Button::new(label)
             } else {
@@ -252,7 +252,7 @@ impl PartsUi {
 
         ui.scope(|ui| {
             egui::Grid::new("ptable").striped(true).num_columns(8).spacing([14.0, 6.0]).show(ui, |ui| {
-                for h in ["", "#", "Start", "End", "Size", "Type", "Name", ""] {
+                for h in ["", "#", t!("Start"), t!("End"), t!("Size"), t!("Type"), t!("Name"), ""] {
                     ui.label(RichText::new(h).weak());
                 }
                 ui.end_row();
@@ -276,19 +276,19 @@ impl PartsUi {
                         ui.colored_label(color, format!("{}{}", e.name, if e.bootable { "  [boot]" } else { "" }));
                         ui.horizontal(|ui| {
                             let n = e.number;
-                            if ui.small_button(icons::ARROWS_OUT_LINE_HORIZONTAL).on_hover_text("Grow…").clicked() {
+                            if ui.small_button(icons::ARROWS_OUT_LINE_HORIZONTAL).on_hover_text(t!("Grow…")).clicked() {
                                 action = Some(Action::Open(form(FormKind::Grow(n), "max", "")));
                             }
-                            if ui.small_button(icons::TAG).on_hover_text("Change type…").clicked() {
+                            if ui.small_button(icons::TAG).on_hover_text(t!("Change type…")).clicked() {
                                 action = Some(Action::Open(form(FormKind::Type(n), "", "")));
                             }
-                            if style == Some(Style::Gpt) && ui.small_button(icons::PENCIL_SIMPLE).on_hover_text("Rename…").clicked() {
+                            if style == Some(Style::Gpt) && ui.small_button(icons::PENCIL_SIMPLE).on_hover_text(t!("Rename…")).clicked() {
                                 action = Some(Action::Open(form(FormKind::Rename(n), "", &e.name)));
                             }
-                            if style == Some(Style::Mbr) && ui.small_button(icons::LIGHTNING).on_hover_text("Toggle boot flag").clicked() {
+                            if style == Some(Style::Mbr) && ui.small_button(icons::LIGHTNING).on_hover_text(t!("Toggle boot flag")).clicked() {
                                 action = Some(Action::Push(Op::SetBootable { number: n, on: !e.bootable }));
                             }
-                            if ui.small_button(RichText::new(icons::TRASH).color(RED)).on_hover_text("Delete").clicked() {
+                            if ui.small_button(RichText::new(icons::TRASH).color(RED)).on_hover_text(t!("Delete")).clicked() {
                                 action = Some(Action::Push(Op::Delete { number: n }));
                             }
                         });
@@ -298,9 +298,9 @@ impl PartsUi {
                         ui.label(RichText::new(f.start.to_string()).weak());
                         ui.label(RichText::new(f.end.to_string()).weak());
                         ui.label(RichText::new(human(f.sectors() * t.sector)).weak());
-                        ui.label(RichText::new("free space").weak().italics());
+                        ui.label(RichText::new(t!("free space")).weak().italics());
                         ui.label("");
-                        if ui.small_button(format!("{} New partition", icons::PLUS)).clicked() {
+                        if ui.small_button(tf!("{} New partition", icons::PLUS)).clicked() {
                             action = Some(Action::Open(form(FormKind::New(*f), "max", "")));
                         }
                     }
@@ -308,18 +308,18 @@ impl PartsUi {
                 }
             });
             if style.is_none() {
-                ui.label(RichText::new("No partition table: use \"New table…\" to create one.").weak());
+                ui.label(RichText::new(t!("No partition table: use \"New table…\" to create one.")).weak());
             }
         });
 
         ui.add_space(8.0);
         let ops = ed.describe_ops();
         if ops.is_empty() {
-            ui.label(RichText::new("No pending changes.").color(p.weak));
+            ui.label(RichText::new(t!("No pending changes.")).color(p.weak));
         } else {
             card(ui, |ui| {
                 let list: Vec<String> = ops.iter().enumerate().map(|(i, o)| format!("{}. {o}", i + 1)).collect();
-                theme::note(ui, YELLOW, icons::CLOCK_COUNTER_CLOCKWISE, "Pending changes (dry run, nothing written yet)", &list.join("\n"));
+                theme::note(ui, YELLOW, icons::CLOCK_COUNTER_CLOCKWISE, t!("Pending changes (dry run, nothing written yet)"), &list.join("\n"));
             });
         }
         if let Some(m) = &self.message {
@@ -368,18 +368,18 @@ impl PartsUi {
                 let mut pick = None;
                 egui::Modal::new(egui::Id::unique("pnew")).show(ctx, |ui| {
                     ui.set_width(480.0);
-                    ui.heading("New partition table");
-                    ui.label("Replaces the table with a new, empty one. Data stays on the disk, but no partition will be listed any more.");
-                    ui.label(RichText::new("This is only queued; nothing is written until you review and confirm.").weak());
+                    ui.heading(t!("New partition table"));
+                    ui.label(t!("Replaces the table with a new, empty one. Data stays on the disk, but no partition will be listed any more."));
+                    ui.label(RichText::new(t!("This is only queued; nothing is written until you review and confirm.")).weak());
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
-                        if ui.button("GPT (recommended)").clicked() {
+                        if ui.button(t!("GPT (recommended)")).clicked() {
                             pick = Some(Style::Gpt);
                         }
-                        if ui.button("MBR (old BIOS, ≤ 2 TiB)").clicked() {
+                        if ui.button(t!("MBR (old BIOS, ≤ 2 TiB)")).clicked() {
                             pick = Some(Style::Mbr);
                         }
-                        if ui.button("Cancel").clicked() {
+                        if ui.button(t!("Cancel")).clicked() {
                             keep = false;
                         }
                     });
@@ -398,19 +398,18 @@ impl PartsUi {
                 egui::Modal::new(egui::Id::unique("pform")).show(ctx, |ui| {
                     ui.set_width(460.0);
                     ui.heading(match kind {
-                        FormKind::New(_) => "New partition".to_string(),
-                        FormKind::Grow(n) => format!("Grow partition #{n}"),
-                        FormKind::Rename(n) => format!("Rename partition #{n}"),
-                        FormKind::Type(n) => format!("Type of partition #{n}"),
+                        FormKind::New(_) => t!("New partition").to_string(),
+                        FormKind::Grow(n) => tf!("Grow partition #{n}"),
+                        FormKind::Rename(n) => tf!("Rename partition #{n}"),
+                        FormKind::Type(n) => tf!("Type of partition #{n}"),
                     });
                     match kind {
                         FormKind::New(f) => {
-                            ui.label(RichText::new(format!("Free space: {}. \"max\" uses all of it.", human(f.sectors() * t.sector))).weak());
+                            ui.label(RichText::new(tf!("Free space: {}. \"max\" uses all of it.", human(f.sectors() * t.sector))).weak());
                         }
                         FormKind::Grow(n) => {
                             if let (Some(e), Some(max)) = (t.entry(n), t.max_end(n)) {
-                                ui.label(RichText::new(format!(
-                                    "Now {}; can grow to {} (\"max\"). Shrinking is not offered — it would cut off data. Grow the filesystem afterwards too.",
+                                ui.label(RichText::new(tf!("Now {}; can grow to {} (\"max\"). Shrinking is not offered — it would cut off data. Grow the filesystem afterwards too.",
                                     human(e.sectors() * t.sector),
                                     human((max - e.start + 1) * t.sector)
                                 )).weak());
@@ -421,12 +420,12 @@ impl PartsUi {
                     ui.add_space(6.0);
                     egui::Grid::new("pf").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
                         if matches!(kind, FormKind::New(_) | FormKind::Grow(_)) {
-                            ui.label("Size");
-                            ui.add(egui::TextEdit::singleline(&mut size).hint_text("max, 20G, 512M").desired_width(140.0));
+                            ui.label(t!("Size"));
+                            ui.add(egui::TextEdit::singleline(&mut size).hint_text(t!("max, 20G, 512M")).desired_width(140.0));
                             ui.end_row();
                         }
                         if matches!(kind, FormKind::New(_) | FormKind::Type(_)) {
-                            ui.label("Type");
+                            ui.label(t!("Type"));
                             egui::ComboBox::from_id_salt("ptype")
                                 .width(240.0)
                                 .selected_text(kinds[type_idx % kinds.len()].label)
@@ -435,7 +434,7 @@ impl PartsUi {
                         }
                         let named = matches!(kind, FormKind::Rename(_)) || (matches!(kind, FormKind::New(_)) && style == Style::Gpt);
                         if named {
-                            ui.label("Name");
+                            ui.label(t!("Name"));
                             ui.add(egui::TextEdit::singleline(&mut name).desired_width(240.0));
                             ui.end_row();
                         }
@@ -445,10 +444,10 @@ impl PartsUi {
                     }
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
-                        if ui.button("Queue change (dry run)").clicked() {
+                        if ui.button(t!("Queue change (dry run)")).clicked() {
                             submit = true;
                         }
-                        if ui.button("Cancel").clicked() {
+                        if ui.button(t!("Cancel")).clicked() {
                             keep = false;
                         }
                     });
@@ -466,11 +465,11 @@ impl PartsUi {
                             let desc = op.describe(&ed.current);
                             ed.push(op).map(|_| desc)
                         }
-                        _ => Err("no partition table loaded".into()),
+                        _ => Err(t!("no partition table loaded").into()),
                     });
                     match res {
                         Ok(desc) => {
-                            self.message = Some(format!("Queued: {desc}"));
+                            self.message = Some(tf!("Queued: {desc}"));
                             keep = false;
                         }
                         Err(e) => {
@@ -487,15 +486,15 @@ impl PartsUi {
                 let mut go = false;
                 egui::Modal::new(egui::Id::unique("pwrite")).show(ctx, |ui| {
                     ui.set_width(620.0);
-                    ui.heading("Write partition table?");
+                    ui.heading(t!("Write partition table?"));
                     egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| lines(ui, &plan.describe(), false));
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
-                        let b = egui::Button::new(RichText::new("Write now").color(if plan.ok() { RED } else { ui.visuals().weak_text_color() }));
+                        let b = egui::Button::new(RichText::new(t!("Write now")).color(if plan.ok() { RED } else { ui.visuals().weak_text_color() }));
                         if ui.add_enabled(plan.ok(), b).clicked() {
                             go = true;
                         }
-                        if ui.button("Cancel").clicked() {
+                        if ui.button(t!("Cancel")).clicked() {
                             keep = false;
                         }
                     });
@@ -503,7 +502,7 @@ impl PartsUi {
                 if go {
                     let r = ptio::apply(&plan);
                     self.load(disk);
-                    next = Some(report("Written", "The new partition table was written and verified.", r));
+                    next = Some(report(t!("Written"), t!("The new partition table was written and verified."), r));
                 } else if keep {
                     next = Some(Dialog::Write(plan));
                 }
@@ -512,17 +511,17 @@ impl PartsUi {
                 let mut go = false;
                 egui::Modal::new(egui::Id::unique("prpath")).show(ctx, |ui| {
                     ui.set_width(560.0);
-                    ui.heading("Restore backup");
-                    ui.label("Backup file (.ptbak) to restore onto the current disk or image:");
+                    ui.heading(t!("Restore backup"));
+                    ui.label(t!("Backup file (.ptbak) to restore onto the current disk or image:"));
                     ui.add(egui::TextEdit::singleline(&mut text).desired_width(540.0));
                     if let Some(e) = &error {
                         ui.colored_label(RED, e);
                     }
                     ui.horizontal(|ui| {
-                        if ui.button("Preview (dry run)").clicked() {
+                        if ui.button(t!("Preview (dry run)")).clicked() {
                             go = true;
                         }
-                        if ui.button("Cancel").clicked() {
+                        if ui.button(t!("Cancel")).clicked() {
                             keep = false;
                         }
                     });
@@ -543,13 +542,13 @@ impl PartsUi {
                 let mut go = false;
                 egui::Modal::new(egui::Id::unique("prestore")).show(ctx, |ui| {
                     ui.set_width(620.0);
-                    ui.heading("Restore partition table?");
+                    ui.heading(t!("Restore partition table?"));
                     egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| lines(ui, &plan.describe(), false));
                     ui.horizontal(|ui| {
-                        if ui.add_enabled(plan.ok(), egui::Button::new(RichText::new("Restore now").color(RED))).clicked() {
+                        if ui.add_enabled(plan.ok(), egui::Button::new(RichText::new(t!("Restore now")).color(RED))).clicked() {
                             go = true;
                         }
-                        if ui.button("Cancel").clicked() {
+                        if ui.button(t!("Cancel")).clicked() {
                             keep = false;
                         }
                     });
@@ -557,7 +556,7 @@ impl PartsUi {
                 if go {
                     let r = ptio::restore(&plan);
                     self.load(disk);
-                    next = Some(report("Restored", "The partition table was restored and verified.", r));
+                    next = Some(report(t!("Restored"), t!("The partition table was restored and verified."), r));
                 } else if keep {
                     next = Some(Dialog::Restore(plan));
                 }
@@ -575,18 +574,16 @@ fn report(title: &str, ok: &str, r: Result<ptio::Report, String>) -> Dialog {
     match r {
         Ok(r) => Dialog::Info {
             title: title.into(),
-            text: format!(
-                "{ok}\nThe previous table was backed up to {}{}",
-                r.backup.display(),
-                match r.reloaded {
+            text: tf!("{ok}\nThe previous table was backed up to {}",
+                format!("{}{}", r.backup.display(), match r.reloaded {
                     None => String::new(),
-                    Some(Ok(())) => "\nThe OS has re-read the table.".into(),
+                    Some(Ok(())) => t!("\nThe OS has re-read the table.").into(),
                     Some(Err(e)) => format!("\n✗ {e}"),
-                }
+                })
             ),
             bad: false,
         },
-        Err(e) => Dialog::Info { title: format!("{title}: failed"), text: format!("✗ {e}"), bad: true },
+        Err(e) => Dialog::Info { title: tf!("{title}: failed"), text: format!("✗ {e}"), bad: true },
     }
 }
 

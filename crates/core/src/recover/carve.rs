@@ -502,9 +502,8 @@ pub fn search_free(vol: &(impl Volume + ?Sized), total: u64, used: Option<&super
         cluster: SECTOR,
         base: 0,
         deleted: count,
-        note: Some(format!(
-            "Found by content, so names and folders are lost (photos and videos are named by the time they were taken); each file is assumed to be stored in one piece (true for most camera and phone files).{} {incomplete} more start(s) had no readable end and were left out.",
-            if used.is_some() { " Only free space was searched: files that still exist were skipped." } else { "" }
+        note: Some(crate::tf!("Found by content, so names and folders are lost (photos and videos are named by the time they were taken); each file is assumed to be stored in one piece (true for most camera and phone files).{} {incomplete} more start(s) had no readable end and were left out.",
+            if used.is_some() { crate::t!(" Only free space was searched: files that still exist were skipped.") } else { "" }
         )),
     })
 }
@@ -517,7 +516,7 @@ pub fn search_volume(vol: &(impl Volume + ?Sized), total: u64, free_only: bool, 
     let mut l = search_free(vol, total, used.as_ref(), progress)?;
     if free_only && used.is_none() {
         let n = l.note.get_or_insert_with(String::new);
-        n.push_str(" The map of used space could not be read, so everything was searched: files that still exist are found too.");
+        n.push_str(crate::t!(" The map of used space could not be read, so everything was searched: files that still exist are found too."));
     }
     Ok(l)
 }

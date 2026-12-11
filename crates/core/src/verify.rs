@@ -40,12 +40,12 @@ impl Cell {
     }
     pub fn label(self) -> &'static str {
         match self {
-            Cell::Pending => "not written yet",
+            Cell::Pending => crate::t!("not written yet"),
             Cell::Written => "written",
             Cell::Ok => "verified",
-            Cell::Corrupt => "wrong data",
-            Cell::Unreadable => "read error",
-            Cell::WriteFailed => "write error",
+            Cell::Corrupt => crate::t!("wrong data"),
+            Cell::Unreadable => crate::t!("read error"),
+            Cell::WriteFailed => crate::t!("write error"),
         }
     }
 }
@@ -70,8 +70,7 @@ impl Plan {
         self.bytes.div_ceil(FILE)
     }
     pub fn describe(&self) -> String {
-        let mut s = format!(
-            "Writes {} of test files ({} × up to 1 GiB) into a new folder\n  {}\nthen reads all of it back and checks every byte. The files are deleted at the end.\nExisting files are not touched. {} of {} free space is used.",
+        let mut s = crate::tf!("Writes {} of test files ({} × up to 1 GiB) into a new folder\n  {}\nthen reads all of it back and checks every byte. The files are deleted at the end.\nExisting files are not touched. {} of {} free space is used.",
             human(self.bytes),
             self.files(),
             self.folder.display(),
@@ -102,25 +101,25 @@ pub fn plan(dir: &Path, amount: Option<u64>, disks: &[crate::drives::Disk], heal
         warnings: vec![],
     };
     if !dir.is_dir() {
-        p.problems.push(format!("{} is not a folder", dir.display()));
+        p.problems.push(crate::tf!("{} is not a folder", dir.display()));
         return p;
     }
     if p.folder.exists() {
-        p.problems.push(format!("{} already exists", p.folder.display()));
+        p.problems.push(crate::tf!("{} already exists", p.folder.display()));
     }
     if let Err(e) = writable(dir) {
         p.problems.push(e);
     }
     if crate::rawio::is_ram_fs(dir) {
-        p.problems.push("this folder is on a RAM disk (tmpfs), not a drive".into());
+        p.problems.push(crate::t!("this folder is on a RAM disk (tmpfs), not a drive").into());
     }
     if is_boot_dir(dir) {
-        p.problems.push("this is the boot partition; filling it could stop the computer from starting. Test another drive.".into());
+        p.problems.push(crate::t!("this is the boot partition; filling it could stop the computer from starting. Test another drive.").into());
     }
     let (total, free) = match crate::drives::fs_space(dir) {
         Ok(x) => x,
         Err(e) => {
-            p.problems.push(format!("cannot read free space: {e}"));
+            p.problems.push(crate::tf!("cannot read free space: {e}"));
             return p;
         }
     };
@@ -131,20 +130,20 @@ pub fn plan(dir: &Path, amount: Option<u64>, disks: &[crate::drives::Disk], heal
         None => usable,
     };
     if p.bytes < 16 * MIB {
-        p.problems.push(format!("not enough free space to test ({} free, a safety margin is kept)", human(free)));
+        p.problems.push(crate::tf!("not enough free space to test ({} free, a safety margin is kept)", human(free)));
     }
     if let Some((d, _)) = crate::imaging::disk_of_path(dir, disks) {
         p.ssd = d.bus == crate::drives::Bus::Nvme || d.rotational == Some(false);
         if d.is_system && amount.is_none() {
-            p.warnings.push("This is the system drive: filling it can make programs fail until the test ends. Consider testing a set amount instead.".into());
+            p.warnings.push(crate::t!("This is the system drive: filling it can make programs fail until the test ends. Consider testing a set amount instead.").into());
         }
         if p.ssd {
-            p.warnings.push(format!("Writing {} uses a little of this SSD's write endurance.", human(p.bytes)));
+            p.warnings.push(crate::tf!("Writing {} uses a little of this SSD's write endurance.", human(p.bytes)));
         }
     }
     match health {
-        Some(Status::Failing) => p.problems.push("SMART reports this drive as failing: writing to it can make things worse. Copy your data off first.".into()),
-        Some(Status::Warning) => p.warnings.push("SMART reports problems with this drive: back up its data before a write test.".into()),
+        Some(Status::Failing) => p.problems.push(crate::t!("SMART reports this drive as failing: writing to it can make things worse. Copy your data off first.").into()),
+        Some(Status::Warning) => p.warnings.push(crate::t!("SMART reports problems with this drive: back up its data before a write test.").into()),
         _ => {}
     }
     p
@@ -225,22 +224,20 @@ impl Verify {
         });
         let (ok, corrupt, unreadable, wf) = (count[Cell::Ok as usize], count[Cell::Corrupt as usize], count[Cell::Unreadable as usize], count[Cell::WriteFailed as usize]);
         let text = if let Some(i) = fake {
-            format!(
-                "FAKE OR FAILING DRIVE: data is only correct for the first {}. Everything written after that was lost or wrong. The drive is probably much smaller than it claims; do not store anything on it beyond that.",
+            crate::tf!("FAKE OR FAILING DRIVE: data is only correct for the first {}. Everything written after that was lost or wrong. The drive is probably much smaller than it claims; do not store anything on it beyond that.",
                 human(i as u64 * MIB)
             )
         } else if corrupt + unreadable + wf > 0 {
-            format!(
-                "PROBLEMS FOUND: {} verified, {} came back wrong, {} could not be read, {} could not be written. Back up anything on this drive and stop using it.",
+            crate::tf!("PROBLEMS FOUND: {} verified, {} came back wrong, {} could not be read, {} could not be written. Back up anything on this drive and stop using it.",
                 human(ok),
                 human(corrupt),
                 human(unreadable),
                 human(wf)
             )
         } else if self.cancelled() || ok < self.plan.bytes {
-            format!("Stopped: {} verified, no errors so far.", human(ok))
+            crate::tf!("Stopped: {} verified, no errors so far.", human(ok))
         } else {
-            format!("PASSED: all {} written and read back without a single wrong byte.", human(ok))
+            crate::tf!("PASSED: all {} written and read back without a single wrong byte.", human(ok))
         };
         Verdict { ok, corrupt, unreadable, write_failed: wf, fake_capacity: fake.map(|i| i as u64 * MIB), text }
     }
@@ -261,7 +258,7 @@ pub fn start_with(plan: Plan, keep_files: bool, between: impl FnOnce(&Path) + Se
         checked: AtomicU64::new(0),
         write_speed: Mutex::new(None),
         read_speed: Mutex::new(None),
-        phase: Mutex::new("Starting"),
+        phase: Mutex::new(crate::t!("Starting")),
         uncached: AtomicBool::new(true),
         cancel: AtomicBool::new(false),
         finished: AtomicBool::new(false),
@@ -276,10 +273,10 @@ pub fn start_with(plan: Plan, keep_files: bool, between: impl FnOnce(&Path) + Se
             *v2.error.lock().unwrap() = Some(e.to_string());
         }
         if !v2.keep_files {
-            *v2.phase.lock().unwrap() = "Deleting test files";
+            *v2.phase.lock().unwrap() = crate::t!("Deleting test files");
             let _ = std::fs::remove_dir_all(&v2.plan.folder);
         }
-        *v2.phase.lock().unwrap() = if v2.cancelled() { "Stopped" } else { "Finished" };
+        *v2.phase.lock().unwrap() = if v2.cancelled() { crate::t!("Stopped") } else { crate::t!("Finished") };
         v2.finished.store(true, Relaxed);
     });
     v
@@ -305,8 +302,8 @@ pub fn writable(dir: &Path) -> Result<(), String> {
             let _ = std::fs::remove_file(&probe);
             Ok(())
         }
-        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => Err(format!("cannot create files in {} (permission denied); choose a folder you own", dir.display())),
-        Err(e) => Err(format!("cannot create files in {}: {e}", dir.display())),
+        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => Err(crate::tf!("cannot create files in {} (permission denied); choose a folder you own", dir.display())),
+        Err(e) => Err(crate::tf!("cannot create files in {}: {e}", dir.display())),
     }
 }
 
@@ -335,7 +332,7 @@ fn run(v: &Verify, between: impl FnOnce(&Path)) -> std::io::Result<()> {
     };
 
     // Write.
-    *v.phase.lock().unwrap() = "Writing";
+    *v.phase.lock().unwrap() = crate::t!("Writing");
     let t0 = Instant::now();
     let mut stop_at = total;
     'files: for n in 0..total.div_ceil(FILE) {
@@ -357,7 +354,7 @@ fn run(v: &Verify, between: impl FnOnce(&Path)) -> std::io::Result<()> {
                 // Out of space or a write error: what was written still gets checked.
                 mark(start + o, total - (start + o), Cell::WriteFailed);
                 stop_at = start + o;
-                *v.error.lock().unwrap() = Some(format!("writing stopped at {}: {e}", human(start + o)));
+                *v.error.lock().unwrap() = Some(crate::tf!("writing stopped at {}: {e}", human(start + o)));
                 break 'files;
             }
             mark(start + o, k as u64, Cell::Written);
@@ -372,7 +369,7 @@ fn run(v: &Verify, between: impl FnOnce(&Path)) -> std::io::Result<()> {
     between(&v.plan.folder);
 
     // Read back and compare.
-    *v.phase.lock().unwrap() = "Checking";
+    *v.phase.lock().unwrap() = crate::t!("Checking");
     let t0 = Instant::now();
     for n in 0..stop_at.div_ceil(FILE) {
         let start = n * FILE;

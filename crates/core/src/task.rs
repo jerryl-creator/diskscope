@@ -30,7 +30,7 @@ impl<T: Send + 'static> Task<T> {
         let t2 = t.clone();
         std::thread::spawn(move || {
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&t2)))
-                .unwrap_or_else(|_| Err("internal error (see log)".into()));
+                .unwrap_or_else(|_| Err(crate::t!("internal error (see log)").into()));
             *t2.result.lock().unwrap() = Some(r);
             t2.finished.store(true, Relaxed);
         });

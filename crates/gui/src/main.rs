@@ -22,6 +22,7 @@ mod theme;
 mod treemap;
 mod widgets;
 
+use diskscope_core::{t, tf};
 use diskscope_core::surface::{self, Cell};
 use diskscope_core::units::human;
 use diskscope_core::{cleanup, drives, prealloc, scan, smart, trash, units};
@@ -105,7 +106,7 @@ fn main() {
     };
     let tab = if recover_image.is_some() { Tab::Recovery } else { tab };
     let s = Startup { root, tab, image, theme: theme_pref, page, recover_image };
-    report::log(&format!("start: version {} root {:?}", env!("CARGO_PKG_VERSION"), s.root));
+    report::log(&tf!("start: version {} root {:?}", env!("CARGO_PKG_VERSION"), s.root));
 
     // Windows: OpenGL first (mature drivers, no shader compiler on the
     // main thread), wgpu (DirectX 12 / Vulkan) second. Elsewhere wgpu first.
@@ -119,27 +120,26 @@ fn main() {
     if let Some(dead) = report::crashed_renderer()
         && forced.is_none()
     {
-        report::log(&format!("previous launch died while starting {dead}; trying the other renderer first"));
+        report::log(&tf!("previous launch died while starting {dead}; trying the other renderer first"));
         order.sort_by_key(|r| format!("{r:?}") == dead);
     }
     let mut errors = Vec::new();
     for r in order {
-        report::log(&format!("trying renderer {r:?}"));
+        report::log(&tf!("trying renderer {r:?}"));
         report::set_state(&format!("trying:{r:?}"));
         match run(&s, r) {
             Ok(()) => {
-                report::log("exited normally");
+                report::log(t!("exited normally"));
                 return;
             }
             Err(e) => {
                 report::set_state(&format!("failed:{r:?}"));
-                report::log(&format!("renderer {r:?} failed: {e}"));
+                report::log(&tf!("renderer {r:?} failed: {e}"));
                 errors.push(format!("{r:?}: {e}"));
             }
         }
     }
-    report::fatal(&format!(
-        "diskscope could not open its window.\n\n{}\n\nThis usually means the graphics driver is missing or too old. \
+    report::fatal(&tf!("diskscope could not open its window.\n\n{}\n\nThis usually means the graphics driver is missing or too old. \
          Updating the GPU driver normally fixes it.\n\nLog: {}",
         errors.join("\n"),
         report::log_path().display()
@@ -165,10 +165,12 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
         "diskscope",
         options,
         Box::new(move |cc| {
-            report::log(&format!("window created ({renderer:?})"));
+            report::log(&tf!("window created ({renderer:?})"));
             report::set_state(&format!("ok:{renderer:?}"));
-            theme::install(&cc.egui_ctx);
             let saved = settings::Settings::load();
+            // Before the fonts: Chinese needs one more.
+            diskscope_core::i18n::set(saved.language.as_deref().and_then(diskscope_core::i18n::Lang::parse).unwrap_or_else(diskscope_core::i18n::Lang::system));
+            theme::install(&cc.egui_ctx);
             if let Some(c) = saved.accent.as_deref().and_then(theme::from_hex) {
                 theme::set_accent(&cc.egui_ctx, Some(c));
             }
@@ -255,7 +257,7 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
             if s.tab == Tab::Partitions && app.disk_sel == 0 {
                 app.disk_sel = app.first_non_system();
             }
-            report::log(&format!("ready: {} disk(s)", app.disks.len()));
+            report::log(&tf!("ready: {} disk(s)", app.disks.len()));
             // Started by "Restart as administrator": tell the old window.
             diskscope_core::elevate::signal_ready();
             Ok(Box::new(app))
@@ -776,14 +778,14 @@ impl eframe::App for App {
                 Tab::Usage => self.usage(ui),
                 Tab::Health => self.health_view(ui),
                 Tab::Surface => {
-                    theme::page_title(ui, icons::GAUGE, "Tests", "Check how a drive reads, writes and performs.");
+                    theme::page_title(ui, icons::GAUGE, t!("Tests"), t!("Check how a drive reads, writes and performs."));
                     widgets::segmented(
                         ui,
                         &mut self.test_page,
                         &[
-                            (TestPage::Surface, icons::GRID_FOUR, "Surface scan (read-only)"),
-                            (TestPage::Speed, icons::LIGHTNING, "Speed"),
-                            (TestPage::Verify, icons::SHIELD_CHECK, "Fill & verify"),
+                            (TestPage::Surface, icons::GRID_FOUR, t!("Surface scan (read-only)")),
+                            (TestPage::Speed, icons::LIGHTNING, t!("Speed")),
+                            (TestPage::Verify, icons::SHIELD_CHECK, t!("Fill & verify")),
                         ],
                     );
                     ui.add_space(10.0);
@@ -867,23 +869,23 @@ impl App {
     fn admin_badge(&self, ui: &mut egui::Ui, with_text: bool) {
         let p = pal(ui);
         match diskscope_core::is_elevated() {
-            Some(true) if with_text => theme::pill(ui, &format!("{} admin", icons::CROWN_SIMPLE), YELLOW),
+            Some(true) if with_text => theme::pill(ui, &tf!("{} admin", icons::CROWN_SIMPLE), YELLOW),
             Some(false) if with_text => {
-                theme::pill(ui, &format!("{} user", icons::USER_CIRCLE), p.weak);
+                theme::pill(ui, &tf!("{} user", icons::USER_CIRCLE), p.weak);
                 if diskscope_core::elevate::available()
-                    && ui.link(RichText::new("Restart as admin").small()).on_hover_text("Health, surface scan, partitions and recovery need administrator rights").clicked()
+                    && ui.link(RichText::new(t!("Restart as admin")).small()).on_hover_text(t!("Health, surface scan, partitions and recovery need administrator rights")).clicked()
                 {
                     elevation::request();
                 }
             }
             Some(true) => {
                 ui.label(RichText::new(icons::CROWN_SIMPLE).size(18.0).color(YELLOW))
-                    .on_hover_text("Running as administrator");
+                    .on_hover_text(t!("Running as administrator"));
             }
             Some(false) => {
                 let r = ui
                     .add(egui::Label::new(RichText::new(icons::USER_CIRCLE).size(18.0).color(p.weak)).sense(Sense::click()))
-                    .on_hover_text("Running as a normal user: health, surface scan and partitions need admin. Click to restart as administrator.");
+                    .on_hover_text(t!("Running as a normal user: health, surface scan and partitions need admin. Click to restart as administrator."));
                 if r.clicked() && diskscope_core::elevate::available() {
                     elevation::request();
                 }
@@ -958,25 +960,25 @@ impl App {
                 };
 
                 let mut y = area.top() + 72.0;
-                for (tab, icon, label) in NAV {
+                for (tab, icon, label) in NAV.map(|(a, b, c)| (a, b, diskscope_core::i18n::tr(c))) {
                     if item(ui, y, self.tab == tab, icon, label, label) {
                         clicked_tab = Some(tab);
                     }
                     y += 50.0;
                 }
                 let bottom = area.bottom() - 16.0;
-                if item(ui, bottom - 98.0, false, icons::PALETTE, "Appearance", "appearance") {
+                if item(ui, bottom - 98.0, false, icons::PALETTE, t!("Appearance"), "appearance") {
                     appearance = true;
                 }
                 // Admin / user status; as a user, a click restarts as admin.
                 if diskscope_core::is_elevated() == Some(false) && diskscope_core::elevate::available() {
-                    if item(ui, bottom - 48.0, false, icons::USER_CIRCLE, "Restart as admin", "elevate") {
+                    if item(ui, bottom - 48.0, false, icons::USER_CIRCLE, t!("Restart as admin"), "elevate") {
                         elevation::request();
                     }
                 } else {
                     let (icon, text, color) = match diskscope_core::is_elevated() {
-                        Some(true) => (icons::CROWN_SIMPLE, "Administrator", YELLOW),
-                        _ => (icons::USER_CIRCLE, "Normal user", p.weak),
+                        Some(true) => (icons::CROWN_SIMPLE, t!("Administrator"), YELLOW),
+                        _ => (icons::USER_CIRCLE, t!("Normal user"), p.weak),
                     };
                     let sy = bottom - 26.0;
                     painter.text(egui::pos2(cx, sy), Align2::CENTER_CENTER, icon, FontId::proportional(18.0), color);
@@ -1005,12 +1007,12 @@ impl App {
                 ui.label(RichText::new("diskscope").size(19.0).strong().color(p.text));
             })
             .response;
-        let logo = ui.interact(logo.rect, egui::Id::unique("nav-logo"), Sense::click()).on_hover_text("Start screen: what would you like to do?");
+        let logo = ui.interact(logo.rect, egui::Id::unique("nav-logo"), Sense::click()).on_hover_text(t!("Start screen: what would you like to do?"));
         if logo.clicked() {
             self.guiding = true;
         }
         ui.add_space(22.0);
-        for (t, icon, label) in NAV {
+        for (t, icon, label) in NAV.map(|(a, b, c)| (a, b, diskscope_core::i18n::tr(c))) {
             if nav_item(ui, self.tab == t, icon, label).clicked() {
                 self.select_tab(t);
             }
@@ -1018,7 +1020,7 @@ impl App {
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
             ui.horizontal(|ui| self.admin_badge(ui, true));
             ui.add_space(4.0);
-            if nav_item(ui, false, icons::PALETTE, "Appearance").clicked() {
+            if nav_item(ui, false, icons::PALETTE, t!("Appearance")).clicked() {
                 self.appearance_open = true;
             }
         });
@@ -1066,14 +1068,14 @@ impl App {
             ui.label(RichText::new(icons::HARD_DRIVES).size(20.0).color(p.accent));
             ui.label(RichText::new("diskscope").size(16.0).strong().color(p.text));
             ui.add_space(16.0);
-            for (t, icon, label) in NAV {
+            for (t, icon, label) in NAV.map(|(a, b, c)| (a, b, diskscope_core::i18n::tr(c))) {
                 let text = RichText::new(format!("{icon}  {label}")).color(if self.tab == t { p.accent } else { p.text });
                 if ui.add(egui::Button::selectable(self.tab == t, text)).clicked() {
                     self.select_tab(t);
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button(RichText::new(icons::PALETTE).size(16.0)).on_hover_text("Appearance: theme and layout").clicked() {
+                if ui.button(RichText::new(icons::PALETTE).size(16.0)).on_hover_text(t!("Appearance: theme and layout")).clicked() {
                     self.appearance_open = true;
                 }
                 self.admin_badge(ui, false);
@@ -1114,17 +1116,16 @@ impl App {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(icons::BROOM).size(20.0).color(p.accent));
-                    ui.label(RichText::new(format!("{} can be cleaned up", human(total))).strong().color(p.text));
+                    ui.label(RichText::new(tf!("{} can be cleaned up", human(total))).strong().color(p.text));
                     ui.label(
-                        RichText::new(format!(
-                            "· {} items: {}",
+                        RichText::new(tf!("· {} items: {}",
                             list.len(),
                             kinds.iter().take(3).map(|k| k.to_lowercase()).collect::<Vec<_>>().join(", ")
                         ))
                         .color(p.weak),
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let b = egui::Button::new(RichText::new("Review").strong().color(egui::Color32::WHITE)).fill(p.accent);
+                        let b = egui::Button::new(RichText::new(t!("Review")).strong().color(egui::Color32::WHITE)).fill(p.accent);
                         if ui.add(b).clicked() {
                             review = true;
                         }
@@ -1159,9 +1160,9 @@ impl App {
             ui.set_width(660.0);
             ui.horizontal(|ui| {
                 ui.label(RichText::new(icons::BROOM).size(22.0).color(p.accent));
-                ui.heading("Cleanup suggestions");
+                ui.heading(t!("Cleanup suggestions"));
             });
-            ui.label(RichText::new("Caches, temp files, build output and old downloads. Selected items are moved to the trash, so they can be restored.").color(p.weak));
+            ui.label(RichText::new(t!("Caches, temp files, build output and old downloads. Selected items are moved to the trash, so they can be restored.")).color(p.weak));
             ui.add_space(8.0);
             egui::ScrollArea::vertical().max_height(380.0).show(ui, |ui| {
                 egui::Grid::new("cleanup-list").num_columns(4).striped(true).spacing([10.0, 6.0]).show(ui, |ui| {
@@ -1186,18 +1187,18 @@ impl App {
             ui.add_space(8.0);
             let sel_bytes: u64 = checked.iter().filter_map(|k| list.get(*k)).map(|s| s.size).sum();
             ui.horizontal(|ui| {
-                if ui.link("Select all").clicked() {
+                if ui.link(t!("Select all")).clicked() {
                     *checked = (0..list.len()).collect();
                 }
-                if ui.link("None").clicked() {
+                if ui.link(t!("None")).clicked() {
                     checked.clear();
                 }
-                ui.label(RichText::new(format!("{} selected · {}", checked.len(), human(sel_bytes))).color(p.weak));
+                ui.label(RichText::new(tf!("{} selected · {}", checked.len(), human(sel_bytes))).color(p.weak));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Close").clicked() {
+                    if ui.button(t!("Close")).clicked() {
                         close = true;
                     }
-                    if ui.add_enabled(!checked.is_empty(), theme::icon_button(icons::TRASH, "Move selected to trash…")).clicked() {
+                    if ui.add_enabled(!checked.is_empty(), theme::icon_button(icons::TRASH, t!("Move selected to trash…"))).clicked() {
                         go = true;
                     }
                 });
@@ -1229,7 +1230,7 @@ impl App {
                     ui.painter().text(
                         r.center(),
                         Align2::CENTER_CENTER,
-                        format!("{}  Drop a folder to scan it", icons::FOLDER_OPEN),
+                        tf!("{}  Drop a folder to scan it", icons::FOLDER_OPEN),
                         FontId::proportional(24.0),
                         p.text,
                     );
@@ -1341,13 +1342,13 @@ impl App {
             ui.set_width(560.0);
             ui.horizontal(|ui| {
                 ui.label(RichText::new(icons::PALETTE).size(20.0).color(p.accent));
-                ui.heading("Appearance");
+                ui.heading(t!("Appearance"));
             });
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Theme").strong());
+                ui.label(RichText::new(t!("Theme")).strong());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.checkbox(&mut self.follow_system, "Match system light/dark mode").changed() {
+                    if ui.checkbox(&mut self.follow_system, t!("Match system light/dark mode")).changed() {
                         if self.follow_system {
                             let t = theme::current();
                             if t.palette().dark {
@@ -1364,8 +1365,7 @@ impl App {
             });
             if self.follow_system {
                 ui.label(
-                    RichText::new(format!(
-                        "Dark mode uses {}, light mode uses {}. Pick one dark and one light theme.",
+                    RichText::new(tf!("Dark mode uses {}, light mode uses {}. Pick one dark and one light theme.",
                         self.theme_dark.label(),
                         self.theme_light.label()
                     ))
@@ -1412,30 +1412,51 @@ impl App {
             });
             ui.add_space(12.0);
             egui::Grid::new("layoutopts").num_columns(2).spacing([16.0, 10.0]).show(ui, |ui| {
-                ui.label(RichText::new("Sidebar").strong());
+                use diskscope_core::i18n::Lang;
+                ui.label(RichText::new(t!("Language")).strong());
+                let chosen = self.settings.language.as_deref().and_then(Lang::parse);
+                let system = Lang::system();
+                let system_label = tf!("System ({})", system.name());
+                let mut pick = chosen;
+                egui::ComboBox::from_id_salt("language")
+                    .selected_text(chosen.map_or(system_label.clone(), |l| l.name().to_string()))
+                    .width(220.0)
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut pick, None, system_label.as_str());
+                        for l in Lang::ALL {
+                            ui.selectable_value(&mut pick, Some(l), l.name());
+                        }
+                    });
+                if pick != chosen {
+                    self.settings.language = pick.map(|l| l.code().to_string());
+                    theme::set_language(ui.ctx(), pick.unwrap_or(system));
+                    changed = true;
+                }
+                ui.end_row();
+                ui.label(RichText::new(t!("Sidebar")).strong());
                 ui.horizontal(|ui| {
-                    for (v, label) in [(Sidebar::Rail, "Icon rail (opens on hover)"), (Sidebar::Full, "Full sidebar"), (Sidebar::Top, "Top tabs")] {
+                    for (v, label) in [(Sidebar::Rail, t!("Icon rail (opens on hover)")), (Sidebar::Full, t!("Full sidebar")), (Sidebar::Top, t!("Top tabs"))] {
                         if ui.selectable_value(&mut self.sidebar, v, label).clicked() {
                             changed = true;
                         }
                     }
                 });
                 ui.end_row();
-                ui.label(RichText::new("Density").strong());
+                ui.label(RichText::new(t!("Density")).strong());
                 ui.horizontal(|ui| {
                     let mut compact = theme::compact();
-                    let a = ui.selectable_value(&mut compact, false, "Comfortable").clicked();
-                    let b = ui.selectable_value(&mut compact, true, "Compact").clicked();
+                    let a = ui.selectable_value(&mut compact, false, t!("Comfortable")).clicked();
+                    let b = ui.selectable_value(&mut compact, true, t!("Compact")).clicked();
                     if a || b {
                         theme::set_density(ui.ctx(), compact);
                         changed = true;
                     }
                 });
                 ui.end_row();
-                ui.label(RichText::new("Accent").strong());
+                ui.label(RichText::new(t!("Accent")).strong());
                 ui.horizontal(|ui| {
                     let now = theme::accent();
-                    if ui.selectable_label(now.is_none(), "Theme colour").clicked() {
+                    if ui.selectable_label(now.is_none(), t!("Theme colour")).clicked() {
                         theme::set_accent(ui.ctx(), None);
                         changed = true;
                     }
@@ -1446,13 +1467,13 @@ impl App {
                         }
                     }
                     let mut custom = now.unwrap_or(p.accent);
-                    if ui.color_edit_button_srgba(&mut custom).on_hover_text("Any colour").changed() {
+                    if ui.color_edit_button_srgba(&mut custom).on_hover_text(t!("Any colour")).changed() {
                         theme::set_accent(ui.ctx(), Some(custom));
                         changed = true;
                     }
                 });
                 ui.end_row();
-                ui.label(RichText::new("Text size").strong());
+                ui.label(RichText::new(t!("Text size")).strong());
                 ui.horizontal(|ui| {
                     let z = ui.ctx().zoom_factor();
                     let mut set = None;
@@ -1463,24 +1484,24 @@ impl App {
                     if ui.add_enabled(z < ZOOM_MAX - 0.01, egui::Button::new(RichText::new(icons::PLUS))).clicked() {
                         set = Some(z + 0.1);
                     }
-                    if ui.add_enabled((z - 1.0).abs() > 0.001, egui::Button::new("Reset")).clicked() {
+                    if ui.add_enabled((z - 1.0).abs() > 0.001, egui::Button::new(t!("Reset"))).clicked() {
                         set = Some(1.0);
                     }
-                    ui.label(RichText::new("Ctrl + / Ctrl − / Ctrl 0").small().color(p.weak));
+                    ui.label(RichText::new(t!("Ctrl + / Ctrl − / Ctrl 0")).small().color(p.weak));
                     if let Some(z) = set {
                         ui.ctx().set_zoom_factor(((z * 10.0).round() / 10.0).clamp(ZOOM_MIN, ZOOM_MAX));
                     }
                 });
                 ui.end_row();
-                ui.label(RichText::new("Usage").strong());
-                if ui.checkbox(&mut self.details, "Details panel beside the treemap").changed() {
+                ui.label(RichText::new(t!("Usage")).strong());
+                if ui.checkbox(&mut self.details, t!("Details panel beside the treemap")).changed() {
                     changed = true;
                 }
                 ui.end_row();
             });
             ui.add_space(12.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("Done").clicked() {
+                if ui.button(t!("Done")).clicked() {
                     close = true;
                 }
             });
@@ -1505,23 +1526,23 @@ impl App {
     }
 
     fn usage(&mut self, ui: &mut egui::Ui) {
-        theme::page_title(ui, icons::CHART_PIE_SLICE, "Usage", "What is using the space, largest first.");
+        theme::page_title(ui, icons::CHART_PIE_SLICE, t!("Usage"), t!("What is using the space, largest first."));
         ui.horizontal(|ui| {
-            if ui.button(RichText::new(icons::ARROW_UP)).on_hover_text("Parent folder").clicked() && self.tree.is_some() {
+            if ui.button(RichText::new(icons::ARROW_UP)).on_hover_text(t!("Parent folder")).clicked() && self.tree.is_some() {
                 self.go_up();
             }
             let edit = ui.add(
                 egui::TextEdit::singleline(&mut self.path_input)
-                    .hint_text("Folder or drive to scan, e.g. C:\\ or /home")
+                    .hint_text(t!("Folder or drive to scan, e.g. C:\\ or /home"))
                     .desired_width(ui.available_width() - 250.0),
             );
             let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if (ui.add(theme::icon_button(icons::MAGNIFYING_GLASS, "Scan")).clicked() || enter)
+            if (ui.add(theme::icon_button(icons::MAGNIFYING_GLASS, t!("Scan"))).clicked() || enter)
                 && !self.path_input.trim().is_empty()
             {
                 self.scan_path(PathBuf::from(self.path_input.trim()));
             }
-            if ui.add(theme::icon_button(icons::FILE_PLUS, "Preallocate…")).clicked() {
+            if ui.add(theme::icon_button(icons::FILE_PLUS, t!("Preallocate…"))).clicked() {
                 let dir = if self.tree.is_some() { self.current_path() } else { home_dir() };
                 self.ask_prealloc(dir);
             }
@@ -1532,13 +1553,13 @@ impl App {
         if self.tree.is_none() && self.running.is_none() && self.scan_error.is_none() {
             let mut pick = None;
             card(ui, |ui| {
-                ui.label(RichText::new("Choose a drive to scan").strong());
+                ui.label(RichText::new(t!("Choose a drive to scan")).strong());
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
                     for d in &self.disks {
                         for part in &d.partitions {
                             let (Some(m), Some(u)) = (&part.mount, part.used_fraction()) else { continue };
-                            let text = format!("{}  {}   {:.0}% used", icons::HARD_DRIVE, m, u * 100.0);
+                            let text = tf!("{}  {}   {:.0}% used", icons::HARD_DRIVE, m, u * 100.0);
                             if ui.add(egui::Button::new(text).min_size(vec2(180.0, 40.0))).clicked() {
                                 pick = Some(PathBuf::from(m));
                             }
@@ -1556,19 +1577,18 @@ impl App {
         if let Some(r) = &self.running {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label(format!(
-                    "Scanning…  {} files · {}",
+                ui.label(tf!("Scanning…  {} files · {}",
                     r.progress.files.load(Relaxed),
                     human(r.progress.bytes.load(Relaxed))
                 ));
-                if ui.button("Cancel").clicked() {
+                if ui.button(t!("Cancel")).clicked() {
                     r.progress.cancel();
                 }
             });
             return;
         }
         if let Some(e) = &self.scan_error {
-            theme::note(ui, RED, icons::X_CIRCLE, &format!("Couldn't scan {}", self.root_path.display()), &e.to_string());
+            theme::note(ui, RED, icons::X_CIRCLE, &tf!("Couldn't scan {}", self.root_path.display()), &e.to_string());
             return;
         }
         self.cleanup_banner(ui);
@@ -1578,8 +1598,8 @@ impl App {
             let sizes = node.category_sizes();
             let top = diskscope_core::category::Category::ALL.into_iter().filter(|c| sizes[c.index()] > 0).max_by_key(|c| sizes[c.index()]);
             let line = match top {
-                Some(c) => format!("{} files · {} take the most: {}", thousands(node.files), c.label(), human(sizes[c.index()])),
-                None => format!("{} files", thousands(node.files)),
+                Some(c) => tf!("{} files · {} take the most: {}", thousands(node.files), c.label(), human(sizes[c.index()])),
+                None => tf!("{} files", thousands(node.files)),
             };
             theme::hero(ui, pal(ui).accent, None, icons::CHART_PIE_SLICE, &human(node.size), &line, true);
             ui.add_space(8.0);
@@ -1601,12 +1621,12 @@ impl App {
                 }
             }
             if self.scan_fast {
-                theme::pill(ui, &format!("{} fast NTFS scan", icons::LIGHTNING), GREEN);
+                theme::pill(ui, &tf!("{} fast NTFS scan", icons::LIGHTNING), GREEN);
             } else if let Some(n) = &self.scan_note {
                 ui.label(RichText::new(format!("{}  {n}", icons::WARNING)).small().weak()).on_hover_text(n);
             }
             if node.partial {
-                ui.colored_label(YELLOW, "  · some folders unreadable");
+                ui.colored_label(YELLOW, t!("  · some folders unreadable"));
             }
         });
         ui.add_space(6.0);
@@ -1614,9 +1634,9 @@ impl App {
         // Treemap / List / Files switch.
         let mut mode = self.usage_mode;
         ui.horizontal(|ui| {
-            ui.selectable_value(&mut mode, UsageMode::Treemap, format!("{}  Treemap", icons::SQUARES_FOUR));
-            ui.selectable_value(&mut mode, UsageMode::List, format!("{}  List", icons::ROWS));
-            ui.selectable_value(&mut mode, UsageMode::Files, format!("{}  Files", icons::MAGNIFYING_GLASS));
+            ui.selectable_value(&mut mode, UsageMode::Treemap, tf!("{}  Treemap", icons::SQUARES_FOUR));
+            ui.selectable_value(&mut mode, UsageMode::List, tf!("{}  List", icons::ROWS));
+            ui.selectable_value(&mut mode, UsageMode::Files, tf!("{}  Files", icons::MAGNIFYING_GLASS));
         });
         ui.add_space(4.0);
         if mode == UsageMode::Files {
@@ -1766,13 +1786,13 @@ impl App {
                     action = Some(("open", i));
                 }
                 resp.context_menu(|ui| {
-                    if *is_dir && ui.button(format!("{}  Open", icons::FOLDER_OPEN)).clicked() {
+                    if *is_dir && ui.button(tf!("{}  Open", icons::FOLDER_OPEN)).clicked() {
                         action = Some(("open", i));
                     }
-                    if ui.button(format!("{}  Show in {}", icons::ARROW_SQUARE_OUT, platform::file_manager_name())).clicked() {
+                    if ui.button(tf!("{}  Show in {}", icons::ARROW_SQUARE_OUT, platform::file_manager_name())).clicked() {
                         action = Some(("reveal", i));
                     }
-                    if ui.button(format!("{}  Move to trash…", icons::TRASH)).clicked() {
+                    if ui.button(tf!("{}  Move to trash…", icons::TRASH)).clicked() {
                         action = Some(("trash", i));
                     }
                 });
@@ -1829,12 +1849,12 @@ impl App {
     fn overview(&mut self, ui: &mut egui::Ui) {
         let p = pal(ui);
         let total: u64 = self.disks.iter().map(|d| d.size).sum();
-        let subtitle = format!("{} drive(s) · {} total", self.disks.len(), human(total));
+        let subtitle = tf!("{} drive(s) · {} total", self.disks.len(), human(total));
         ui.horizontal(|ui| {
             ui.label(RichText::new(icons::HOUSE).size(24.0).color(p.accent));
-            ui.heading(RichText::new("Overview").strong());
+            ui.heading(RichText::new(t!("Overview")).strong());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(theme::icon_button(icons::ARROW_CLOCKWISE, "Refresh")).clicked() {
+                if ui.add(theme::icon_button(icons::ARROW_CLOCKWISE, t!("Refresh"))).clicked() {
                     self.reload_disks();
                     self.load_all_health();
                 }
@@ -1857,23 +1877,23 @@ impl App {
             }
             let n = self.disks.len();
             let (color, icon, title) = if bad > 0 {
-                (RED, icons::X_CIRCLE, format!("{bad} drive{} failing", if bad == 1 { "" } else { "s" }))
+                (RED, icons::X_CIRCLE, tf!("{bad} drive{} failing", if bad == 1 { "" } else { "s" }))
             } else if warn > 0 {
-                (YELLOW, icons::WARNING, format!("{warn} drive{} need{} attention", if warn == 1 { "" } else { "s" }, if warn == 1 { "s" } else { "" }))
+                (YELLOW, icons::WARNING, tf!("{warn} drive{} need{} attention", if warn == 1 { "" } else { "s" }, if warn == 1 { "s" } else { "" }))
             } else if known == n {
-                (p.accent, icons::HARD_DRIVES, if n == 1 { "Your drive is OK".to_string() } else { format!("{n} drives OK") })
+                (p.accent, icons::HARD_DRIVES, if n == 1 { t!("Your drive is OK").to_string() } else { tf!("{n} drives OK") })
             } else {
                 // Health unknown (needs admin, or not read yet): don't claim "OK".
-                (p.accent, icons::HARD_DRIVES, if n == 1 { "1 drive".to_string() } else { format!("{n} drives") })
+                (p.accent, icons::HARD_DRIVES, if n == 1 { t!("1 drive").to_string() } else { tf!("{n} drives") })
             };
             let mounted = self.disks.iter().flat_map(|d| &d.partitions).filter_map(|x| Some((x.fs_total?, x.fs_free?)));
             let (vt, vf) = mounted.fold((0u64, 0u64), |a, (t, f)| (a.0 + t, a.1 + f));
             let (frac, line) = if vt > 0 {
-                (Some(1.0 - vf as f32 / vt as f32), format!("{} free of {} on mounted volumes.", human(vf), human(vt)))
+                (Some(1.0 - vf as f32 / vt as f32), tf!("{} free of {} on mounted volumes.", human(vf), human(vt)))
             } else {
-                (None, format!("{} in all.", human(total)))
+                (None, tf!("{} in all.", human(total)))
             };
-            let line = if known < n && bad == 0 && warn == 0 { format!("{line} Health not read for {}.", if known == 0 { "any drive".to_string() } else { format!("{} of them", n - known) }) } else { line };
+            let line = if known < n && bad == 0 && warn == 0 { tf!("{line} Health not read for {}.", if known == 0 { t!("any drive").to_string() } else { tf!("{} of them", n - known) }) } else { line };
             theme::hero(ui, color, frac, icon, &title, &line, false);
             ui.add_space(14.0);
         }
@@ -1935,22 +1955,22 @@ impl App {
         ui.horizontal(|ui| {
             let color = widgets::fill_color(frac.unwrap_or(0.0), p.accent);
             let center = frac.map_or("—".into(), |f| format!("{:.0}%", f * 100.0));
-            widgets::ring(ui, frac, 96.0, color, &center, if frac.is_some() { "used" } else { "not mounted" });
+            widgets::ring(ui, frac, 96.0, color, &center, if frac.is_some() { t!("used") } else { t!("not mounted") });
             ui.add_space(6.0);
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(&d.name).strong().size(17.0).color(p.text));
                     if d.is_system {
-                        theme::pill(ui, "system", p.accent);
+                        theme::pill(ui, t!("system"), p.accent);
                     }
                     if d.removable {
-                        theme::pill(ui, &format!("{} removable", icons::USB), p.weak);
+                        theme::pill(ui, &tf!("{} removable", icons::USB), p.weak);
                     }
                 });
                 ui.label(RichText::new(&d.model).color(p.text));
-                ui.label(RichText::new(format!("{} · {} · {} B sectors", human(d.size), d.kind(), d.logical_sector)).small().color(p.weak));
+                ui.label(RichText::new(tf!("{} · {} · {} B sectors", human(d.size), d.kind(), d.logical_sector)).small().color(p.weak));
                 if cap > 0 {
-                    ui.label(RichText::new(format!("{} free of {}", human(cap - used), human(cap))).small().color(p.weak));
+                    ui.label(RichText::new(tf!("{} free of {}", human(cap - used), human(cap))).small().color(p.weak));
                 }
                 ui.add_space(2.0);
                 match self.health.get(&d.name) {
@@ -1961,10 +1981,10 @@ impl App {
                             smart::Status::Failing => (RED, icons::X_CIRCLE),
                         };
                         let temp = h.temperature_c.map_or(String::new(), |t| format!(" · {} {t}°C", icons::THERMOMETER));
-                        theme::pill(ui, &format!("{icon} {}{temp}", h.status.label()), c);
+                        theme::pill(ui, &format!("{icon} {}{temp}", h.status.text()), c);
                     }
-                    Some(Err(_)) => theme::pill(ui, &format!("{} health needs admin", icons::LOCK_SIMPLE), p.weak),
-                    None => theme::pill(ui, "reading health…", p.weak),
+                    Some(Err(_)) => theme::pill(ui, &tf!("{} health needs admin", icons::LOCK_SIMPLE), p.weak),
+                    None => theme::pill(ui, t!("reading health…"), p.weak),
                 }
             });
         });
@@ -1983,16 +2003,16 @@ impl App {
                 if let Some(m) = &part.mount {
                     let mut text = RichText::new(m.as_str()).small().color(p.weak);
                     if let Some(f) = part.fs_free {
-                        text = RichText::new(format!("{m} · {} free", human(f))).small().color(p.weak);
+                        text = RichText::new(tf!("{m} · {} free", human(f))).small().color(p.weak);
                     }
                     let r = ui.label(text);
                     if m != "[swap]" {
                         let m = m.clone();
                         r.context_menu(|ui| {
-                            if ui.button(format!("{}  Scan usage", icons::MAGNIFYING_GLASS)).clicked() {
+                            if ui.button(tf!("{}  Scan usage", icons::MAGNIFYING_GLASS)).clicked() {
                                 *scan = Some(PathBuf::from(&m));
                             }
-                            if ui.button(format!("{}  Preallocate here…", icons::FILE_PLUS)).clicked() {
+                            if ui.button(tf!("{}  Preallocate here…", icons::FILE_PLUS)).clicked() {
                                 *prealloc_dir = Some(PathBuf::from(&m));
                             }
                         });
@@ -2004,16 +2024,16 @@ impl App {
         ui.spacing_mut().interact_size.y = 30.0;
         ui.horizontal(|ui| {
             let mount = d.partitions.iter().filter(|x| x.fs_total.is_some()).max_by_key(|x| x.size).and_then(|x| x.mount.clone());
-            if ui.add_enabled(mount.is_some(), theme::icon_button(icons::CHART_PIE_SLICE, "Usage")).clicked() {
+            if ui.add_enabled(mount.is_some(), theme::icon_button(icons::CHART_PIE_SLICE, t!("Usage"))).clicked() {
                 *scan = mount.map(PathBuf::from);
             }
-            if ui.add(theme::icon_button(icons::HEARTBEAT, "Health")).clicked() {
+            if ui.add(theme::icon_button(icons::HEARTBEAT, t!("Health"))).clicked() {
                 *action = Some((i, Tab::Health));
             }
-            if ui.add(theme::icon_button(icons::GRID_FOUR, "Surface")).clicked() {
+            if ui.add(theme::icon_button(icons::GRID_FOUR, t!("Surface"))).clicked() {
                 *action = Some((i, Tab::Surface));
             }
-            if ui.add(theme::icon_button(icons::SQUARES_FOUR, "Partitions")).clicked() {
+            if ui.add(theme::icon_button(icons::SQUARES_FOUR, t!("Partitions"))).clicked() {
                 *action = Some((i, Tab::Partitions));
             }
         });
@@ -2038,12 +2058,12 @@ impl App {
 
     fn health_view(&mut self, ui: &mut egui::Ui) {
         let p = pal(ui);
-        theme::page_title(ui, icons::HEARTBEAT, "Health", "What the drive reports about itself, and how it is laid out. Read-only.");
+        theme::page_title(ui, icons::HEARTBEAT, t!("Health"), t!("What the drive reports about itself, and how it is laid out. Read-only."));
         ui.horizontal(|ui| {
             if self.disk_picker(ui, true) {
                 self.load_health(false);
             }
-            if ui.add(theme::icon_button(icons::ARROW_CLOCKWISE, "Read again")).clicked() {
+            if ui.add(theme::icon_button(icons::ARROW_CLOCKWISE, t!("Read again"))).clicked() {
                 self.load_health(true);
                 if let Some(d) = self.disk().map(|d| d.name.clone()) {
                     self.info.forget(&d);
@@ -2056,9 +2076,9 @@ impl App {
             &mut self.health_page,
             &[
                 (HealthPage::Smart, icons::HEARTBEAT, "SMART"),
-                (HealthPage::History, icons::CHART_LINE_UP, "History"),
-                (HealthPage::Info, icons::IDENTIFICATION_CARD, "Drive info"),
-                (HealthPage::Map, icons::TREE_STRUCTURE, "Storage map"),
+                (HealthPage::History, icons::CHART_LINE_UP, t!("History")),
+                (HealthPage::Info, icons::IDENTIFICATION_CARD, t!("Drive info")),
+                (HealthPage::Map, icons::TREE_STRUCTURE, t!("Storage map")),
             ],
         );
         ui.add_space(10.0);
@@ -2086,12 +2106,12 @@ impl App {
         let mut go_history = false;
         match self.health.get(&d.name) {
             None => {
-                ui.label(RichText::new("Not read yet.").color(p.weak));
+                ui.label(RichText::new(t!("Not read yet.")).color(p.weak));
             }
             Some(Err(e)) => {
                 // "Normal" cases (USB enclosures, virtual disks) are information, not a warning.
                 let normal = e.contains("normal");
-                let (c, title) = if normal { (p.accent, "No SMART data from this drive") } else { (YELLOW, "SMART data not available") };
+                let (c, title) = if normal { (p.accent, t!("No SMART data from this drive")) } else { (YELLOW, t!("SMART data not available")) };
                 theme::callout(ui, c, if normal { icons::INFO } else { icons::LOCK_SIMPLE }, title, e, |ui| {
                     if !normal {
                         elevation::button(ui);
@@ -2106,23 +2126,23 @@ impl App {
                 };
                 // The big answer first, then a few numbers, then details.
                 let life = h.life_used.map(|u| 100u32.saturating_sub(u));
-                let mut line = if h.notes.is_empty() { "No problems reported.".to_string() } else { h.notes.join(" ") };
+                let mut line = if h.notes.is_empty() { t!("No problems reported.").to_string() } else { h.notes.join(" ") };
                 if let Some(l) = life {
-                    line.push_str(&format!(" {l}% life left."));
+                    line.push_str(&tf!(" {l}% life left."));
                 }
-                theme::hero(ui, color, life.map(|l| l as f32 / 100.0), icon, h.status.label(), &line, false);
+                theme::hero(ui, color, life.map(|l| l as f32 / 100.0), icon, h.status.text(), &line, false);
                 let mut tiles = Vec::new();
                 if let Some(t) = h.temperature_c {
-                    tiles.push((icons::THERMOMETER, "Temperature", format!("{t} °C")));
+                    tiles.push((icons::THERMOMETER, t!("Temperature"), format!("{t} °C")));
                 }
                 if let Some(hours) = h.power_on_hours {
-                    tiles.push((icons::CLOCK, "Powered on", format!("{} h", thousands(hours))));
+                    tiles.push((icons::CLOCK, t!("Powered on"), format!("{} h", thousands(hours))));
                 }
                 if let Some(w) = h.written {
-                    tiles.push((icons::PENCIL_SIMPLE, "Written", human(w)));
+                    tiles.push((icons::PENCIL_SIMPLE, t!("Written"), human(w)));
                 }
                 if let Some(sp) = h.spare {
-                    tiles.push((icons::LIFEBUOY, "Spare", format!("{sp}%")));
+                    tiles.push((icons::LIFEBUOY, t!("Spare"), format!("{sp}%")));
                 }
                 if !tiles.is_empty() {
                     ui.add_space(12.0);
@@ -2138,8 +2158,8 @@ impl App {
                         ui.add_space(6.0);
                         let (c, icon) = history_view::level_style(a.level);
                         ui.horizontal_wrapped(|ui| {
-                            ui.label(RichText::new(format!("{icon}  Trend: {}", a.text)).color(c));
-                            let label = if more > 0 { format!("History (+{more} more)") } else { "History".into() };
+                            ui.label(RichText::new(tf!("{icon}  Trend: {}", a.text)).color(c));
+                            let label = if more > 0 { tf!("History (+{more} more)") } else { t!("History").into() };
                             if ui.link(label).clicked() {
                                 go_history = true;
                             }
@@ -2150,7 +2170,7 @@ impl App {
                         // Temperature and hours are already in the tiles above.
                         let shown = |k: &str| (k == "Temperature" && h.temperature_c.is_some()) || (k == "Power-on hours" && h.power_on_hours.is_some());
                         for (k, (key, v)) in h.facts.iter().filter(|(k, _)| !shown(k)).enumerate() {
-                            ui.label(RichText::new(*key).color(p.weak));
+                            ui.label(RichText::new(diskscope_core::i18n::tr(key)).color(p.weak));
                             ui.label(RichText::new(v).strong().color(p.text));
                             if k % 2 == 1 {
                                 ui.end_row();
@@ -2161,10 +2181,10 @@ impl App {
                 if !h.attributes.is_empty() {
                     ui.add_space(12.0);
                     card(ui, |ui| {
-                        ui.label(RichText::new("Attributes").strong());
+                        ui.label(RichText::new(t!("Attributes")).strong());
                         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
                             egui::Grid::new("attrs").striped(true).num_columns(6).spacing([18.0, 6.0]).show(ui, |ui| {
-                                for h in ["ID", "Attribute", "Value", "Worst", "Threshold", "Raw"] {
+                                for h in ["ID", t!("Attribute"), t!("Value"), t!("Worst"), t!("Threshold"), t!("Raw")] {
                                     ui.label(RichText::new(h).color(p.weak));
                                 }
                                 ui.end_row();
@@ -2177,7 +2197,7 @@ impl App {
                                         p.text
                                     };
                                     ui.colored_label(c, a.id.to_string());
-                                    ui.colored_label(c, a.name);
+                                    ui.colored_label(c, diskscope_core::i18n::tr(a.name));
                                     ui.colored_label(c, a.current.to_string());
                                     ui.colored_label(c, a.worst.to_string());
                                     ui.colored_label(c, a.threshold.map_or("-".into(), |t| t.to_string()));
@@ -2202,8 +2222,7 @@ impl App {
             return Vec::new();
         }
         let bad = s.bad.lock().unwrap();
-        let mut lines = vec![format!(
-            "{}: {} of {} read in {}, {} block(s) with read errors, {} slow (>200 ms)",
+        let mut lines = vec![tf!("{}: {} of {} read in {}, {} block(s) with read errors, {} slow (>200 ms)",
             s.disk_name,
             human(s.done.load(Relaxed)),
             human(s.total),
@@ -2213,9 +2232,9 @@ impl App {
         )];
         if !bad.is_empty() {
             let list: Vec<String> = bad.iter().take(50).map(u64::to_string).collect();
-            lines.push(format!("Unreadable LBAs ({}): {}", bad.len(), list.join(", ")));
+            lines.push(tf!("Unreadable LBAs ({}): {}", bad.len(), list.join(", ")));
         }
-        vec![diskscope_core::report::Extra { title: "Surface scan".into(), lines }]
+        vec![diskscope_core::report::Extra { title: t!("Surface scan").into(), lines }]
     }
 
     /// Acts on what the Recovery tab asked for.
@@ -2256,17 +2275,17 @@ impl App {
     fn surface_view(&mut self, ui: &mut egui::Ui) {
         let p = pal(ui);
         let running = self.surface.as_ref().is_some_and(|s| !s.is_finished());
-        theme::intro(ui, "surface", "Reads the whole disk and maps how fast each part answers, so weak or failing areas show up. Every 1 MiB block is read and timed; failed blocks are re-read per sector. Nothing is written.");
+        theme::intro(ui, "surface", t!("Reads the whole disk and maps how fast each part answers, so weak or failing areas show up. Every 1 MiB block is read and timed; failed blocks are re-read per sector. Nothing is written."));
         ui.horizontal(|ui| {
             if self.disk_picker(ui, !running) {
                 self.surface = None;
             }
             if running {
-                if ui.add(theme::icon_button(icons::STOP, "Stop")).clicked() {
+                if ui.add(theme::icon_button(icons::STOP, t!("Stop"))).clicked() {
                     self.surface.as_ref().unwrap().stop();
                 }
             } else if ui
-                .add(egui::Button::new(RichText::new(format!("{}  Start scan", icons::PLAY)).color(egui::Color32::WHITE)).fill(p.accent))
+                .add(egui::Button::new(RichText::new(tf!("{}  Start scan", icons::PLAY)).color(egui::Color32::WHITE)).fill(p.accent))
                 .clicked()
                 && let Some(d) = self.disk()
             {
@@ -2277,29 +2296,28 @@ impl App {
         let Some(s) = self.surface.clone() else { return };
 
         if let Some(e) = s.error.lock().unwrap().clone() {
-            theme::note(ui, RED, icons::X_CIRCLE, "The scan failed", &e);
+            theme::note(ui, RED, icons::X_CIRCLE, t!("The scan failed"), &e);
             return;
         }
         let bad = s.count(Cell::Error);
         let (state, color) = if !s.is_finished() {
-            ("Scanning…".to_string(), ui.visuals().text_color())
+            (t!("Scanning…").to_string(), ui.visuals().text_color())
         } else if s.fraction() < 1.0 {
-            ("Stopped".into(), YELLOW)
+            (t!("Stopped").into(), YELLOW)
         } else if bad == 0 {
-            ("Done — no read errors".into(), GREEN)
+            (t!("Done — no read errors").into(), GREEN)
         } else {
-            (format!("Done — {bad} block(s) with read errors"), RED)
+            (tf!("Done — {bad} block(s) with read errors"), RED)
         };
         ui.horizontal(|ui| {
             ui.colored_label(color, state);
-            let eta = s.eta().map_or(String::new(), |d| format!(" · {} left", fmt_dur(d.as_secs())));
+            let eta = s.eta().map_or(String::new(), |d| tf!(" · {} left", fmt_dur(d.as_secs())));
             ui.label(
-                RichText::new(format!(
-                    "{} of {} · {}/s · {}{eta}",
+                RichText::new(tf!("{} of {} · {}/s · {}",
                     human(s.done.load(Relaxed)),
                     human(s.total),
                     human(s.speed() as u64),
-                    fmt_dur(s.elapsed().as_secs())
+                    format!("{}{eta}", fmt_dur(s.elapsed().as_secs()))
                 ))
                 .weak(),
             );
@@ -2324,7 +2342,7 @@ impl App {
         }
         ui.add_space(8.0);
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new(format!("1 square ≈ {}", human(per as u64 * surface::CHUNK))).weak());
+            ui.label(RichText::new(tf!("1 square ≈ {}", human(per as u64 * surface::CHUNK))).weak());
             for c in &Cell::ALL[1..] {
                 let (r, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
                 ui.painter().rect_filled(r, 2.0, cell_color(*c, ui));
@@ -2335,7 +2353,7 @@ impl App {
         if !bad.is_empty() {
             let list: Vec<String> = bad.iter().take(20).map(u64::to_string).collect();
             ui.add_space(6.0);
-            theme::note(ui, RED, icons::WARNING, &format!("{} unreadable sector(s)", bad.len()), &format!("LBA {}{}", list.join(", "), if bad.len() > list.len() { ", …" } else { "" }));
+            theme::note(ui, RED, icons::WARNING, &tf!("{} unreadable sector(s)", bad.len()), &tf!("LBA {}{}", list.join(", "), if bad.len() > list.len() { ", …" } else { "" }));
         }
     }
 
@@ -2358,8 +2376,8 @@ impl App {
                 egui::Modal::new(egui::Id::unique("trashmany")).show(ctx, |ui| {
                     let p = pal(ui);
                     ui.set_width(560.0);
-                    ui.heading(format!("Move {} items to trash?", items.len()));
-                    ui.label(RichText::new(format!("{} in total. Everything can be restored from the trash.", human(total))).color(p.weak));
+                    ui.heading(tf!("Move {} items to trash?", items.len()));
+                    ui.label(RichText::new(tf!("{} in total. Everything can be restored from the trash.", human(total))).color(p.weak));
                     ui.add_space(6.0);
                     egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
                         for (plan, _) in &items {
@@ -2370,14 +2388,14 @@ impl App {
                         }
                     });
                     if !problems.is_empty() {
-                        theme::note(ui, RED, icons::X_CIRCLE, "Can't move these to the trash", &problems.join("\n"));
+                        theme::note(ui, RED, icons::X_CIRCLE, t!("Can't move these to the trash"), &problems.join("\n"));
                     }
                     ui.add_space(10.0);
                     ui.horizontal(|ui| {
-                        if ui.add_enabled(problems.is_empty(), egui::Button::new(format!("{}  Move to trash", icons::TRASH))).clicked() {
+                        if ui.add_enabled(problems.is_empty(), egui::Button::new(tf!("{}  Move to trash", icons::TRASH))).clicked() {
                             confirm = true;
                         }
-                        if ui.button("Cancel").clicked() {
+                        if ui.button(t!("Cancel")).clicked() {
                             keep = false;
                         }
                     });
@@ -2405,9 +2423,9 @@ impl App {
                     self.selected = None;
                     self.multi.clear();
                     self.toast(if failed.is_empty() {
-                        format!("Moved {ok} items to trash · {} freed", human(freed))
+                        tf!("Moved {ok} items to trash · {} freed", human(freed))
                     } else {
-                        format!("Moved {ok}, {} failed: {}", failed.len(), failed[0])
+                        tf!("Moved {ok}, {} failed: {}", failed.len(), failed[0])
                     });
                 }
             }
@@ -2415,15 +2433,15 @@ impl App {
                 let mut confirm = false;
                 egui::Modal::new(egui::Id::unique("trash")).show(ctx, |ui| {
                     ui.set_width(460.0);
-                    ui.heading("Move to trash?");
+                    ui.heading(t!("Move to trash?"));
                     ui.add_space(6.0);
                     plan_text(ui, &plan.describe());
                     ui.add_space(10.0);
                     ui.horizontal(|ui| {
-                        if ui.add_enabled(plan.ok(), egui::Button::new("Move to trash")).clicked() {
+                        if ui.add_enabled(plan.ok(), egui::Button::new(t!("Move to trash"))).clicked() {
                             confirm = true;
                         }
-                        if ui.button("Cancel").clicked() {
+                        if ui.button(t!("Cancel")).clicked() {
                             keep = false;
                         }
                     });
@@ -2437,9 +2455,9 @@ impl App {
                             }
                             self.tree_gen += 1;
                             self.selected = None;
-                            self.toast(format!("Moved to trash: {}", plan.path.display()));
+                            self.toast(tf!("Moved to trash: {}", plan.path.display()));
                         }
-                        Err(e) => self.toast(format!("Trash failed: {e}")),
+                        Err(e) => self.toast(tf!("Trash failed: {e}")),
                     }
                 }
                 if keep {
@@ -2450,16 +2468,16 @@ impl App {
                 let mut create = false;
                 egui::Modal::new(egui::Id::unique("prealloc")).show(ctx, |ui| {
                     ui.set_width(520.0);
-                    ui.heading("Preallocate");
-                    ui.label(RichText::new("Reserve disk blocks for a new file. You see a dry run before anything is created.").weak());
+                    ui.heading(t!("Preallocate"));
+                    ui.label(RichText::new(t!("Reserve disk blocks for a new file. You see a dry run before anything is created.")).weak());
                     ui.add_space(8.0);
                     egui::Grid::new("pf").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
-                        ui.label("Path");
+                        ui.label(t!("Path"));
                         if ui.add(egui::TextEdit::singleline(&mut path).desired_width(420.0)).changed() {
                             plan = None;
                         }
                         ui.end_row();
-                        ui.label("Size");
+                        ui.label(t!("Size"));
                         if ui.add(egui::TextEdit::singleline(&mut size).hint_text("10G, 512M…").desired_width(120.0)).changed() {
                             plan = None;
                         }
@@ -2471,26 +2489,26 @@ impl App {
                     }
                     if let Some(p) = &plan {
                         egui::Frame::group(ui.style()).show(ui, |ui| {
-                            ui.label(RichText::new("Dry run").strong());
+                            ui.label(RichText::new(t!("Dry run")).strong());
                             plan_text(ui, &p.describe());
                         });
                         ui.add_space(8.0);
                     }
                     ui.horizontal(|ui| {
-                        if ui.button("Preview").clicked() {
+                        if ui.button(t!("Preview")).clicked() {
                             match units::parse(&size) {
                                 Some(sz) => {
                                     error = None;
                                     plan = Some(prealloc::plan(Path::new(path.trim()), sz));
                                 }
-                                None => error = Some("Size not understood (try 10G or 512M).".into()),
+                                None => error = Some(t!("Size not understood (try 10G or 512M).").into()),
                             }
                         }
                         let can = plan.as_ref().is_some_and(prealloc::Plan::ok);
-                        if ui.add_enabled(can, egui::Button::new("Create file")).clicked() {
+                        if ui.add_enabled(can, egui::Button::new(t!("Create file"))).clicked() {
                             create = true;
                         }
-                        if ui.button("Cancel").clicked() {
+                        if ui.button(t!("Cancel")).clicked() {
                             keep = false;
                         }
                     });
@@ -2500,10 +2518,10 @@ impl App {
                     let p = plan.clone().unwrap();
                     match prealloc::apply(&p) {
                         Ok(()) => {
-                            self.toast(format!("Reserved {} at {}", human(p.size), p.path.display()));
+                            self.toast(tf!("Reserved {} at {}", human(p.size), p.path.display()));
                             self.reload_disks();
                         }
-                        Err(e) => self.toast(format!("Preallocate failed: {e}")),
+                        Err(e) => self.toast(tf!("Preallocate failed: {e}")),
                     }
                 }
                 if keep {

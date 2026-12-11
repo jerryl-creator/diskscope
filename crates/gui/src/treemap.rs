@@ -1,6 +1,7 @@
 //! Squarified treemap of a folder: one tile per entry, area = size,
 //! colour = file type. Big folders show their own contents nested inside.
 
+use diskscope_core::{t, tf};
 use crate::icons;
 use crate::theme::{self, pal};
 use diskscope_core::category::Category;
@@ -129,7 +130,7 @@ pub fn show(ui: &mut egui::Ui, node: &Node, selected: &[usize], height: f32) -> 
     let list = items(node);
     if list.is_empty() {
         ui.painter().rect_filled(area, 10.0, p.track);
-        ui.painter().text(area.center(), Align2::CENTER_CENTER, "Empty folder", FontId::proportional(14.0), p.weak);
+        ui.painter().text(area.center(), Align2::CENTER_CENTER, t!("Empty folder"), FontId::proportional(14.0), p.weak);
         return None;
     }
     let total = node.size.max(1) as f64;
@@ -146,7 +147,7 @@ pub fn show(ui: &mut egui::Ui, node: &Node, selected: &[usize], height: f32) -> 
             // "N smaller items" tile.
             ui.painter().rect_filled(r, radius(r, 6.0), p.track);
             let n = node.children.partition_point(|c| c.size > 0) - (MAX_TILES - 1);
-            label(ui.painter(), r, &format!("{n} smaller items"), &human(*size), p.weak);
+            label(ui.painter(), r, &tf!("{n} smaller items"), &human(*size), p.weak);
             continue;
         };
         let c = &node.children[i];
@@ -199,29 +200,28 @@ pub fn show(ui: &mut egui::Ui, node: &Node, selected: &[usize], height: f32) -> 
             ui.painter().rect_stroke(r, radius(r, 7.0), Stroke::new(2.0, theme::text_on(base)), StrokeKind::Inside);
         }
         let kind = if c.is_dir {
-            format!("Folder · mostly {}", c.dominant().label().to_lowercase())
+            tf!("Folder · mostly {}", c.dominant().label().to_lowercase())
         } else {
             Category::of(&c.name).label().to_string()
         };
-        let resp = resp.on_hover_text(format!(
-            "{}\n{} · {pct:.1}% of this folder\n{} file(s) · {kind}{}",
+        let resp = resp.on_hover_text(tf!("{}\n{} · {pct:.1}% of this folder\n{} file(s) · {}",
             c.name,
             human(c.size),
             c.files,
-            if c.is_dir && !c.children.is_empty() { "\nClick to open · Ctrl+click to select" } else { "\nCtrl+click to select more" }
+            format!("{kind}{}", if c.is_dir && !c.children.is_empty() { t!("\nClick to open · Ctrl+click to select") } else { t!("\nCtrl+click to select more") })
         ));
         if resp.clicked() {
             hit = Some(if c.is_dir && !c.children.is_empty() { Hit::Open(i) } else { Hit::Select(i) });
         }
         resp.context_menu(|ui| {
-            if c.is_dir && !c.children.is_empty() && ui.button(format!("{}  Open", icons::FOLDER_SIMPLE)).clicked() {
+            if c.is_dir && !c.children.is_empty() && ui.button(tf!("{}  Open", icons::FOLDER_SIMPLE)).clicked() {
                 hit = Some(Hit::Open(i));
             }
-            if ui.button(format!("{}  Show in {}", icons::ARROW_SQUARE_OUT, crate::platform::file_manager_name())).clicked() {
+            if ui.button(tf!("{}  Show in {}", icons::ARROW_SQUARE_OUT, crate::platform::file_manager_name())).clicked() {
                 hit = Some(Hit::Reveal(i));
             }
             let many = selected.len() > 1 && selected.contains(&i);
-            let label = if many { format!("{}  Move {} items to trash…", icons::TRASH, selected.len()) } else { format!("{}  Move to trash…", icons::TRASH) };
+            let label = if many { tf!("{}  Move {} items to trash…", icons::TRASH, selected.len()) } else { tf!("{}  Move to trash…", icons::TRASH) };
             if ui.button(label).clicked() {
                 hit = Some(Hit::Trash(i));
             }

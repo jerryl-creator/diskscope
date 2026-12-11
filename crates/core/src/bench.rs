@@ -46,8 +46,7 @@ impl Plan {
         self.problems.is_empty()
     }
     pub fn describe(&self) -> String {
-        let mut s = format!(
-            "Writes a {} test file in {}, reads it back, then deletes it.\nTests: sequential 1 MiB write and read, random 4 KiB write and read (1 and {THREADS} threads), about 30 seconds in all.",
+        let mut s = crate::tf!("Writes a {} test file in {}, reads it back, then deletes it.\nTests: sequential 1 MiB write and read, random 4 KiB write and read (1 and {THREADS} threads), about 30 seconds in all.",
             human(self.size),
             self.dir.display()
         );
@@ -73,29 +72,29 @@ pub fn plan(dir: &Path, size: u64) -> Plan {
         warnings: vec![],
     };
     if !dir.is_dir() {
-        p.problems.push(format!("{} is not a folder", dir.display()));
+        p.problems.push(crate::tf!("{} is not a folder", dir.display()));
         return p;
     }
     match crate::drives::fs_space(dir) {
         Ok((total, free)) => {
             p.free = free;
             if free < size + crate::prealloc::reserve(total) {
-                p.problems.push(format!("not enough free space: the test needs {} plus a safety margin, {} free", human(size), human(free)));
+                p.problems.push(crate::tf!("not enough free space: the test needs {} plus a safety margin, {} free", human(size), human(free)));
             }
         }
-        Err(e) => p.problems.push(format!("cannot read free space: {e}")),
+        Err(e) => p.problems.push(crate::tf!("cannot read free space: {e}")),
     }
     if let Err(e) = crate::verify::writable(dir) {
         p.problems.push(e);
     }
     if crate::rawio::is_ram_fs(dir) {
-        p.warnings.push("This folder is on a RAM disk (tmpfs): the test measures memory, not a drive.".into());
+        p.warnings.push(crate::t!("This folder is on a RAM disk (tmpfs): the test measures memory, not a drive.").into());
     }
     if crate::verify::is_boot_dir(dir) {
-        p.warnings.push("This is the boot partition, which is usually small and rarely used for data.".into());
+        p.warnings.push(crate::t!("This is the boot partition, which is usually small and rarely used for data.").into());
     }
     if p.file.exists() {
-        p.problems.push(format!("{} already exists", p.file.display()));
+        p.problems.push(crate::tf!("{} already exists", p.file.display()));
     }
     p
 }
@@ -143,12 +142,12 @@ impl Bench {
             .map(|r| {
                 let mut s = format!("{}: {}/s", r.name, human(r.speed as u64));
                 if let Some(i) = r.iops {
-                    s.push_str(&format!(" · {i:.0} IOPS"));
+                    s.push_str(&crate::tf!(" · {i:.0} IOPS"));
                 }
                 s
             })
             .collect();
-        v.insert(0, format!("{} test file in {}", human(self.plan.size), self.plan.dir.display()));
+        v.insert(0, crate::tf!("{} test file in {}", human(self.plan.size), self.plan.dir.display()));
         v
     }
 }
@@ -166,7 +165,7 @@ pub fn start(plan: Plan) -> Arc<Bench> {
         plan,
         rows: Mutex::new(Vec::new()),
         curve: Mutex::new(Vec::new()),
-        phase: Mutex::new("Starting"),
+        phase: Mutex::new(crate::t!("Starting")),
         uncached: AtomicBool::new(false),
         done: AtomicU64::new(0),
         total: AtomicU64::new(1),
@@ -179,7 +178,7 @@ pub fn start(plan: Plan) -> Arc<Bench> {
         if let Err(e) = run(&b2) {
             *b2.error.lock().unwrap() = Some(e.to_string());
         }
-        *b2.phase.lock().unwrap() = if b2.cancelled() { "Stopped" } else { "Done" };
+        *b2.phase.lock().unwrap() = if b2.cancelled() { crate::t!("Stopped") } else { crate::t!("Done") };
         b2.finished.store(true, Relaxed);
     });
     b
@@ -212,7 +211,7 @@ fn run(b: &Bench) -> std::io::Result<()> {
     crate::rawio::pattern(buf.bytes_mut(), 0, seed());
 
     // Sequential write, with a speed sample per slice.
-    *b.phase.lock().unwrap() = "Sequential write";
+    *b.phase.lock().unwrap() = crate::t!("Sequential write");
     let t0 = Instant::now();
     let mut slice_t = Instant::now();
     let mut off = 0;
@@ -233,10 +232,10 @@ fn run(b: &Bench) -> std::io::Result<()> {
     }
     f.sync_all()?;
     let w = size as f64 / t0.elapsed().as_secs_f64().max(1e-6);
-    b.rows.lock().unwrap().push(Row { name: "Sequential write", speed: w, iops: None, latency_us: None });
+    b.rows.lock().unwrap().push(Row { name: crate::t!("Sequential write"), speed: w, iops: None, latency_us: None });
 
     // Sequential read.
-    *b.phase.lock().unwrap() = "Sequential read";
+    *b.phase.lock().unwrap() = crate::t!("Sequential read");
     drop_cache(&f);
     let t0 = Instant::now();
     let mut off = 0;
@@ -249,7 +248,7 @@ fn run(b: &Bench) -> std::io::Result<()> {
         b.done.store(size + off, Relaxed);
     }
     let r = size as f64 / t0.elapsed().as_secs_f64().max(1e-6);
-    b.rows.lock().unwrap().push(Row { name: "Sequential read", speed: r, iops: None, latency_us: None });
+    b.rows.lock().unwrap().push(Row { name: crate::t!("Sequential read"), speed: r, iops: None, latency_us: None });
 
     // Random 4 KiB: write, read, read with several threads.
     let blocks = size / RND as u64;
@@ -307,16 +306,16 @@ fn run(b: &Bench) -> std::io::Result<()> {
     };
     // Reads first: random writes leave an SSD busy with background
     // cleanup that would slow the reads measured after them.
-    timed("Random 4K read", 0, 1, false, &f)?;
+    timed(crate::t!("Random 4K read"), 0, 1, false, &f)?;
     if b.cancelled() {
         return Ok(());
     }
-    let name: &'static str = "Random 4K read, 8 threads";
+    let name: &'static str = crate::t!("Random 4K read, 8 threads");
     timed(name, 1, THREADS, false, &f)?;
     if b.cancelled() {
         return Ok(());
     }
-    timed("Random 4K write", 2, 1, true, &f)?;
+    timed(crate::t!("Random 4K write"), 2, 1, true, &f)?;
     b.done.store(b.total.load(Relaxed), Relaxed);
     Ok(())
 }

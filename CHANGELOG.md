@@ -6,6 +6,17 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Languages**: the desktop app is now in Simplified Chinese, Traditional
+  Chinese and Malay as well as English, including the messages from drive
+  checks, recovery and partitions.
+- It follows the system language at first; Appearance → Language picks one
+  and remembers it.
+- Chinese text uses the system's own font (Microsoft YaHei / JhengHei on
+  Windows, Noto Sans CJK on Linux), loaded only when Chinese is chosen.
+- Saved settings and health history stay in English, so switching
+  language keeps them readable.
+
 ## [0.6.0] - 2026-12-11
 
 ### Added

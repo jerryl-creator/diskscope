@@ -1,6 +1,7 @@
 //! Drive info (identity) and storage map pages of the Health tab. Both
 //! are read on a background thread and cached per disk.
 
+use diskscope_core::{t, tf};
 use crate::icons;
 use crate::theme::{self, RED, YELLOW, card, pal};
 use crate::widgets::{self, Seg};
@@ -101,7 +102,7 @@ pub fn identity_view(ui: &mut egui::Ui, cache: &mut InfoCache, d: &Disk, h: Opti
     let Some(r) = cache.identity(d, h) else {
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label(RichText::new("Reading drive details…").color(p.weak));
+            ui.label(RichText::new(t!("Reading drive details…")).color(p.weak));
         });
         return;
     };
@@ -138,8 +139,8 @@ pub fn identity_view(ui: &mut egui::Ui, cache: &mut InfoCache, d: &Disk, h: Opti
                             ui.add_space(4.0);
                             egui::Grid::new(("idsec", s.title)).num_columns(2).spacing([18.0, 5.0]).show(ui, |ui| {
                                 for (k, v) in &s.facts {
-                                    ui.label(RichText::new(k).color(p.weak));
-                                    ui.add(egui::Label::new(RichText::new(v).color(p.text)).wrap());
+                                    ui.label(RichText::new(diskscope_core::i18n::tr_any(k)).color(p.weak));
+                                    ui.add(egui::Label::new(RichText::new(diskscope_core::i18n::tr_any(v)).color(p.text)).wrap());
                                     ui.end_row();
                                 }
                             });
@@ -162,7 +163,7 @@ pub fn map_view(ui: &mut egui::Ui, cache: &mut InfoCache, d: &Disk) -> Option<In
     let Some(r) = cache.map(d) else {
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label(RichText::new("Reading the partition table…").color(p.weak));
+            ui.label(RichText::new(t!("Reading the partition table…")).color(p.weak));
         });
         return None;
     };
@@ -177,13 +178,13 @@ pub fn map_view(ui: &mut egui::Ui, cache: &mut InfoCache, d: &Disk) -> Option<In
     egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         card(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
-                theme::pill(ui, &format!("{} table", m.style), p.accent);
+                theme::pill(ui, &tf!("{} table", m.style), p.accent);
                 if let Some(id) = &m.disk_id {
-                    ui.label(RichText::new(format!("disk ID {id}")).small().color(p.weak));
+                    ui.label(RichText::new(tf!("disk ID {id}")).small().color(p.weak));
                 }
                 let free = m.unallocated();
                 if free >= 16 << 20 {
-                    theme::pill(ui, &format!("{} unallocated", human(free)), p.weak);
+                    theme::pill(ui, &tf!("{} unallocated", human(free)), p.weak);
                 }
             });
             ui.add_space(8.0);
@@ -216,8 +217,8 @@ pub fn map_view(ui: &mut egui::Ui, cache: &mut InfoCache, d: &Disk) -> Option<In
                     ui,
                     p.accent,
                     icons::LOCK_SIMPLE,
-                    "Showing only what the system lists",
-                    &format!("Filesystem details need admin ({}).", diskscope_core::ELEVATE_HINT),
+                    t!("Showing only what the system lists"),
+                    &tf!("Filesystem details need admin ({}).", diskscope_core::elevate_hint()),
                     |ui| {
                         crate::elevation::button(ui);
                     },
@@ -233,9 +234,9 @@ pub fn map_view(ui: &mut egui::Ui, cache: &mut InfoCache, d: &Disk) -> Option<In
                     let (rect, _) = ui.allocate_exact_size(egui::vec2(12.0, 12.0), egui::Sense::hover());
                     ui.painter().rect_filled(rect, 3.0, if r.kind == RowKind::Free { p.track } else { fs_color(&fs) });
                     let title = match (r.kind, r.number) {
-                        (RowKind::Free, _) => "Unallocated space".to_string(),
-                        (RowKind::Whole, _) => "Whole disk".to_string(),
-                        (_, Some(n)) => format!("Partition {n}"),
+                        (RowKind::Free, _) => t!("Unallocated space").to_string(),
+                        (RowKind::Whole, _) => t!("Whole disk").to_string(),
+                        (_, Some(n)) => tf!("Partition {n}"),
                         _ => r.name.clone(),
                     };
                     ui.label(RichText::new(title).strong().color(p.text));
@@ -260,21 +261,21 @@ pub fn map_view(ui: &mut egui::Ui, cache: &mut InfoCache, d: &Disk) -> Option<In
                         }
                     });
                 });
-                let mut facts: Vec<String> = vec![format!("starts at {}", human(r.start))];
+                let mut facts: Vec<String> = vec![tf!("starts at {}", human(r.start))];
                 if !r.type_label.is_empty() && r.kind == RowKind::Partition {
                     facts.push(r.type_label.clone());
                 }
                 if !r.name.is_empty() && r.kind == RowKind::Partition && m.detailed {
-                    facts.push(format!("name \"{}\"", r.name));
+                    facts.push(tf!("name \"{}\"", r.name));
                 }
                 if let Some(id) = r.probe.as_ref().and_then(|x| x.id.clone()) {
-                    facts.push(format!("ID {id}"));
+                    facts.push(tf!("ID {id}"));
                 }
                 if let Some(sz) = r.probe.as_ref().and_then(|x| x.size) {
-                    facts.push(format!("filesystem size {}", human(sz)));
+                    facts.push(tf!("filesystem size {}", human(sz)));
                 }
                 if let Some(g) = &r.guid {
-                    facts.push(format!("GUID {g}"));
+                    facts.push(tf!("GUID {g}"));
                 }
                 ui.label(RichText::new(facts.join(" · ")).small().color(p.weak));
                 for s in &r.stack {
@@ -290,12 +291,12 @@ pub fn map_view(ui: &mut egui::Ui, cache: &mut InfoCache, d: &Disk) -> Option<In
         let suspicious = !m.warnings.is_empty() || m.rows.iter().any(|r| !r.notes.is_empty()) || m.unallocated() > 1 << 30 || m.style == "none";
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            let b = theme::icon_button(icons::MAGNIFYING_GLASS, "Find lost partitions on this disk");
+            let b = theme::icon_button(icons::MAGNIFYING_GLASS, t!("Find lost partitions on this disk"));
             if ui.add(b).clicked() {
                 act = Some(InfoAction::FindLost);
             }
             if suspicious {
-                ui.label(RichText::new("Something looks missing or damaged: a scan only reads the disk.").small().color(p.weak));
+                ui.label(RichText::new(t!("Something looks missing or damaged: a scan only reads the disk.")).small().color(p.weak));
             }
         });
     });

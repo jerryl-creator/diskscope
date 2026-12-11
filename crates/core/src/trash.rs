@@ -16,8 +16,7 @@ impl Plan {
         self.problems.is_empty()
     }
     pub fn describe(&self) -> String {
-        let mut s = format!(
-            "Move to trash: {}\n{} in {} file(s). Recoverable from the trash.",
+        let mut s = crate::tf!("Move to trash: {}\n{} in {} file(s). Recoverable from the trash.",
             self.path.display(),
             crate::units::human(self.size),
             self.files
@@ -38,13 +37,13 @@ fn home() -> Option<PathBuf> {
 pub fn plan(path: &Path, size: u64, files: u64) -> Plan {
     let mut problems = Vec::new();
     if path.parent().is_none() || path.components().count() <= 1 {
-        problems.push("refusing to trash a filesystem root".into());
+        problems.push(crate::t!("refusing to trash a filesystem root").into());
     }
     if home().is_some_and(|h| h == path) {
-        problems.push("refusing to trash your home folder".into());
+        problems.push(crate::t!("refusing to trash your home folder").into());
     }
     if std::fs::symlink_metadata(path).is_err() {
-        problems.push("path no longer exists".into());
+        problems.push(crate::t!("path no longer exists").into());
     }
     Plan {
         path: path.to_path_buf(),

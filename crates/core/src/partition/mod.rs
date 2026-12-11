@@ -98,7 +98,7 @@ impl PartType {
         match (self.kind(), self) {
             (Some(k), _) => k.label.to_string(),
             (None, PartType::Gpt(b)) => guid_string(&b),
-            (None, PartType::Mbr(id)) => format!("type 0x{id:02X}"),
+            (None, PartType::Mbr(id)) => crate::tf!("type 0x{id:02X}"),
         }
     }
 }
@@ -249,7 +249,7 @@ impl Table {
         }
         crate::units::parse(s)
             .map(|b| Some(b / self.sector))
-            .ok_or_else(|| "size not understood (try 20G, 512M or max)".to_string())
+            .ok_or_else(|| crate::t!("size not understood (try 20G, 512M or max)").to_string())
     }
 
     /// Builds a Create op for free space `free` from a typed size.
@@ -264,10 +264,10 @@ impl Table {
 
     /// Builds a Grow op from a typed new total size.
     pub fn grow_op(&self, number: u32, size: &str) -> Result<Op, String> {
-        let e = self.entry(number).ok_or("no such partition")?;
+        let e = self.entry(number).ok_or(crate::t!("no such partition"))?;
         let end = match self.parse_sectors(size)? {
-            None => self.max_end(number).ok_or("no such partition")?,
-            Some(0) => return Err("size must be greater than zero".into()),
+            None => self.max_end(number).ok_or(crate::t!("no such partition"))?,
+            Some(0) => return Err(crate::t!("size must be greater than zero").into()),
             Some(s) => e.start + s - 1,
         };
         Ok(Op::Grow { number, end })
@@ -338,14 +338,14 @@ impl Target {
     pub fn image(path: &std::path::Path) -> std::io::Result<Target> {
         let meta = std::fs::metadata(path)?;
         if !meta.is_file() {
-            return Err(std::io::Error::other("not a regular file"));
+            return Err(std::io::Error::other(crate::t!("not a regular file")));
         }
         if meta.len() < 4 * MIB {
-            return Err(std::io::Error::other("image must be at least 4 MiB"));
+            return Err(std::io::Error::other(crate::t!("image must be at least 4 MiB")));
         }
         Ok(Target {
             path: path.display().to_string(),
-            label: format!("image {}", path.file_name().unwrap_or_default().to_string_lossy()),
+            label: crate::tf!("image {}", path.file_name().unwrap_or_default().to_string_lossy()),
             size: meta.len() / 512 * 512,
             sector: 512,
             disk: None,
@@ -384,34 +384,31 @@ impl Op {
     pub fn describe(&self, t: &Table) -> String {
         let size = |s: u64| human(s * t.sector);
         match self {
-            Op::NewTable(s) => format!("Create a new empty {} partition table (removes all partitions from the table)", s.label()),
-            Op::Create { start, sectors, kind, name } => format!(
-                "Create {} {} partition at sector {start}{}",
+            Op::NewTable(s) => crate::tf!("Create a new empty {} partition table (removes all partitions from the table)", s.label()),
+            Op::Create { start, sectors, kind, name } => crate::tf!("Create {} {} partition at sector {}",
                 size(*sectors),
                 kind.label,
-                if name.is_empty() { String::new() } else { format!(" named \"{name}\"") }
+                format!("{start}{}", if name.is_empty() { String::new() } else { crate::tf!(" named \"{name}\"") })
             ),
-            Op::Delete { number } => format!("Delete partition #{number}"),
+            Op::Delete { number } => crate::tf!("Delete partition #{number}"),
             Op::Grow { number, end } => {
                 let old = t.entry(*number).map_or(0, Entry::sectors);
                 let start = t.entry(*number).map_or(0, |e| e.start);
-                format!(
-                    "Grow partition #{number}: {} → {} (filesystem must be grown separately)",
+                crate::tf!("Grow partition #{number}: {} → {} (filesystem must be grown separately)",
                     size(old),
                     size(end - start + 1)
                 )
             }
-            Op::Rename { number, name } => format!("Rename partition #{number} to \"{name}\""),
-            Op::SetType { number, kind } => format!("Change type of partition #{number} to {}", kind.label),
+            Op::Rename { number, name } => crate::tf!("Rename partition #{number} to \"{name}\""),
+            Op::SetType { number, kind } => crate::tf!("Change type of partition #{number} to {}", kind.label),
             Op::SetBootable { number, on } => {
-                format!("{} boot flag on partition #{number}", if *on { "Set" } else { "Clear" })
+                crate::tf!("{} boot flag on partition #{number}", if *on { crate::t!("Set") } else { crate::t!("Clear") })
             }
-            Op::RebuildTable { style, .. } => format!("Write a new {} partition table to list the recovered partitions", style.label()),
-            Op::Recover { start, end, ptype, label, .. } => format!(
-                "Restore {} {} partition at sector {start} ({}, type {})",
+            Op::RebuildTable { style, .. } => crate::tf!("Write a new {} partition table to list the recovered partitions", style.label()),
+            Op::Recover { start, end, ptype, label, .. } => crate::tf!("Restore {} {} partition at sector {start} ({}, type {})",
                 size(end - start + 1),
                 label,
-                if start % t.align() == 0 { "aligned" } else { "kept at its original, unaligned position" },
+                if start % t.align() == 0 { "aligned" } else { crate::t!("kept at its original, unaligned position") },
                 ptype.label()
             ),
         }
@@ -422,20 +419,19 @@ impl Op {
 pub fn apply_op(t: &mut Table, op: &Op) -> Result<(), String> {
     if let Some(r) = &t.read_only
         && !matches!(op, Op::NewTable(_) | Op::RebuildTable { .. }) {
-            return Err(format!("this table is read-only: {r}"));
+            return Err(crate::tf!("this table is read-only: {r}"));
         }
     let need_table = || -> Result<Style, String> {
-        t.style.ok_or_else(|| "the disk has no partition table yet — create one first".to_string())
+        t.style.ok_or_else(|| crate::t!("the disk has no partition table yet — create one first").to_string())
     };
     match op {
         Op::NewTable(style) => {
             if t.style.is_none()
                 && let Some(r) = &t.read_only {
-                    return Err(format!("refusing to overwrite sector 0: {r}"));
+                    return Err(crate::tf!("refusing to overwrite sector 0: {r}"));
                 }
             if *style == Style::Mbr && t.total_sectors > u32::MAX as u64 + 1 {
-                return Err(format!(
-                    "MBR can only address {}; use GPT for this disk",
+                return Err(crate::tf!("MBR can only address {}; use GPT for this disk",
                     human((u32::MAX as u64 + 1) * t.sector)
                 ));
             }
@@ -443,7 +439,7 @@ pub fn apply_op(t: &mut Table, op: &Op) -> Result<(), String> {
         }
         Op::RebuildTable { style, disk_id } => {
             if *style == Style::Mbr && t.total_sectors > u32::MAX as u64 + 1 {
-                return Err("MBR cannot address this whole disk; use GPT".into());
+                return Err(crate::t!("MBR cannot address this whole disk; use GPT").into());
             }
             let mut n = Table::blank(Some(*style), t.sector, t.total_sectors);
             if disk_id.iter().any(|&b| b != 0) {
@@ -458,18 +454,18 @@ pub fn apply_op(t: &mut Table, op: &Op) -> Result<(), String> {
             let style = need_table()?;
             match (style, ptype) {
                 (Style::Gpt, PartType::Gpt(_)) | (Style::Mbr, PartType::Mbr(_)) => {}
-                _ => return Err(format!("{} type does not fit a {} table", ptype.label(), style.label())),
+                _ => return Err(crate::tf!("{} type does not fit a {} table", ptype.label(), style.label())),
             }
             if end < start || *start < t.first_usable || *end > t.last_usable {
-                return Err("the partition lies outside the usable area of the disk".into());
+                return Err(crate::t!("the partition lies outside the usable area of the disk").into());
             }
             if let Some(o) = t.entries.iter().find(|e| *start <= e.end && e.start <= *end) {
-                return Err(format!("it overlaps partition #{}", o.number));
+                return Err(crate::tf!("it overlaps partition #{}", o.number));
             }
             if style == Style::Mbr && name.chars().count() > 0 {
-                return Err("MBR partitions cannot have names".into());
+                return Err(crate::t!("MBR partitions cannot have names").into());
             }
-            let number = t.next_number().ok_or("no free partition slots (MBR allows 4)")?;
+            let number = t.next_number().ok_or(crate::t!("no free partition slots (MBR allows 4)"))?;
             t.entries.push(Entry {
                 number,
                 start: *start,
@@ -488,26 +484,26 @@ pub fn apply_op(t: &mut Table, op: &Op) -> Result<(), String> {
         Op::Create { start, sectors, kind, name } => {
             let style = need_table()?;
             let ptype = PartType::of(*kind, style)
-                .ok_or_else(|| format!("{} is not available on {}", kind.label, style.label()))?;
+                .ok_or_else(|| crate::tf!("{} is not available on {}", kind.label, style.label()))?;
             let a = t.align();
             if start % a != 0 {
-                return Err("start must be aligned to 1 MiB".into());
+                return Err(crate::t!("start must be aligned to 1 MiB").into());
             }
             if *sectors < a {
-                return Err("a partition must be at least 1 MiB".into());
+                return Err(crate::t!("a partition must be at least 1 MiB").into());
             }
             let end = start + sectors - 1;
             let fits = t.free().iter().any(|f| *start >= f.start && end <= f.end);
             if !fits {
-                return Err("the partition does not fit in free space".into());
+                return Err(crate::t!("the partition does not fit in free space").into());
             }
             if style == Style::Mbr && name.chars().count() > 0 {
-                return Err("MBR partitions cannot have names".into());
+                return Err(crate::t!("MBR partitions cannot have names").into());
             }
             if name.encode_utf16().count() > 36 {
-                return Err("name is longer than 36 characters".into());
+                return Err(crate::t!("name is longer than 36 characters").into());
             }
-            let number = t.next_number().ok_or("no free partition slots (MBR allows 4)")?;
+            let number = t.next_number().ok_or(crate::t!("no free partition slots (MBR allows 4)"))?;
             t.entries.push(Entry {
                 number,
                 start: *start,
@@ -525,21 +521,20 @@ pub fn apply_op(t: &mut Table, op: &Op) -> Result<(), String> {
                 .entries
                 .iter()
                 .position(|e| e.number == *number)
-                .ok_or("no such partition")?;
+                .ok_or(crate::t!("no such partition"))?;
             t.entries.remove(i);
         }
         Op::Grow { number, end } => {
-            let max = t.max_end(*number).ok_or("no such partition")?;
+            let max = t.max_end(*number).ok_or(crate::t!("no such partition"))?;
             let e = t.entry(*number).unwrap();
             if *end < e.end {
-                return Err("shrinking is not supported: it would cut off data at the end".into());
+                return Err(crate::t!("shrinking is not supported: it would cut off data at the end").into());
             }
             if *end == e.end {
-                return Err("the new size is the same as the current size".into());
+                return Err(crate::t!("the new size is the same as the current size").into());
             }
             if *end > max {
-                return Err(format!(
-                    "not enough free space after the partition (it can grow to {} at most)",
+                return Err(crate::tf!("not enough free space after the partition (it can grow to {} at most)",
                     human((max - e.start + 1) * t.sector)
                 ));
             }
@@ -547,10 +542,10 @@ pub fn apply_op(t: &mut Table, op: &Op) -> Result<(), String> {
         }
         Op::Rename { number, name } => {
             if need_table()? == Style::Mbr {
-                return Err("MBR partitions cannot have names".into());
+                return Err(crate::t!("MBR partitions cannot have names").into());
             }
             if name.encode_utf16().count() > 36 {
-                return Err("name is longer than 36 characters".into());
+                return Err(crate::t!("name is longer than 36 characters").into());
             }
             let e = t.entries.iter_mut().find(|e| e.number == *number).ok_or("no such partition")?;
             e.name = name.clone();
@@ -558,20 +553,20 @@ pub fn apply_op(t: &mut Table, op: &Op) -> Result<(), String> {
         Op::SetType { number, kind } => {
             let style = need_table()?;
             let ptype = PartType::of(*kind, style)
-                .ok_or_else(|| format!("{} is not available on {}", kind.label, style.label()))?;
+                .ok_or_else(|| crate::tf!("{} is not available on {}", kind.label, style.label()))?;
             let e = t.entries.iter_mut().find(|e| e.number == *number).ok_or("no such partition")?;
             e.ptype = ptype;
         }
         Op::SetBootable { number, on } => {
             if need_table()? != Style::Mbr {
-                return Err("the boot flag only exists on MBR disks".into());
+                return Err(crate::t!("the boot flag only exists on MBR disks").into());
             }
             for e in t.entries.iter_mut() {
                 // Only one active partition on MBR.
                 e.bootable = *on && e.number == *number;
             }
             if t.entry(*number).is_none() {
-                return Err("no such partition".into());
+                return Err(crate::t!("no such partition").into());
             }
         }
     }
@@ -638,7 +633,7 @@ impl Editor {
     pub fn plan(&self) -> WritePlan {
         let mut blockers = safety::blockers(&self.target);
         if self.ops.is_empty() {
-            blockers.push("there are no changes to write".into());
+            blockers.push(crate::t!("there are no changes to write").into());
         }
         WritePlan {
             target: self.target.clone(),
@@ -669,21 +664,20 @@ impl WritePlan {
     }
 
     pub fn describe(&self) -> String {
-        let mut s = format!("Dry run for {} ({}).\n", self.target.label, self.target.path);
+        let mut s = crate::tf!("Dry run for {} ({}).\n", self.target.label, self.target.path);
         for (i, c) in self.changes.iter().enumerate() {
             s.push_str(&format!("  {}. {c}\n", i + 1));
         }
-        s.push_str("Resulting table:\n");
+        s.push_str(crate::t!("Resulting table:\n"));
         if self.after.entries.is_empty() {
-            s.push_str("  (no partitions)\n");
+            s.push_str(crate::t!("  (no partitions)\n"));
         }
         let mut sorted = self.after.entries.clone();
         sorted.sort_by_key(|e| e.start);
         for e in &sorted {
             s.push_str(&format!("  {}\n", self.after.describe_entry(e)));
         }
-        s.push_str(&format!(
-            "The current table area is backed up to {} before writing.",
+        s.push_str(&crate::tf!("The current table area is backed up to {} before writing.",
             self.backup_dir.display()
         ));
         for b in &self.blockers {

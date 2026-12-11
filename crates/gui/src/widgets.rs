@@ -1,5 +1,6 @@
 //! Custom painted widgets: the disk-layout bar and the capacity ring.
 
+use diskscope_core::{t, tf};
 use crate::theme::{self, pal};
 use diskscope_core::drives::Disk;
 use diskscope_core::partition::Table;
@@ -39,9 +40,9 @@ pub fn segs_from_disk(d: &Disk) -> Vec<Seg> {
                 tip: format!(
                     "{}\n{} · {}{}",
                     p.name,
-                    if fs.is_empty() { "unknown filesystem" } else { &fs },
+                    if fs.is_empty() { t!("unknown filesystem") } else { &fs },
                     human(p.size),
-                    if mount.is_empty() { String::new() } else { format!("\nmounted at {mount}") }
+                    if mount.is_empty() { String::new() } else { tf!("\nmounted at {mount}") }
                 ),
                 mark: Mark::None,
             }
@@ -70,11 +71,9 @@ pub fn segs_from_table(t: &Table, original: &Table) -> Vec<Seg> {
                 len: e.sectors() * ss,
                 color: Some(theme::part_color(&label)),
                 label: format!("#{}", e.number),
-                tip: format!(
-                    "#{} {}{}\n{} · sectors {}–{}",
+                tip: tf!("#{} {}\n{} · sectors {}–{}",
                     e.number,
-                    label,
-                    if e.name.is_empty() { String::new() } else { format!(" \"{}\"", e.name) },
+                    format!("{label}{}", if e.name.is_empty() { String::new() } else { format!(" \"{}\"", e.name) }),
                     human(e.sectors() * ss),
                     e.start,
                     e.end
@@ -89,7 +88,7 @@ pub fn segs_from_table(t: &Table, original: &Table) -> Vec<Seg> {
         len: f.sectors() * ss,
         color: None,
         label: String::new(),
-        tip: format!("Free space · {}", human(f.sectors() * ss)),
+        tip: tf!("Free space · {}", human(f.sectors() * ss)),
         mark: Mark::None,
     }));
     segs.sort_by_key(|s| s.start);
@@ -106,7 +105,7 @@ pub fn fill_gaps(segs: &mut Vec<Seg>, total: u64, min: u64) {
         len: b - a,
         color: None,
         label: String::new(),
-        tip: format!("Free space · {}", human(b - a)),
+        tip: tf!("Free space · {}", human(b - a)),
         mark: Mark::None,
     };
     for s in segs.drain(..) {

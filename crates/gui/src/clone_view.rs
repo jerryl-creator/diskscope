@@ -2,6 +2,7 @@
 //! drive. Three questions, then the copy: which drive, onto which drive,
 //! check the plan and type the new drive's model to confirm.
 
+use diskscope_core::{t, tf};
 use crate::guide::{dots, option, question};
 use crate::icons;
 use crate::theme::{self, GREEN, RED, YELLOW, pal};
@@ -50,11 +51,11 @@ fn disk_desc(d: &Disk) -> String {
     let mut s = format!("{} · {} · {}", d.kind(), human(d.size), d.bus.label());
     let n = d.partitions.len();
     if n > 0 {
-        s.push_str(&format!(" · {n} partition{}", if n == 1 { "" } else { "s" }));
+        s.push_str(&tf!(" · {n} partition{}", if n == 1 { "" } else { "s" }));
     }
     let used: u64 = d.partitions.iter().filter_map(|p| Some(p.fs_total?.saturating_sub(p.fs_free?))).sum();
     if used > 0 {
-        s.push_str(&format!(" · {} used", human(used)));
+        s.push_str(&tf!(" · {} used", human(used)));
     }
     s
 }
@@ -92,7 +93,7 @@ impl CloneUi {
         // Back / step line, as on the guided start.
         let step = if self.source.is_none() { 0 } else if self.dest.is_none() { 1 } else { 2 };
         ui.horizontal(|ui| {
-            if step > 0 && ui.add(theme::icon_button(icons::ARROW_LEFT, "Back")).clicked() {
+            if step > 0 && ui.add(theme::icon_button(icons::ARROW_LEFT, t!("Back"))).clicked() {
                 if step == 2 {
                     self.dest = None;
                     self.plan = None;
@@ -103,7 +104,7 @@ impl CloneUi {
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(RichText::new(format!("Step {} of 3", step + 1)).color(p.weak));
+                ui.label(RichText::new(tf!("Step {} of 3", step + 1)).color(p.weak));
             });
         });
         let w = ui.available_width().min(680.0);
@@ -124,16 +125,16 @@ impl CloneUi {
 
     fn pick_source(&mut self, ui: &mut egui::Ui, disks: &[Disk], health: &HashMap<String, Result<Health, String>>) {
         let p = pal(ui);
-        question(ui, "Which drive should be copied?", "It is only read. Unreadable spots are retried, then skipped and reported.");
+        question(ui, t!("Which drive should be copied?"), t!("It is only read. Unreadable spots are retried, then skipped and reported."));
         for d in disks {
             let mut desc = disk_desc(d);
             let warn = match status(health, &d.name) {
-                Some(Status::Failing) => Some("Reports that it is failing: copy it soon."),
-                Some(Status::Warning) => Some("Reports a health warning."),
+                Some(Status::Failing) => Some(t!("Reports that it is failing: copy it soon.")),
+                Some(Status::Warning) => Some(t!("Reports a health warning.")),
                 _ => None,
             };
             if d.is_system {
-                desc = "Running the operating system now, so it keeps changing. To copy it, start the computer from a live USB (copying the running system is planned).".into();
+                desc = t!("Running the operating system now, so it keeps changing. To copy it, start the computer from a live USB (copying the running system is planned).").into();
                 ui.add_enabled_ui(false, |ui| option(ui, icons::LOCK_SIMPLE, p.weak, &title_for(d), &desc, None));
             } else if option(ui, icon_for(d), p.accent, &title_for(d), &desc, warn).clicked() {
                 self.source = Some(Src::Disk(d.name.clone()));
@@ -143,11 +144,11 @@ impl CloneUi {
         // Restore an image made with Image disk.
         egui::Frame::new().fill(p.card).corner_radius(16).stroke(egui::Stroke::new(1.0, p.border.gamma_multiply(0.6))).inner_margin(egui::Margin::symmetric(16, 12)).show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new(format!("{}  Or an image file", icons::FILE)).strong().color(p.text));
-            ui.label(RichText::new("Puts a copy made with Image disk back onto a drive.").small().color(p.weak));
+            ui.label(RichText::new(tf!("{}  Or an image file", icons::FILE)).strong().color(p.text));
+            ui.label(RichText::new(t!("Puts a copy made with Image disk back onto a drive.")).small().color(p.weak));
             ui.horizontal(|ui| {
-                let r = ui.add(egui::TextEdit::singleline(&mut self.image_text).hint_text("path to a .img file").desired_width(ui.available_width() - 70.0));
-                let go = ui.button("Use").clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
+                let r = ui.add(egui::TextEdit::singleline(&mut self.image_text).hint_text(t!("path to a .img file")).desired_width(ui.available_width() - 70.0));
+                let go = ui.button(t!("Use")).clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
                 if go {
                     let path = PathBuf::from(self.image_text.trim());
                     match Side::image(&path) {
@@ -178,9 +179,9 @@ impl CloneUi {
             self.source = None;
             return;
         };
-        question(ui, "Copy it onto which drive?", "Everything on that drive is replaced.");
+        question(ui, t!("Copy it onto which drive?"), t!("Everything on that drive is replaced."));
         ui.vertical_centered(|ui| {
-            ui.label(RichText::new(format!("{}  Copying {}", icons::COPY, src.label)).color(p.weak));
+            ui.label(RichText::new(tf!("{}  Copying {}", icons::COPY, src.label)).color(p.weak));
         });
         ui.add_space(10.0);
         let mut any = false;
@@ -191,19 +192,19 @@ impl CloneUi {
             any = true;
             let title = title_for(d);
             if d.is_system {
-                ui.add_enabled_ui(false, |ui| option(ui, icons::LOCK_SIMPLE, p.weak, &title, "Holds the running operating system: never a target.", None));
+                ui.add_enabled_ui(false, |ui| option(ui, icons::LOCK_SIMPLE, p.weak, &title, t!("Holds the running operating system: never a target."), None));
             } else if d.logical_sector.max(512) as u64 != src.sector {
-                let why = format!("Uses {}-byte sectors, the source {}: partitions would land in the wrong place.", d.logical_sector, src.sector);
+                let why = tf!("Uses {}-byte sectors, the source {}: partitions would land in the wrong place.", d.logical_sector, src.sector);
                 ui.add_enabled_ui(false, |ui| option(ui, icon_for(d), p.weak, &title, &why, None));
             } else {
                 let mut desc = disk_desc(d);
                 if d.size < src.size {
-                    desc.push_str(&format!(" · smaller than the source ({}): fits only if its partitions end in time", human(src.size)));
+                    desc.push_str(&tf!(" · smaller than the source ({}): fits only if its partitions end in time", human(src.size)));
                 }
                 let warn = match status(health, &d.name) {
-                    Some(Status::Failing) => Some("Reports that it is failing."),
-                    Some(Status::Warning) => Some("Reports a health warning."),
-                    _ if !d.partitions.is_empty() => Some("Has partitions: they will be erased."),
+                    Some(Status::Failing) => Some(t!("Reports that it is failing.")),
+                    Some(Status::Warning) => Some(t!("Reports a health warning.")),
+                    _ if !d.partitions.is_empty() => Some(t!("Has partitions: they will be erased.")),
                     _ => None,
                 };
                 if option(ui, icon_for(d), RED, &title, &desc, warn).clicked() {
@@ -214,7 +215,7 @@ impl CloneUi {
             ui.add_space(8.0);
         }
         if !any {
-            theme::note(ui, YELLOW, icons::USB, "Connect the new drive", "No other drive is connected. Plug in the drive to copy onto; it shows up here.");
+            theme::note(ui, YELLOW, icons::USB, t!("Connect the new drive"), t!("No other drive is connected. Plug in the drive to copy onto; it shows up here."));
         }
     }
 
@@ -252,7 +253,7 @@ impl CloneUi {
             self.planning = Some((key.clone(), rx));
         }
 
-        question(ui, "Check the plan", "Read it once. Nothing is written until you confirm below.");
+        question(ui, t!("Check the plan"), t!("Read it once. Nothing is written until you confirm below."));
         ui.horizontal(|ui| {
             ui.add_space(((ui.available_width() - 520.0) / 2.0).max(0.0));
             theme::pill(ui, &format!("{}  {}", icons::HARD_DRIVE, src.label), p.accent);
@@ -263,13 +264,13 @@ impl CloneUi {
         let Some(plan) = self.plan.as_ref().filter(|(k, _)| *k == key).map(|(_, pl)| pl.clone()) else {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label(RichText::new("Reading the partition table and how much space each partition uses…").color(p.weak));
+                ui.label(RichText::new(t!("Reading the partition table and how much space each partition uses…")).color(p.weak));
             });
             return;
         };
         theme::plan(ui, &plan.describe());
         ui.horizontal(|ui| {
-            if ui.add(theme::icon_button(icons::ARROW_CLOCKWISE, "Check again")).on_hover_text("Read both drives again (after plugging, unmounting or closing something)").clicked() {
+            if ui.add(theme::icon_button(icons::ARROW_CLOCKWISE, t!("Check again"))).on_hover_text(t!("Read both drives again (after plugging, unmounting or closing something)")).clicked() {
                 self.plan = None;
             }
             if !plan.ok() {
@@ -278,13 +279,13 @@ impl CloneUi {
         });
         ui.add_space(8.0);
         let mut g = grow;
-        ui.checkbox(&mut g, "Grow the last partition to fill the new drive (when it is safe to)");
+        ui.checkbox(&mut g, t!("Grow the last partition to fill the new drive (when it is safe to)"));
         if g != grow {
             self.grow = Some(g);
         }
         if !plan.after.is_empty() {
             ui.add_space(8.0);
-            theme::callout(ui, p.accent, icons::INFO, "Afterwards", &plan.after.iter().map(|a| format!("• {a}")).collect::<Vec<_>>().join("\n"), |_| {});
+            theme::callout(ui, p.accent, icons::INFO, t!("Afterwards"), &plan.after.iter().map(|a| format!("• {a}")).collect::<Vec<_>>().join("\n"), |_| {});
         }
         if !plan.ok() {
             return;
@@ -299,14 +300,14 @@ impl CloneUi {
             .inner_margin(egui::Margin::same(14))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.label(RichText::new(format!("{}  Everything on {model} will be replaced", icons::WARNING)).strong().color(theme::ink(&p, RED)));
-                ui.label(RichText::new("Type its name to confirm:").color(p.text));
+                ui.label(RichText::new(tf!("{}  Everything on {model} will be replaced", icons::WARNING)).strong().color(theme::ink(&p, RED)));
+                ui.label(RichText::new(t!("Type its name to confirm:")).color(p.text));
                 ui.label(RichText::new(&model).monospace().color(p.text));
-                let id = ui.label(RichText::new("Confirmation").small().color(p.weak)).id;
+                let id = ui.label(RichText::new(t!("Confirmation")).small().color(p.weak)).id;
                 ui.add(egui::TextEdit::singleline(&mut self.confirm).hint_text(&model).desired_width(f32::INFINITY)).labelled_by(id);
                 ui.add_space(6.0);
-                let b = egui::Button::new(RichText::new(format!("{}  Erase {model} and copy", icons::COPY)).strong().color(egui::Color32::WHITE)).fill(RED);
-                if ui.add_enabled(typed_ok, b).on_disabled_hover_text("Type the new drive's name above first").clicked() {
+                let b = egui::Button::new(RichText::new(tf!("{}  Erase {model} and copy", icons::COPY)).strong().color(egui::Color32::WHITE)).fill(RED);
+                if ui.add_enabled(typed_ok, b).on_disabled_hover_text(t!("Type the new drive's name above first")).clicked() {
                     self.job = Some(cloning::start(plan.clone()));
                     self.confirm.clear();
                 }
@@ -327,55 +328,54 @@ impl CloneUi {
                     return;
                 }
                 ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
-                question(ui, "Copying", &format!("{src}  {}  {dst}", icons::ARROW_RIGHT));
+                question(ui, t!("Copying"), &format!("{src}  {}  {dst}", icons::ARROW_RIGHT));
                 ui.label(RichText::new(j.phase()).strong().color(p.text));
                 ui.add_space(4.0);
                 let copied = j.copied.load(Relaxed);
                 let secs = j.elapsed().as_secs();
-                let copy_line = format!(
-                    "{} of {} · {}/s{}",
+                let copy_line = tf!("{} of {} · {}/s{}",
                     human(copied),
                     human(plan.copy_bytes),
                     human((copied as f64 / j.elapsed().as_secs_f64().max(0.1)) as u64),
                     time_left(copied, plan.copy_bytes, secs).map(|t| format!(" · {t}")).unwrap_or_default()
                 );
-                ui.label(RichText::new("Copy").color(p.weak));
+                ui.label(RichText::new(t!("Copy")).color(p.weak));
                 ui.add(egui::ProgressBar::new(j.copy_fraction() as f32).fill(p.accent).corner_radius(6));
                 ui.label(RichText::new(copy_line).small().color(p.weak));
                 ui.add_space(8.0);
-                ui.label(RichText::new("Check (read back from the new drive)").color(p.weak));
+                ui.label(RichText::new(t!("Check (read back from the new drive)")).color(p.weak));
                 let vt = j.verify_total.load(Relaxed);
                 let vd = j.verified.load(Relaxed);
                 if j.phase_index() >= 6 && vt > 0 {
                     let (since, base) = *self.verify_since.get_or_insert((Instant::now(), vd));
                     ui.add(egui::ProgressBar::new(j.verify_fraction() as f32).fill(GREEN).corner_radius(6));
                     let left = time_left(vd - base, vt - base, since.elapsed().as_secs()).unwrap_or_default();
-                    ui.label(RichText::new(format!("{} of {} {left}", human(vd), human(vt))).small().color(p.weak));
+                    ui.label(RichText::new(tf!("{} of {} {left}", human(vd), human(vt))).small().color(p.weak));
                 } else {
                     ui.add(egui::ProgressBar::new(0.0).corner_radius(6));
-                    ui.label(RichText::new("waiting for the copy").small().color(p.weak));
+                    ui.label(RichText::new(t!("waiting for the copy")).small().color(p.weak));
                 }
                 ui.add_space(8.0);
                 let errs = j.read_errors.load(Relaxed);
                 if errs == 0 {
-                    theme::note(ui, GREEN, icons::SHIELD_CHECK, "No unreadable spots so far", "");
+                    theme::note(ui, GREEN, icons::SHIELD_CHECK, t!("No unreadable spots so far"), "");
                 } else {
                     theme::note(
                         ui,
                         YELLOW,
                         icons::WARNING,
-                        &format!("{errs} read error(s) so far"),
-                        "The copy keeps going and comes back to them: first per sector, then once more. What stays unreadable is written as zeros and listed at the end.",
+                        &tf!("{errs} read error(s) so far"),
+                        t!("The copy keeps going and comes back to them: first per sector, then once more. What stays unreadable is written as zeros and listed at the end."),
                     );
                 }
                 ui.add_space(8.0);
-                theme::note(ui, p.accent, icons::INFO, "Keep both drives connected", "Unplugging either one ends the copy. Stopping is safe: the new drive is then left empty (no partition table).");
+                theme::note(ui, p.accent, icons::INFO, t!("Keep both drives connected"), t!("Unplugging either one ends the copy. Stopping is safe: the new drive is then left empty (no partition table)."));
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     if j.stopping() {
                         ui.spinner();
-                        ui.label(RichText::new("Stopping…").color(p.weak));
-                    } else if ui.add(theme::icon_button(icons::STOP, "Stop")).clicked() {
+                        ui.label(RichText::new(t!("Stopping…")).color(p.weak));
+                    } else if ui.add(theme::icon_button(icons::STOP, t!("Stop"))).clicked() {
                         j.stop();
                     }
                 });
@@ -387,24 +387,23 @@ impl CloneUi {
         let p = pal(ui);
         let plan = &j.plan;
         let took = j.elapsed().as_secs();
-        let took = if took >= 120 { format!("{} min", took.div_ceil(60)) } else { format!("{took} s") };
+        let took = if took >= 120 { tf!("{} min", took.div_ceil(60)) } else { format!("{took} s") };
         match out {
             Outcome::Done { bad, reload } => {
                 if bad.is_empty() {
-                    theme::callout(ui, GREEN, icons::SHIELD_CHECK, "The copy is complete and checked", &format!("{} copied onto {} in {took}, and read back without a difference.", human(plan.copy_bytes), plan.dest.label), |_| {});
+                    theme::callout(ui, GREEN, icons::SHIELD_CHECK, t!("The copy is complete and checked"), &tf!("{} copied onto {} in {took}, and read back without a difference.", human(plan.copy_bytes), plan.dest.label), |_| {});
                 } else {
                     let total: u64 = bad.iter().map(|b| b.len).sum();
-                    let mut list: Vec<String> = bad.iter().take(12).map(|b| format!("• {} at {} ({})", human(b.len), human(b.start), b.place)).collect();
+                    let mut list: Vec<String> = bad.iter().take(12).map(|b| tf!("• {} at {} ({})", human(b.len), human(b.start), b.place)).collect();
                     if bad.len() > 12 {
-                        list.push(format!("• and {} more", bad.len() - 12));
+                        list.push(tf!("• and {} more", bad.len() - 12));
                     }
                     theme::callout(
                         ui,
                         YELLOW,
                         icons::WARNING,
-                        &format!("Copied, but {} could not be read", human(total)),
-                        &format!(
-                            "Those spots are zeros on the new drive. Files that used them are damaged there; the rest is fine. Check the filesystem before using the new drive (Windows: chkdsk /f; Linux: fsck).\n{}",
+                        &tf!("Copied, but {} could not be read", human(total)),
+                        &tf!("Those spots are zeros on the new drive. Files that used them are damaged there; the rest is fine. Check the filesystem before using the new drive (Windows: chkdsk /f; Linux: fsck).\n{}",
                             list.join("\n")
                         ),
                         |_| {},
@@ -412,18 +411,18 @@ impl CloneUi {
                 }
                 if let Some(Err(e)) = reload {
                     ui.add_space(8.0);
-                    theme::note(ui, YELLOW, icons::ARROW_CLOCKWISE, "The new partitions show up after a restart", &e);
+                    theme::note(ui, YELLOW, icons::ARROW_CLOCKWISE, t!("The new partitions show up after a restart"), &e);
                 }
                 if !plan.after.is_empty() {
                     ui.add_space(8.0);
-                    theme::callout(ui, p.accent, icons::INFO, "What to do now", &plan.after.iter().map(|a| format!("• {a}")).collect::<Vec<_>>().join("\n"), |_| {});
+                    theme::callout(ui, p.accent, icons::INFO, t!("What to do now"), &plan.after.iter().map(|a| format!("• {a}")).collect::<Vec<_>>().join("\n"), |_| {});
                 }
             }
-            Outcome::Stopped { state } => theme::callout(ui, YELLOW, icons::STOP, "Stopped", &state, |_| {}),
-            Outcome::Failed { error, state } => theme::callout(ui, RED, icons::X_CIRCLE, "The copy failed", &format!("{error}\n{state}"), |_| {}),
+            Outcome::Stopped { state } => theme::callout(ui, YELLOW, icons::STOP, t!("Stopped"), &state, |_| {}),
+            Outcome::Failed { error, state } => theme::callout(ui, RED, icons::X_CIRCLE, t!("The copy failed"), &format!("{error}\n{state}"), |_| {}),
         }
         ui.add_space(12.0);
-        if ui.button(format!("{}  Copy another drive", icons::COPY)).clicked() {
+        if ui.button(tf!("{}  Copy another drive", icons::COPY)).clicked() {
             self.reset();
         }
     }

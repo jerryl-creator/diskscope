@@ -31,6 +31,8 @@ pub struct Settings {
     pub recover_dest: Option<String>,
     /// "guide": open on "What would you like to do?"; "tools": the full app.
     pub start: Option<String>,
+    /// "en", "zh-Hans", "zh-Hant" or "ms"; none: the system's language.
+    pub language: Option<String>,
 }
 
 /// The user's config folder, also when running as administrator.
@@ -60,6 +62,7 @@ impl Settings {
                     "zoom" => s.zoom = Some(v),
                     "recover_dest" if !v.is_empty() => s.recover_dest = Some(v),
                     "start" => s.start = Some(v),
+                    "language" => s.language = Some(v),
                     _ => {}
                 }
             }
@@ -75,11 +78,11 @@ impl Settings {
         let Some(dir) = dir() else { return };
         let mut out = String::new();
         if let Some(t) = self.theme {
-            out.push_str(&format!("theme={}\n", t.label()));
+            out.push_str(&format!("theme={}\n", t.name()));
         }
         for (k, t) in [("theme_dark", self.theme_dark), ("theme_light", self.theme_light)] {
             if let Some(t) = t {
-                out.push_str(&format!("{k}={}\n", t.label()));
+                out.push_str(&format!("{k}={}\n", t.name()));
             }
         }
         if let Some(m) = &self.usage_mode {
@@ -92,6 +95,7 @@ impl Settings {
             ("follow_system", &self.follow_system),
             ("accent", &self.accent),
             ("zoom", &self.zoom),
+            ("language", &self.language),
         ] {
             if let Some(v) = v {
                 out.push_str(&format!("{k}={v}\n"));

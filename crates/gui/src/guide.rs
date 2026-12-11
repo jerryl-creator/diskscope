@@ -3,6 +3,7 @@
 //! page (Recover files, Health or Usage) with the choice already made;
 //! "All tools" leaves for the full app at any point.
 
+use diskscope_core::{t, tf};
 use crate::icons;
 use crate::theme::{self, GREEN, YELLOW, pal};
 use diskscope_core::drives::{Bus, Disk};
@@ -49,7 +50,7 @@ impl Guide {
         // Top bar: Back (or the name) on the left, All tools on the right.
         ui.horizontal(|ui| {
             if self.goal.is_some() {
-                if ui.add(theme::icon_button(icons::ARROW_LEFT, "Back")).clicked() {
+                if ui.add(theme::icon_button(icons::ARROW_LEFT, t!("Back"))).clicked() {
                     self.goal = None;
                 }
             } else {
@@ -57,11 +58,11 @@ impl Guide {
                 ui.label(RichText::new("diskscope").size(19.0).strong().color(p.text));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(theme::icon_button(icons::SIDEBAR_SIMPLE, "All tools")).on_hover_text("The full app, with every tool").clicked() {
+                if ui.add(theme::icon_button(icons::SIDEBAR_SIMPLE, t!("All tools"))).on_hover_text(t!("The full app, with every tool")).clicked() {
                     out = Some(Out::AllTools);
                 }
                 if self.goal.is_some() {
-                    ui.label(RichText::new("Step 2 of 2").color(p.weak));
+                    ui.label(RichText::new(t!("Step 2 of 2")).color(p.weak));
                 }
             });
         });
@@ -94,11 +95,11 @@ impl Guide {
 
     fn home(&mut self, ui: &mut egui::Ui, show_at_start: &mut bool) -> Option<Out> {
         let p = pal(ui);
-        question(ui, "What would you like to do?", "Nothing is changed on your drives until you say so.");
+        question(ui, t!("What would you like to do?"), t!("Nothing is changed on your drives until you say so."));
         let goals = [
-            (Goal::Recover, icons::TRASH, p.accent, "Get deleted files back", "Photos, documents, a formatted card or USB stick."),
-            (Goal::Health, icons::HEARTBEAT, GREEN, "Check a drive's health", "Is it safe to trust? What does it report about itself?"),
-            (Goal::Space, icons::CHART_PIE_SLICE, VIOLET, "Free up space", "See what fills a drive, biggest first."),
+            (Goal::Recover, icons::TRASH, p.accent, t!("Get deleted files back"), t!("Photos, documents, a formatted card or USB stick.")),
+            (Goal::Health, icons::HEARTBEAT, GREEN, t!("Check a drive's health"), t!("Is it safe to trust? What does it report about itself?")),
+            (Goal::Space, icons::CHART_PIE_SLICE, VIOLET, t!("Free up space"), t!("See what fills a drive, biggest first.")),
         ];
         for (g, icon, c, title, desc) in goals {
             if option(ui, icon, c, title, desc, None).clicked() {
@@ -106,12 +107,12 @@ impl Guide {
             }
             ui.add_space(10.0);
         }
-        if option(ui, icons::COPY, YELLOW, "Move to a new drive", "Copy a whole drive onto another one, e.g. before the old one fails.", None).clicked() {
+        if option(ui, icons::COPY, YELLOW, t!("Move to a new drive"), t!("Copy a whole drive onto another one, e.g. before the old one fails."), None).clicked() {
             return Some(Out::Clone);
         }
         ui.add_space(16.0);
         ui.vertical_centered(|ui| {
-            ui.checkbox(show_at_start, RichText::new("Show this screen when diskscope opens").color(p.weak));
+            ui.checkbox(show_at_start, RichText::new(t!("Show this screen when diskscope opens")).color(p.weak));
         });
         None
     }
@@ -119,17 +120,17 @@ impl Guide {
 
 fn recover(ui: &mut egui::Ui, disks: &[Disk], sources: &[Source]) -> Option<Out> {
     let p = pal(ui);
-    question(ui, "Where were the files?", "Pick the drive, card or USB stick they were on. It is only read.");
+    question(ui, t!("Where were the files?"), t!("Pick the drive, card or USB stick they were on. It is only read."));
     let mut out = None;
     if sources.is_empty() {
-        theme::note(ui, YELLOW, icons::WARNING, "No drives to read", "No NTFS, FAT or exFAT volume or readable disk was found. Reading whole disks may need admin.");
+        theme::note(ui, YELLOW, icons::WARNING, t!("No drives to read"), t!("No NTFS, FAT or exFAT volume or readable disk was found. Reading whole disks may need admin."));
     }
     for s in sources {
         let disk = s.disk.as_ref().and_then(|n| disks.iter().find(|d| &d.name == n));
         let usb = disk.is_some_and(|d| d.bus == Bus::Usb || d.removable);
         let icon = if s.disk.is_none() { icons::FILE } else if usb { icons::USB } else { icons::HARD_DRIVE };
-        let desc = if s.raw { "No readable file list here: search it by content (slower; names are lost)." } else { "Read its file list: deleted files with their names, in seconds." };
-        let warn = s.ssd.then_some("SSD: deleted files are often already erased.");
+        let desc = if s.raw { t!("No readable file list here: search it by content (slower; names are lost).") } else { t!("Read its file list: deleted files with their names, in seconds.") };
+        let warn = s.ssd.then_some(t!("SSD: deleted files are often already erased."));
         if option(ui, icon, if usb { p.accent } else { p.weak }, &s.label, desc, warn).clicked() {
             out = Some(Out::Recover(s.clone()));
         }
@@ -140,14 +141,14 @@ fn recover(ui: &mut egui::Ui, disks: &[Disk], sources: &[Source]) -> Option<Out>
 
 fn health(ui: &mut egui::Ui, disks: &[Disk]) -> Option<Out> {
     let p = pal(ui);
-    question(ui, "Which drive?", "Health is read from the drive itself. Nothing is written.");
+    question(ui, t!("Which drive?"), t!("Health is read from the drive itself. Nothing is written."));
     let mut out = None;
     for (i, d) in disks.iter().enumerate() {
         let usb = d.bus == Bus::Usb || d.removable;
         let icon = if usb { icons::USB } else { icons::HARD_DRIVE };
         let mut desc = format!("{} · {} · {}", d.kind(), human(d.size), d.bus.label());
         if d.is_system {
-            desc.push_str(" · this computer's system drive");
+            desc.push_str(t!(" · this computer's system drive"));
         }
         let title = if d.model.trim().is_empty() { d.name.clone() } else { d.model.clone() };
         if option(ui, icon, if usb { p.accent } else { p.weak }, &title, &desc, None).clicked() {
@@ -160,9 +161,9 @@ fn health(ui: &mut egui::Ui, disks: &[Disk]) -> Option<Out> {
 
 fn space(ui: &mut egui::Ui, disks: &[Disk], home: PathBuf) -> Option<Out> {
     let p = pal(ui);
-    question(ui, "Where should we look?", "Your own files, or a whole drive. Scanning only reads.");
+    question(ui, t!("Where should we look?"), t!("Your own files, or a whole drive. Scanning only reads."));
     let mut out = None;
-    if option(ui, icons::HOUSE, p.accent, "Your files", &home.display().to_string(), None).clicked() {
+    if option(ui, icons::HOUSE, p.accent, t!("Your files"), &home.display().to_string(), None).clicked() {
         out = Some(Out::Space(home.clone()));
     }
     ui.add_space(8.0);
@@ -171,7 +172,7 @@ fn space(ui: &mut egui::Ui, disks: &[Disk], home: PathBuf) -> Option<Out> {
         if t < 1 << 30 {
             continue; // boot and recovery partitions
         }
-        let desc = format!("{} free of {}", human(f), human(t));
+        let desc = tf!("{} free of {}", human(f), human(t));
         let used = 1.0 - f as f32 / t as f32;
         let c = if used > 0.9 { YELLOW } else { p.weak };
         if option(ui, icons::HARD_DRIVE, c, m, &desc, None).clicked() {

@@ -46,12 +46,12 @@ impl Cell {
 
     pub fn label(self) -> &'static str {
         match self {
-            Cell::Unread => "not read",
-            Cell::Fast => "≤10 ms",
-            Cell::Ok => "≤50 ms",
-            Cell::Slow => "≤200 ms",
-            Cell::VerySlow => ">200 ms",
-            Cell::Error => "read error",
+            Cell::Unread => crate::t!("not read"),
+            Cell::Fast => crate::t!("≤10 ms"),
+            Cell::Ok => crate::t!("≤50 ms"),
+            Cell::Slow => crate::t!("≤200 ms"),
+            Cell::VerySlow => crate::t!(">200 ms"),
+            Cell::Error => crate::t!("read error"),
         }
     }
 }
@@ -150,7 +150,7 @@ pub fn start(disk: &Disk) -> Arc<Scan> {
     std::thread::spawn(move || {
         if let Err(e) = run(&path, &s) {
             *s.error.lock().unwrap() = Some(if e.kind() == io::ErrorKind::PermissionDenied {
-                format!("{e} ({})", crate::ELEVATE_HINT)
+                format!("{e} ({})", crate::elevate_hint())
             } else {
                 e.to_string()
             });

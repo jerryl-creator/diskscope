@@ -208,14 +208,14 @@ pub fn alerts(samples: &[Sample]) -> Vec<Alert> {
             .and_then(|s| s.counter(name))
             .map_or(0, |w| now.saturating_sub(w));
         let level = if medium && (now - then >= 10 || recent > 0) { Status::Failing } else { Status::Warning };
-        let mut text = format!("{name} rose from {then} to {now} since {}", day(first.t));
+        let mut text = crate::tf!("{name} rose from {then} to {now} since {}", day(first.t), name = crate::i18n::tr_any(name));
         if recent > 0 {
-            text.push_str(&format!(" (+{recent} in the last 7 days)"));
+            text.push_str(&crate::tf!(" (+{recent} in the last 7 days)"));
         }
         text.push_str(match name {
-            "UDMA CRC errors" => ": usually a loose or bad cable, not the drive. Reseat or replace the SATA cable.",
-            "Error log entries" => ": the drive logged errors; watch whether other counters follow.",
-            _ => ": the drive is losing sectors. Back up now and plan to replace it.",
+            "UDMA CRC errors" => crate::t!(": usually a loose or bad cable, not the drive. Reseat or replace the SATA cable."),
+            "Error log entries" => crate::t!(": the drive logged errors; watch whether other counters follow."),
+            _ => crate::t!(": the drive is losing sectors. Back up now and plan to replace it."),
         });
         out.push(Alert { level, text, topic: name.to_string() });
     }
@@ -225,7 +225,7 @@ pub fn alerts(samples: &[Sample]) -> Vec<Alert> {
         out.push(Alert {
             topic: "spare".into(),
             level: if b < 20 { Status::Failing } else { Status::Warning },
-            text: format!("Available spare fell from {a}% to {b}% since {}: the SSD is using up its reserve.", day(first.t)),
+            text: crate::tf!("Available spare fell from {a}% to {b}% since {}: the SSD is using up its reserve.", day(first.t)),
         });
     }
     // Wear rate, once readings span at least a month.
@@ -240,10 +240,9 @@ pub fn alerts(samples: &[Sample]) -> Vec<Alert> {
             out.push(Alert {
                 topic: "wear".into(),
                 level: if years_left < 0.5 { Status::Failing } else { Status::Warning },
-                text: format!(
-                    "Wear is rising about {per_year:.0}% a year ({}% used now): rated endurance runs out in about {}.",
+                text: crate::tf!("Wear is rising about {per_year:.0}% a year ({}% used now): rated endurance runs out in about {}.",
                     w1,
-                    if years_left < 1.0 { format!("{:.0} months", years_left * 12.0) } else { format!("{years_left:.1} years") }
+                    if years_left < 1.0 { crate::tf!("{:.0} months", years_left * 12.0) } else { crate::tf!("{years_left:.1} years") }
                 ),
             });
         }
@@ -254,14 +253,14 @@ pub fn alerts(samples: &[Sample]) -> Vec<Alert> {
         out.push(Alert {
             topic: "temperature".into(),
             level: Status::Warning,
-            text: format!("Reached {hot} °C in the last 30 days: check the airflow or add a heatsink."),
+            text: crate::tf!("Reached {hot} °C in the last 30 days: check the airflow or add a heatsink."),
         });
     }
     if last.status > first.status {
         out.push(Alert {
             topic: "status".into(),
             level: last.status,
-            text: format!("SMART status went from {} to {} since {}.", first.status.label(), last.status.label(), day(first.t)),
+            text: crate::tf!("SMART status went from {} to {} since {}.", first.status.text(), last.status.text(), day(first.t)),
         });
     }
     out.sort_by_key(|a| std::cmp::Reverse(a.level));
@@ -271,9 +270,9 @@ pub fn alerts(samples: &[Sample]) -> Vec<Alert> {
 /// One line about the history for summaries: "12 readings since 2026-11-02".
 pub fn summary(samples: &[Sample]) -> String {
     match (samples.first(), samples.len()) {
-        (None, _) => "No readings yet. One is saved each time health is read (at most hourly).".into(),
-        (Some(f), 1) => format!("1 reading, from {}. Trends show from the second one on.", day(f.t)),
-        (Some(f), n) => format!("{n} readings since {}", day(f.t)),
+        (None, _) => crate::t!("No readings yet. One is saved each time health is read (at most hourly).").into(),
+        (Some(f), 1) => crate::tf!("1 reading, from {}. Trends show from the second one on.", day(f.t)),
+        (Some(f), n) => crate::tf!("{n} readings since {}", day(f.t)),
     }
 }
 
@@ -290,10 +289,10 @@ pub enum Metric {
 impl Metric {
     pub fn label(self) -> &'static str {
         match self {
-            Metric::Temperature => "Temperature",
-            Metric::LifeUsed => "Life used",
-            Metric::Spare => "Available spare",
-            Metric::Written => "Data written",
+            Metric::Temperature => crate::t!("Temperature"),
+            Metric::LifeUsed => crate::t!("Life used"),
+            Metric::Spare => crate::t!("Available spare"),
+            Metric::Written => crate::t!("Data written"),
             Metric::Counter(n) => n,
         }
     }

@@ -15,8 +15,8 @@ pub fn blockers(target: &Target) -> Vec<String> {
     let Some(disk) = &target.disk else {
         match std::fs::metadata(&target.path) {
             Ok(m) if m.len() / 512 * 512 == target.size => {}
-            Ok(_) => out.push("the image file changed size since it was opened".into()),
-            Err(e) => out.push(format!("image file not usable: {e}")),
+            Ok(_) => out.push(crate::t!("the image file changed size since it was opened").into()),
+            Err(e) => out.push(crate::tf!("image file not usable: {e}")),
         }
         return out;
     };
@@ -26,18 +26,18 @@ pub fn blockers(target: &Target) -> Vec<String> {
         .ok()
         .and_then(|l| l.into_iter().find(|d| d.path == disk.path));
     let Some(d) = fresh else {
-        out.push("the disk is no longer present".into());
+        out.push(crate::t!("the disk is no longer present").into());
         return out;
     };
     if d.size != target.size {
-        out.push("the disk size changed since it was opened".into());
+        out.push(crate::t!("the disk size changed since it was opened").into());
     }
     if d.is_system {
-        out.push(format!("{} holds the running operating system", d.name));
+        out.push(crate::tf!("{} holds the running operating system", d.name));
     }
     for p in &d.partitions {
         if let Some(m) = &p.mount {
-            out.push(format!("{} is mounted at {m} — unmount it first", p.name));
+            out.push(crate::tf!("{} is mounted at {m} — unmount it first", p.name));
         }
     }
     out.extend(in_use(&d));
@@ -56,8 +56,7 @@ pub(crate) fn in_use(d: &drives::Disk) -> Vec<String> {
                 .map(|e| e.file_name().to_string_lossy().into_owned())
                 .collect();
             if !holders.is_empty() {
-                out.push(format!(
-                    "{label} is in use by {} (LVM / LUKS / RAID) — close it first",
+                out.push(crate::tf!("{label} is in use by {} (LVM / LUKS / RAID) — close it first",
                     holders.join(", ")
                 ));
             }

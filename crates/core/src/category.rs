@@ -27,14 +27,14 @@ impl Category {
 
     pub fn label(self) -> &'static str {
         match self {
-            Category::Video => "Video",
-            Category::Images => "Images",
-            Category::Audio => "Audio",
-            Category::Documents => "Documents",
-            Category::Archives => "Archives & disk images",
-            Category::Apps => "Apps & games",
-            Category::Code => "Code & dev",
-            Category::Other => "Other",
+            Category::Video => crate::t!("Video"),
+            Category::Images => crate::t!("Images"),
+            Category::Audio => crate::t!("Audio"),
+            Category::Documents => crate::t!("Documents"),
+            Category::Archives => crate::t!("Archives & disk images"),
+            Category::Apps => crate::t!("Apps & games"),
+            Category::Code => crate::t!("Code & dev"),
+            Category::Other => crate::t!("Other"),
         }
     }
 

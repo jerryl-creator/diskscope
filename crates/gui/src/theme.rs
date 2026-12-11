@@ -1,6 +1,7 @@
 //! Visual identity: one accent colour, quiet surfaces, rounded cards,
 //! the system UI font and Phosphor icons. Dark and light palettes.
 
+use diskscope_core::t;
 use eframe::egui::{
     self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, RichText,
     Stroke, TextStyle, Theme, vec2,
@@ -64,20 +65,25 @@ impl ThemeName {
         ThemeName::HighContrast,
     ];
 
-    pub fn label(self) -> &'static str {
+    /// English name, as saved in settings.
+    pub fn name(self) -> &'static str {
         match self {
-            ThemeName::Midnight => "Midnight",
-            ThemeName::Graphite => "Graphite",
-            ThemeName::Frost => "Frost",
-            ThemeName::Paper => "Paper",
-            ThemeName::Aurora => "Aurora",
-            ThemeName::Ocean => "Ocean",
-            ThemeName::Forest => "Forest",
-            ThemeName::Ember => "Ember",
-            ThemeName::Sand => "Sand",
-            ThemeName::Mint => "Mint",
-            ThemeName::HighContrast => "High contrast",
+            ThemeName::Midnight => t!("Midnight"),
+            ThemeName::Graphite => t!("Graphite"),
+            ThemeName::Frost => t!("Frost"),
+            ThemeName::Paper => t!("Paper"),
+            ThemeName::Aurora => t!("Aurora"),
+            ThemeName::Ocean => t!("Ocean"),
+            ThemeName::Forest => t!("Forest"),
+            ThemeName::Ember => t!("Ember"),
+            ThemeName::Sand => t!("Sand"),
+            ThemeName::Mint => t!("Mint"),
+            ThemeName::HighContrast => t!("High contrast"),
         }
+    }
+
+    pub fn label(self) -> &'static str {
+        diskscope_core::i18n::tr(self.name())
     }
 
     pub fn parse(s: &str) -> Option<ThemeName> {
@@ -396,7 +402,34 @@ fn system_font() -> Option<Vec<u8>> {
     candidates.iter().find_map(|p| std::fs::read(p).ok())
 }
 
-pub fn install(ctx: &egui::Context) {
+/// A Chinese font from the computer for `lang` (Simplified or
+/// Traditional glyph shapes): its bytes and face index in a collection.
+fn cjk_font(lang: diskscope_core::i18n::Lang) -> Option<(Vec<u8>, u32)> {
+    use diskscope_core::i18n::Lang;
+    let hant = lang == Lang::ZhHant;
+    // (file, face index for Simplified, for Traditional)
+    let candidates: &[(&str, u32, u32)] = if cfg!(windows) {
+        if hant {
+            &[(r"C:\Windows\Fonts\msjh.ttc", 0, 0), (r"C:\Windows\Fonts\mingliu.ttc", 0, 0), (r"C:\Windows\Fonts\msyh.ttc", 0, 0)]
+        } else {
+            &[(r"C:\Windows\Fonts\msyh.ttc", 0, 0), (r"C:\Windows\Fonts\simsun.ttc", 0, 0), (r"C:\Windows\Fonts\msjh.ttc", 0, 0)]
+        }
+    } else {
+        // Noto Sans CJK collections: JP, KR, SC, TC, HK faces in that order.
+        &[
+            ("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", 2, 3),
+            ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 2, 3),
+            ("/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc", 2, 3),
+            ("/usr/share/fonts/noto-cjk/NotoSansCJKsc-Regular.otf", 0, 0),
+            ("/usr/share/fonts/wenquanyi/wqy-microhei/wqy-microhei.ttc", 0, 0),
+            ("/usr/share/fonts/truetype/wqy/wqy-microhei.ttc", 0, 0),
+        ]
+    };
+    candidates.iter().find_map(|(p, sc, tc)| std::fs::read(p).ok().map(|b| (b, if hant { *tc } else { *sc })))
+}
+
+fn font_definitions(lang: diskscope_core::i18n::Lang) -> FontDefinitions {
+    use diskscope_core::i18n::Lang;
     let mut fonts = FontDefinitions::default();
     fonts.font_data.insert(
         "phosphor".into(),
@@ -409,7 +442,31 @@ pub fn install(ctx: &egui::Context) {
     }
     prop.push("phosphor".into());
     fonts.families.entry(FontFamily::Monospace).or_default().push("phosphor".into());
-    ctx.set_fonts(fonts);
+    // Chinese: a system font after the UI font, only when it is chosen
+    // (one is ~20 MB in memory).
+    if matches!(lang, Lang::ZhHans | Lang::ZhHant)
+        && let Some((bytes, index)) = cjk_font(lang)
+    {
+        let mut data = FontData::from_owned(bytes);
+        data.index = index;
+        fonts.font_data.insert("cjk".into(), Arc::new(data));
+        for fam in [FontFamily::Proportional, FontFamily::Monospace] {
+            let list = fonts.families.entry(fam).or_default();
+            let at = list.iter().position(|f| f == "phosphor").unwrap_or(list.len());
+            list.insert(at, "cjk".into());
+        }
+    }
+    fonts
+}
+
+/// Sets the language and the fonts it needs.
+pub fn set_language(ctx: &egui::Context, lang: diskscope_core::i18n::Lang) {
+    diskscope_core::i18n::set(lang);
+    ctx.set_fonts(font_definitions(lang));
+}
+
+pub fn install(ctx: &egui::Context) {
+    ctx.set_fonts(font_definitions(diskscope_core::i18n::current()));
 
     for theme in [Theme::Dark, Theme::Light] {
         ctx.style_mut_of(theme, |s| {
@@ -610,7 +667,7 @@ pub fn intro(ui: &mut egui::Ui, id: &str, text: &str) {
     };
     ui.label(RichText::new(first).color(p.weak));
     if !rest.is_empty() {
-        egui::CollapsingHeader::new(RichText::new("How does this work?").small().color(p.weak)).id_salt(("intro", id)).show(ui, |ui| {
+        egui::CollapsingHeader::new(RichText::new(t!("How does this work?")).small().color(p.weak)).id_salt(("intro", id)).show(ui, |ui| {
             ui.label(RichText::new(rest).small().color(p.weak));
         });
     }
@@ -632,11 +689,11 @@ pub fn plan(ui: &mut egui::Ui, text: &str) {
     });
     if !bad.is_empty() {
         ui.add_space(6.0);
-        note(ui, RED, crate::icons::X_CIRCLE, "Can't start yet", &bad.join("\n"));
+        note(ui, RED, crate::icons::X_CIRCLE, t!("Can't start yet"), &bad.join("\n"));
     }
     if !warn.is_empty() {
         ui.add_space(6.0);
-        note(ui, YELLOW, crate::icons::WARNING, "Before you start", &warn.join("\n"));
+        note(ui, YELLOW, crate::icons::WARNING, t!("Before you start"), &warn.join("\n"));
     }
 }
 

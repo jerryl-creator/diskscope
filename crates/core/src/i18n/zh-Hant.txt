@@ -1,0 +1,3580 @@
+# diskscope: Traditional Chinese (繁體中文, Taiwan wording). Format: see crates/core/src/i18n.rs.
+
+= I deleted files by mistake
+> 我誤刪了檔案
+
+= A partition or drive letter disappeared
+> 某個分割區或磁碟機代號不見了
+
+= The drive is failing (errors, clicking, very slow)
+> 磁碟正在損壞（報錯、咔噠聲、非常慢）
+
+= A drive does not show up
+> 磁碟沒有顯示出來
+
+= Check a drive before trusting it
+> 在信任磁碟前先檢查它
+
+= Emptied the trash, Shift+Delete, or a program removed them.
+> 清空了資源回收筒、按了 Shift+Delete，或被某個程式刪除。
+
+= "You need to format the disk", RAW, unallocated, or a missing drive letter.
+> “需要格式化磁碟”、RAW、未分配，或磁碟機代號不見了。
+
+= Read errors, SMART warning, freezes when opening files, strange noises.
+> 讀取錯誤、SMART 警告、開啟檔案時卡住、異常聲響。
+
+= Plugged in but not listed, or listed with the wrong size.
+> 已插入但沒有列出，或顯示的容量不對。
+
+= A used or new drive: health, details and a full read test.
+> 二手或新磁碟：健康狀況、詳細資訊和完整讀取測試。
+
+= Check health
+> 檢查健康狀況
+
+= Drive info
+> 磁碟資訊
+
+= Storage map
+> 儲存佈局
+
+= Surface scan
+> 表面掃描
+
+= Image the disk
+> 製作磁碟映像
+
+= Find lost partitions
+> 尋找丟失的分割區
+
+= Recover files
+> 復原檔案
+
+= Save a report
+> 儲存報告
+
+= Show drives
+> 顯示磁碟
+
+= Stop writing to that drive
+> 停止向該磁碟寫入
+
+= This is the system drive: everything the computer does writes to it and can overwrite the deleted files. Close programs, do not install anything, and recover as soon as possible.
+> 這是系統磁碟：電腦的一切操作都會寫入它，可能覆蓋已刪除的檔案。請關閉程式，不要安裝任何東西，並儘快復原。
+
+= Every file saved there can overwrite what was deleted. Do not install recovery tools on it or copy anything to it.
+> 在該盤上儲存的每個檔案都可能覆蓋已刪除的內容。不要在它上面安裝復原工具，也不要往裡複製任何東西。
+
+= Look in the Recycle Bin / Trash and in backups
+> 查看資源回收筒和備份
+
+= Also: cloud sync version history (OneDrive, Google Drive, Dropbox), File History / Previous Versions on Windows, Time Machine or snapshots (Btrfs, ZFS, Timeshift).
+> 還有：雲同步的版本歷史（OneDrive、Google Drive、Dropbox）、Windows 的檔案歷史記錄 / 以前的版本、Time Machine 或快照（Btrfs、ZFS、Timeshift）。
+
+= This is an SSD: chances are low
+> 這是固態硬碟：希望不大
+
+= SSDs with TRIM erase deleted blocks within seconds to minutes. Files found below may contain only zeros. Backups and cloud history are the best hope.
+> 支援 TRIM 的固態硬碟會在幾秒到幾分鐘內擦除已刪除的資料塊。下面找到的檔案可能只有零。備份和雲端歷史是最大的希望。
+
+= Have another drive ready
+> 準備好另一塊磁碟
+
+= A USB stick or external disk with enough free space. Recovered files are never saved to the drive they came from.
+> 一個有足夠空閒空間的 隨身碟或行動硬碟。復原的檔案絕不會儲存到它們原來所在的磁碟。
+
+= The drive reports health problems: image it first
+> 磁碟報告了健康問題：請先製作映像
+
+= Copy the whole disk to an image, then recover from the image so the failing drive is read only once.
+> 先把整個磁碟複製成映像，再從映像中復原，這樣損壞的磁碟只需被讀取一次。
+
+= Find and recover the deleted files
+> 尋找並復原已刪除的檔案
+
+= Lists files the NTFS master file table still describes, rates each one (good, partly or fully overwritten) and copies the chosen ones to the other drive. For FAT, exFAT or ext4 use a carving tool such as PhotoRec.
+> 列出 NTFS 主檔案表中仍有記錄的檔案，為每個檔案評級（完好、部分或完全被覆蓋），並把選中的檔案複製到另一塊磁碟。FAT、exFAT 或 ext4 請使用 PhotoRec 等按內容復原的工具。
+
+= Check the recovered files
+> 檢查復原出來的檔案
+
+= Open a few of them before relying on them. Partly overwritten files may open with errors.
+> 先開啟其中幾個再依賴它們。部分被覆蓋的檔案開啟時可能出錯。
+
+= Do not format, initialise or create partitions
+> 不要格式化、初始化或新建分割區
+
+= If Windows says "You need to format the disk" or Disk Management offers to initialise it, click Cancel. Those write over the data you want back.
+> 如果 Windows 提示“需要格式化磁碟”，或磁碟管理要求初始化它，請點“取消”。這些操作會覆蓋你想找回的資料。
+
+= Check the drive's health
+> 檢查磁碟的健康狀況
+
+= If it reports problems, image it before anything else.
+> 如果它報告了問題，先製作映像再做其他事。
+
+= Image the disk first
+> 先製作磁碟映像
+
+= Work on the image from now on: the scan below can be run on the image file.
+> 之後都在映像上操作：下面的掃描可以在映像檔案上執行。
+
+= Optional: image the disk
+> 可選：製作磁碟映像
+
+= The safest path for important data: experiment on the image, not the original.
+> 重要資料最安全的做法：在映像上嘗試，而不是原盤。
+
+= Look at the storage map
+> 檢視儲存佈局
+
+= Shows the table, every partition, gaps of unallocated space, and filesystems larger than their partition.
+> 顯示分割區表、每個分割區、未分配的空隙，以及比所在分割區更大的檔案系統。
+
+= Find the lost partitions
+> 尋找丟失的分割區
+
+= Reads the backup GPT and looks for filesystem headers. Restoring goes through a dry run, and the current table is backed up first, so it can be undone.
+> 讀取備份 GPT 並尋找檔案系統頭。復原前會先演練一遍，並先備份當前分割區表，因此可以撤銷。
+
+= Reconnect and check the files
+> 重新連線並檢查檔案
+
+= Unplug and replug the drive (or restart). If a filesystem itself is damaged, repair it only after imaging: chkdsk /f on Windows, fsck on Linux.
+> 拔下再插上磁碟（或重啟）。如果檔案系統本身損壞，請在製作映像後再修復：Windows 上用 chkdsk /f，Linux 上用 fsck。
+
+= If the partition cannot be restored, copy the files out instead
+> 如果分割區無法還原，就改為把檔案複製出來
+
+= NTFS files can be read straight from the master file table.
+> NTFS 檔案可以直接從主檔案表讀取。
+
+= Every hour of use can make it worse
+> 每多用一小時都可能更糟
+
+= Do not run chkdsk, defragmenters, benchmarks or a full surface scan on it: they read and write the weakest areas the hardest.
+> 不要對它執行 chkdsk、碎片整理、跑分或完整表面掃描：這些會最用力地讀寫最脆弱的區域。
+
+= Read the SMART health (harmless)
+> 讀取 SMART 健康資訊（無害）
+
+= Reallocated, pending and uncorrectable sectors show how bad it is.
+> 重新分配、待處理和無法糾正的磁區數量能說明情況有多嚴重。
+
+= Get a destination drive
+> 準備一塊目標磁碟
+
+= At least as large as the failing drive, healthy, and not the same disk.
+> 至少和損壞的磁碟一樣大，狀態良好，而且不是同一塊盤。
+
+= Image it
+> 製作映像
+
+= Copies the readable data first, skips bad areas, then goes back for them sector by sector. It can be stopped and resumed at any time.
+> 先複製可讀的資料並跳過壞區，然後逐磁區回頭處理它們。隨時可以停止和繼續。
+
+= Recover from the image
+> 從映像中復原
+
+= Find lost partitions or files using the image file, never the failing drive again.
+> 用映像檔案尋找丟失的分割區或檔案，不要再碰損壞的磁碟。
+
+= Save a diagnostics report
+> 儲存診斷報告
+
+= Useful for a warranty claim or a technician.
+> 可用於保修申請或交給技術人員。
+
+= Clicking or grinding noises?
+> 有咔噠聲或摩擦聲？
+
+= That is mechanical damage. If the data is valuable, stop now and contact a professional recovery lab: every attempt reduces their chances.
+> 這是機械損壞。如果資料很重要，請立即停止並聯系專業的資料復原機構：每多嘗試一次都會降低他們成功的機會。
+
+= See whether it is listed at all
+> 看看它是否被列出來了
+
+= If it shows up with no partitions or an unknown filesystem, the hardware is fine and this is a partition problem: use "A partition disappeared".
+> 如果它顯示出來但沒有分割區或檔案系統未知，說明硬體沒問題，是分割區的問題：請選“某個分割區不見了”。
+
+= Check the connection
+> 檢查連線
+
+= Try another cable and port, a powered USB hub or the enclosure's own power supply (3.5" drives need it). Some USB enclosures hide drives over 2 TB.
+> 換一根線和介面，試試帶電源的 USB 集線器或硬碟盒自帶的電源（3.5 英寸硬碟需要）。有些 USB 硬碟盒會隱藏超過 2 TB 的磁碟。
+
+= Do not initialise it
+> 不要初始化它
+
+= Windows Disk Management may call it "Not initialised". Initialising writes a new, empty partition table.
+> Windows 磁碟管理可能顯示“沒有初始化”。初始化會寫入一個新的空分割區表。
+
+= Read its details
+> 讀取它的詳細資訊
+
+= A link running slower than supported points to a cable or port problem. A wrong size or a model like "SATAFIRM S11" points to a firmware fault.
+> 鏈路速度低於支援的速度，說明線纜或介面有問題。容量不對或型號顯示為 “SATAFIRM S11” 之類，說明是韌體故障。
+
+= Records what the system sees, for later or for a technician.
+> 記錄系統所看到的情況，留作以後參考或交給技術人員。
+
+= Health
+> 健康狀況
+
+= SMART status, error counters and wear.
+> SMART 狀態、錯誤計數和磨損。
+
+= Firmware, TRIM, link speed, endurance used.
+> 韌體、TRIM、鏈路速度、已用壽命。
+
+= Full read test
+> 完整讀取測試
+
+= Reads every block and times it; slow or failing areas show up on the map. Read-only, but takes hours on a large hard disk.
+> 讀取每個資料塊並計時；慢或出錯的區域會顯示在圖上。只讀，但大容量機械硬碟要花幾個小時。
+
+= Partition alignment and layout.
+> 分割區對齊和佈局。
+
+= Keep a record of how the drive looked today.
+> 記錄下磁碟今天的狀態。
+
+= {}: {}, {} reading(s){}
+> {}：{}，{} 次讀數{}
+
+= , {} warning(s)
+> ，{} 個警告
+
+= {}: no SMART (normal for USB drives)
+> {}：沒有 SMART（隨身碟一般如此）
+
+= diskscope: a drive is failing
+> diskscope：有磁碟正在損壞
+
+= diskscope: drive health warning
+> diskscope：磁碟健康警告
+
+= notify-send failed ({status})
+> notify-send 失敗（{status}）
+
+= run this with sudo (or Restart as administrator) as the user whose desktop should get the warnings
+> 請用 sudo 執行（或以管理員身份重啟），並以需要接收警告的桌面使用者身份執行
+
+= systemd was not found; schedule `diskscope --check-health` as root with your own tool
+> 找不到 systemd；請用你自己的工具以 root 身份定時執行 `diskscope --check-health`
+
+= Off: readings are only saved while diskscope is open with administrator rights.
+> 關：只有當 diskscope 以管理員權限開啟時才會儲存讀數。
+
+= On: Task Scheduler checks all drives daily at 12:00 and shows a message if a problem appears.
+> 開：任務計劃程式每天 12:00 檢查所有磁碟，出現問題時會顯示訊息。
+
+= On: a systemd timer checks all drives daily (and 10 minutes after boot) and notifies your desktop if a problem appears.
+> 開：systemd 定時器每天（以及開機 10 分鐘後）檢查所有磁碟，出現問題時通知你的桌面。
+
+= Writes a {} test file in {}, reads it back, then deletes it.\nTests: sequential 1 MiB write and read, random 4 KiB write and read (1 and {THREADS} threads), about 30 seconds in all.
+> 會在 {1} 中寫入一個 {0} 的測試檔案，讀回後再刪除。\n測試：順序 1 MiB 寫入和讀取、隨機 4 KiB 寫入和讀取（1 個和 {THREADS} 個執行緒），總共約 30 秒。
+
+= {} is not a folder
+> {} 不是資料夾
+
+= not enough free space: the test needs {} plus a safety margin, {} free
+> 空閒空間不足：測試需要 {} 外加安全餘量，當前空閒 {}
+
+= cannot read free space: {e}
+> 無法讀取空閒空間：{e}
+
+= This folder is on a RAM disk (tmpfs): the test measures memory, not a drive.
+> 這個資料夾在記憶體盤（tmpfs）上：測試測的是記憶體，而不是磁碟。
+
+= This is the boot partition, which is usually small and rarely used for data.
+> 這是啟動分割區，通常很小，很少用來存資料。
+
+= {} already exists
+> {} 已存在
+
+= {} test file in {}
+> {1} 中的 {0} 測試檔案
+
+= Starting
+> 正在開始
+
+= Stopped
+> 已停止
+
+= Done
+> 完成
+
+= Sequential write
+> 順序寫入
+
+= Sequential read
+> 順序讀取
+
+= Random 4K read
+> 隨機 4K 讀取
+
+= Random 4K read, 8 threads
+> 隨機 4K 讀取，8 執行緒
+
+= Random 4K write
+> 隨機 4K 寫入
+
+= Video
+> 影片
+
+= Images
+> 圖片
+
+= Audio
+> 音訊
+
+= Documents
+> 文件
+
+= Archives & disk images
+> 壓縮包和磁碟映像
+
+= Apps & games
+> 應用和遊戲
+
+= Code & dev
+> 程式碼和開發
+
+= Other
+> 其他
+
+= Temp files
+> 臨時檔案
+
+= Browser cache
+> 瀏覽器快取
+
+= App cache
+> 應用快取
+
+= Crash dumps
+> 崩潰轉儲
+
+= Build output
+> 編譯輸出
+
+= Old download
+> 舊的下載檔案
+
+= Temporary files left by installers and apps
+> 安裝程式和應用留下的臨時檔案
+
+= Crash reports, only useful for debugging a past crash
+> 崩潰報告，只對除錯過去的崩潰有用
+
+= user data
+> 使用者資料
+
+= Browser cache; the browser downloads it again when needed
+> 瀏覽器快取；需要時瀏覽器會重新下載
+
+= Firefox cache; downloaded again when needed
+> Firefox 快取；需要時會重新下載
+
+= App caches in your home folder; apps rebuild them
+> 你主資料夾中的應用快取；應用會重新生成
+
+= Rust build output; `cargo build` recreates it
+> Rust 編譯輸出；`cargo build` 會重新生成
+
+= Node packages; `npm install` restores them
+> Node 包；`npm install` 可以復原
+
+= Compiled Python files; recreated automatically
+> 編譯後的 Python 檔案；會自動重新生成
+
+= Installer or archive in Downloads, untouched for {days} days
+> 下載資料夾中的安裝程式或壓縮包，已 {days} 天未動
+
+= not a regular file
+> 不是普通檔案
+
+= image {}
+> 映像 {}
+
+= Copy {}\n  onto {}\n
+> 複製 {}\n  到 {}\n
+
+= Partition table: {}, {} partition(s), written fresh for the new drive's size\n
+> 分割區表：{}，{} 個分割區，按新磁碟的容量重新寫入\n
+
+= No partition table: the filesystem fills the drive and is copied as it is\n
+> 沒有分割區表：檔案系統佔滿整個磁碟，按原樣複製\n
+
+= In all: {} to copy. Unreadable spots are retried, then written as zeros.\n
+> 共需複製 {}。無法讀取的位置會重試，然後寫入零。\n
+
+= Partition #{n} grows from {} to {} (its filesystem is extended afterwards, see below)\n
+> 分割區 #{n} 從 {} 擴大到 {}（之後需要擴充套件它的檔案系統，見下文）\n
+
+= {} stays unallocated at the end of the new drive\n
+> {} 在新磁碟末尾保持未分配\n
+
+= Then everything written is read back from the new drive and compared.
+> 然後從新磁碟讀回所有寫入的內容並進行比較。
+
+= {} can't be read: {e}
+> 無法讀取 {}：{e}
+
+= same drive: pick a different drive to copy onto
+> 是同一塊磁碟：請選擇另一塊磁碟作為目標
+
+= the drives use different sector sizes ({} and {} bytes): partitions would land in the wrong place. A copy between them needs a file-by-file backup instead.
+> 兩塊磁碟的磁區大小不同（{} 和 {} 位元組）：分割區會落到錯誤的位置。它們之間只能逐個檔案備份。
+
+= {} is running the operating system right now, so it keeps changing while it is copied. Copying the running system is not supported yet; start the computer from another drive (a live USB) and copy it from there.
+> {} 正在執行作業系統，複製過程中它會不斷變化。暫不支援複製正在執行的系統；請從另一塊磁碟（Live USB）啟動電腦，再從那裡複製。
+
+= {} holds the running operating system: it can't be copied onto
+> {} 上執行著當前的作業系統：不能作為複製目標
+
+= {m} on the new drive is taken offline for the copy: close any programs using it
+> 複製期間新磁碟上的 {m} 會被設為離線：請關閉正在使用它的程式
+
+= {} on the new drive is mounted at {m}: unmount it first
+> 新磁碟上的 {} 掛載在 {m}：請先卸載
+
+= on the new drive, {u}
+> 在新磁碟上，{u}
+
+=  ({} of files)
+> （{} 的檔案）
+
+= Everything on {} is erased: {}
+> {} 上的所有內容都會被清除：{}
+
+= {} is in use ({}). Files changed during the copy can come out damaged on the new drive: {}
+> {} 正在使用中（{}）。複製期間被修改的檔案在新磁碟上可能會損壞：{}
+
+= close programs that use it and don't save files to it meanwhile
+> 關閉正在使用它的程式，期間不要向它儲存檔案
+
+= unmount it first if you can
+> 如果可以，請先卸載它
+
+= {} reports that it is failing: copying onto it would put your data on a dying drive
+> {} 報告它正在損壞：複製到它上面等於把資料放在一塊快壞的磁碟上
+
+= {} reports a health warning: check it (Health tab) before trusting it with a copy
+> {} 報告了健康警告：在放心用它存副本之前，先檢查它（健康狀況頁）
+
+= {} reports health problems. Copy it now and don't run other tests on it first: every hour of use can cost data. Unreadable spots are retried and reported.
+> {} 報告了健康問題。請現在就複製，不要先對它執行其他測試：每多用一小時都可能丟失資料。無法讀取的位置會重試並報告。
+
+= reading and writing whole drives needs admin rights ({})
+> 讀寫整塊磁碟需要管理員權限（{}）
+
+= the source is empty
+> 源磁碟是空的
+
+= the start of {} can't be read: {e}
+> 無法讀取 {} 的開頭：{e}
+
+= the source's partition table can't be used ({why}). Use Image disk to copy it sector by sector instead.
+> 源磁碟的分割區表無法使用（{why}）。請改用“製作磁碟映像”逐磁區複製。
+
+= {} is too small: the partitions reach {}, and it has room up to {}. Shrinking partitions isn't supported yet.
+> {} 太小：分割區延伸到 {}，而它只有到 {} 的空間。暫不支援縮小分割區。
+
+= {} is too small: the filesystem needs {}, it has {}
+> {} 太小：檔案系統需要 {}，它只有 {}
+
+= Partition #{} is larger now, but its NTFS volume still has the old size. In Windows: open Disk Management, right-click the volume, choose Extend Volume (takes seconds, keeps files).
+> 分割區 #{} 現在變大了，但它的 NTFS 卷仍是原來的大小。在 Windows 中：開啟磁碟管理，按右鍵該卷，選擇“擴展卷”（幾秒鐘完成，檔案保留）。
+
+= Partition #{} is larger now; grow its ext4 filesystem to match: sudo resize2fs /dev/<new drive's partition {}> (works while mounted).
+> 分割區 #{} 現在變大了；請擴充套件它的 ext4 檔案系統：sudo resize2fs /dev/<新磁碟的分割區 {}>（掛載狀態下也可以）。
+
+= The last partition is larger now; grow Btrfs with: sudo btrfs filesystem resize max <mount point>.
+> 最後一個分割區現在變大了；用以下命令擴充套件 Btrfs：sudo btrfs filesystem resize max <掛載點>。
+
+= The last partition is larger now; grow XFS with: sudo xfs_growfs <mount point>.
+> 最後一個分割區現在變大了；用以下命令擴充套件 XFS：sudo xfs_growfs <掛載點>。
+
+= The last partition is larger now; its filesystem still has the old size until it is extended.
+> 最後一個分割區現在變大了；在擴充套件之前，它的檔案系統仍是原來的大小。
+
+= The last partition (#{}) is a system or recovery partition, so the extra {} was left unallocated. Create a new partition there, or extend the partition before it with a partition tool that can move the recovery partition.
+> 最後一個分割區（#{}）是系統或復原分割區，因此多出的 {} 保持未分配。可以在那裡新建分割區，或用能移動復原分割區的分割區工具擴充套件它前面的分割區。
+
+= The last partition's filesystem can't be extended afterwards, so the extra {} was left unallocated.
+> 最後一個分割區的檔案系統之後無法擴充套件，因此多出的 {} 保持未分配。
+
+= whole: holds the logical partitions
+> 完整複製：其中包含邏輯分割區
+
+= Encrypted partitions are copied as they are (still encrypted). Windows may ask for the BitLocker recovery key the first time it starts from the new drive: have it ready (aka.ms/myrecoverykey).
+> 加密分割區按原樣複製（仍然是加密的）。首次從新磁碟啟動時，Windows 可能會要求輸入 BitLocker 修復金鑰：請提前準備好（aka.ms/myrecoverykey）。
+
+= Before starting from the new drive, unplug the old one. Two drives with the same contents confuse both Windows and Linux (they share IDs). If Windows shows the new drive as "Offline (signature collision)", don't set it online: shut down and unplug the old drive instead.
+> 從新磁碟啟動前，請拔下舊磁碟。內容相同的兩塊磁碟會讓 Windows 和 Linux 都混淆（它們的 ID 相同）。如果 Windows 顯示新磁碟“離線（簽名衝突）”，不要把它設為聯機：請關機並拔下舊磁碟。
+
+= whole: {why}
+> 完整複製：{why}
+
+= used space only
+> 只複製已用空間
+
+= its allocation map can't be read ({e})
+> 無法讀取它的分配表（{e}）
+
+= encrypted, its free space can't be told apart
+> 已加密，無法分辨其中的空閒空間
+
+= {} free space isn't read
+> 不讀取 {} 的空閒空間
+
+= no filesystem recognised
+> 未識別到檔案系統
+
+= superblock unreadable ({e})
+> 超級塊無法讀取（{e}）
+
+= not an ext filesystem
+> 不是 ext 檔案系統
+
+= unusual block size
+> 不常見的塊大小
+
+= meta_bg layout, its map isn't read
+> meta_bg 佈局，不讀取其分配表
+
+= bigalloc layout, its map isn't read
+> bigalloc 佈局，不讀取其分配表
+
+= damaged superblock
+> 超級塊已損壞
+
+= the filesystem is larger than its partition
+> 檔案系統比所在分割區更大
+
+= too many block groups
+> 塊組太多
+
+= group descriptors unreadable ({e})
+> 組描述符無法讀取（{e}）
+
+= group {g}'s bitmap points outside the filesystem
+> 塊組 {g} 的點陣圖指向檔案系統之外
+
+= a block bitmap is unreadable ({e})
+> 某個塊點陣圖無法讀取（{e}）
+
+= Nothing was written.
+> 沒有寫入任何內容。
+
+= drives can't be listed: {e}
+> 無法列出磁碟：{e}
+
+= drive to copy
+> 要複製的磁碟
+
+= new drive
+> 新磁碟
+
+= the {what} ({}) is no longer connected
+> {what}（{}）已不再連線
+
+= {} is not the same drive as when the plan was made: check again
+> {} 與制定計劃時的不是同一塊磁碟：請重新檢查
+
+= {} now holds the running system
+> {} 現在執行著系統
+
+= {} on the new drive was mounted meanwhile: unmount it first
+> 新磁碟上的 {} 在此期間被掛載了：請先卸載
+
+= the new drive is in use: {e}. Close programs and windows that use it, then try again.
+> 新磁碟正在使用中：{e}。請關閉使用它的程式和視窗，然後重試。
+
+= {} can't be opened for writing: {e}
+> 無法以寫入方式開啟 {}：{e}
+
+= {} is smaller than expected ({} instead of {})
+> {} 比預期的小（是 {}，而不是 {}）
+
+= The new drive has no partition table now, and part of its old contents is overwritten: nothing on it is usable. Start the copy again to finish it.
+> 新磁碟現在沒有分割區表，舊內容也有部分被覆蓋：上面的東西都不能用了。重新開始複製即可完成。
+
+= Writing to {} failed at {}: {e}. The new drive may be faulty.
+> 在 {1} 處寫入 {0} 失敗：{e}。新磁碟可能有故障。
+
+= {} was disconnected during the copy (at {}).
+> 複製過程中 {} 斷開了連線（在 {} 處）。
+
+= The new drive may be unchanged, or its partition table may be gone.
+> 新磁碟可能沒有改變，也可能分割區表已經沒有了。
+
+= {no_table} (It stopped while checking the copy.)
+> {no_table}（在檢查副本時停止。）
+
+= The new drive could not read back what was written at {}: {e}. It may be faulty.
+> 新磁碟無法讀回在 {} 處寫入的內容：{e}。它可能有故障。
+
+= {} was disconnected while the copy was checked.
+> 檢查副本時 {} 斷開了連線。
+
+= {} of the new drive read back differently from what was written (first at {}). The drive is faulty, or it is a fake-capacity drive that reports more space than it has. Don't use it.
+> 新磁碟上有 {} 讀回的內容與寫入的不同（第一處在 {}）。這塊磁碟有故障，或者是虛標容量、實際空間比報告的小的假盤。不要使用它。
+
+= partition #{}
+> 分割區 #{}
+
+= the filesystem
+> 檔案系統
+
+= boot area
+> 引導區
+
+= Writing the partition table to {} failed: {e}
+> 向 {} 寫入分割區表失敗：{e}
+
+= reading back the boot area failed: {e}
+> 讀回引導區失敗：{e}
+
+= the new partition table could not be built: {e}
+> 無法生成新的分割區表：{e}
+
+= reading back the partition table failed: {e}
+> 讀回分割區表失敗：{e}
+
+= the partition table read back from the new drive is not the one written: the drive may be faulty
+> 從新磁碟讀回的分割區表與寫入的不一致：磁碟可能有故障
+
+= the boot code read back from the new drive differs from what was written
+> 從新磁碟讀回的引導程式碼與寫入的不同
+
+= {} was disconnected during the copy.
+> 複製過程中 {} 斷開了連線。
+
+= Virtual
+> 虛擬
+
+= NVMe SSD
+> NVMe 固態硬碟
+
+= Disk
+> 磁碟
+
+= Unknown
+> 未知
+
+= Partition {number}
+> 分割區 {number}
+
+= only Linux and Windows are supported
+> 僅支援 Linux 和 Windows
+
+= Right-click diskscope and choose "Run as administrator"
+> 按右鍵 diskscope，選擇“以管理員身份執行”
+
+= pkexec is not installed. Run this in a terminal instead:\n{}
+> 未安裝 pkexec。請在終端中執行：\n{}
+
+= the administrator prompt was declined
+> 管理員授權請求被拒絕
+
+= Linux swap
+> Linux 交換分割區
+
+= LUKS (encrypted)
+> LUKS（已加密）
+
+= LVM physical volume
+> LVM 物理卷
+
+= BitLocker (encrypted)
+> BitLocker（已加密）
+
+= Microsoft basic data
+> Microsoft 基本資料
+
+= Linux filesystem
+> Linux 檔案系統
+
+= {name} rose from {then} to {now} since {}
+> {name} 自 {} 以來從 {then} 升到 {now}
+
+=  (+{recent} in the last 7 days)
+> （最近 7 天 +{recent}）
+
+= : usually a loose or bad cable, not the drive. Reseat or replace the SATA cable.
+> ：通常是資料線鬆了或壞了，不是磁碟的問題。請重新插好或更換 SATA 線。
+
+= : the drive logged errors; watch whether other counters follow.
+> ：磁碟記錄了錯誤；留意其他計數是否也隨之上升。
+
+= : the drive is losing sectors. Back up now and plan to replace it.
+> ：磁碟正在丟失磁區。請立即備份，並計劃更換它。
+
+= Available spare fell from {a}% to {b}% since {}: the SSD is using up its reserve.
+> 自 {} 以來可用備用空間從 {a}% 降到 {b}%：這塊固態硬碟正在耗盡它的儲備。
+
+= Wear is rising about {per_year:.0}% a year ({}% used now): rated endurance runs out in about {}.
+> 磨損每年增加約 {per_year:.0}%（現已用 {}%）：額定壽命約在 {} 後耗盡。
+
+= {:.0} months
+> {:.0} 個月
+
+= {years_left:.1} years
+> {years_left:.1} 年
+
+= Reached {hot} °C in the last 30 days: check the airflow or add a heatsink.
+> 最近 30 天內達到 {hot} °C：請檢查通風或加裝散熱片。
+
+= SMART status went from {} to {} since {}.
+> 自 {2} 以來 SMART 狀態從 {0} 變為 {1}。
+
+= No readings yet. One is saved each time health is read (at most hourly).
+> 還沒有讀數。每次讀取健康狀況時會儲存一條（最多每小時一次）。
+
+= 1 reading, from {}. Trends show from the second one on.
+> 1 條讀數，來自 {}。從第二條開始顯示趨勢。
+
+= {n} readings since {}
+> 自 {} 以來共 {n} 條讀數
+
+= Temperature
+> 溫度
+
+= Life used
+> 已用壽命
+
+= Available spare
+> 可用備用空間
+
+= Data written
+> 已寫入資料
+
+= Back
+> 返回
+
+= Copying {src}
+> 正在複製 {src}
+
+= crypto erase
+> 加密擦除
+
+= block erase
+> 塊擦除
+
+= enabled (password set)
+> 已啟用（已設定密碼）
+
+= supported, not enabled
+> 支援，未啟用
+
+= smaller than 1.8"
+> 小於 1.8 英寸
+
+= Yes
+> 是
+
+= No
+> 否
+
+= Drive
+> 磁碟
+
+= Model
+> 型號
+
+= Serial
+> 序列號
+
+= Type
+> 型別
+
+= Connection
+> 連線
+
+= Capacity
+> 容量
+
+= {} ({} bytes)
+> {}（{} 位元組）
+
+= Sectors
+> 磁區
+
+= {} B logical · {} B physical
+> 邏輯 {} B · 物理 {} B
+
+= Removable
+> 可移動
+
+= Features
+> 功能
+
+= The drive's controller details did not come through this storage driver correctly, so they are not shown (common with Intel RST / VMD drivers). SMART is not affected.
+> 此儲存驅動程式沒有正確傳遞磁碟控制器的詳細資訊，因此不顯示（Intel RST / VMD 驅動程式常見）。SMART 不受影響。
+
+= Detailed NVMe data unavailable: {e}
+> 無法獲取詳細的 NVMe 資料：{e}
+
+= Detailed ATA data unavailable: {e}
+> 無法獲取詳細的 ATA 資料：{e}
+
+= Firmware
+> 韌體
+
+= TRIM is supported: when files are deleted, the drive erases their blocks soon after. Deleted files on this drive are usually not recoverable.
+> 支援 TRIM：檔案被刪除後，磁碟很快會擦除它們的資料塊。這塊磁碟上被刪除的檔案通常無法復原。
+
+= Some details need admin rights ({}).
+> 部分詳細資訊需要管理員權限（{}）。
+
+= NVMe version
+> NVMe 版本
+
+= PCI vendor
+> PCI 廠商
+
+= Raw capacity
+> 原始容量
+
+= TRIM (Deallocate)
+> TRIM（Deallocate）
+
+= Write Zeroes
+> 寫零（Write Zeroes）
+
+= Volatile write cache
+> 易失性寫入快取
+
+= Present
+> 有
+
+= None
+> 無
+
+= Self-test
+> 自檢
+
+= Format NVM
+> 格式化 NVM
+
+= Sanitize
+> 安全清除（Sanitize）
+
+= Firmware slots
+> 韌體槽
+
+= Max transfer
+> 最大傳輸
+
+= Warning temperature
+> 警告溫度
+
+= Critical temperature
+> 臨界溫度
+
+= Namespaces
+> 名稱空間
+
+= Supported
+> 支援
+
+= Namespace 1 size
+> 名稱空間 1 大小
+
+= Namespace 1 in use
+> 名稱空間 1 已用
+
+=  + {} B meta
+>  + {} B 後設資料
+
+=  — current
+>  — 當前
+
+= Block formats
+> 塊格式
+
+= Power states
+> 電源狀態
+
+= {:.2} W{} · entry {} µs · exit {} µs
+> {:.2} W{} · 進入 {} µs · 退出 {} µs
+
+=  (idle, non-operational)
+> （空閒，非工作狀態）
+
+= Media
+> 介質
+
+= Solid state
+> 固態
+
+= Rotation rate
+> 轉速
+
+= {r} rpm
+> {r} 轉/分
+
+= Form factor
+> 尺寸規格
+
+= ATA standard
+> ATA 標準
+
+= Yes (reads zeros after TRIM)
+> 是（TRIM 後讀出為零）
+
+= Write cache
+> 寫入快取
+
+= Enabled
+> 已啟用
+
+= Disabled
+> 已停用
+
+= Read look-ahead
+> 預讀
+
+= NCQ queue depth
+> NCQ 佇列深度
+
+= ATA security
+> ATA 安全
+
+= Interface
+> 介面
+
+= up to {}
+> 最高 {}
+
+= Current speed
+> 當前速度
+
+= The link runs at {} although the drive supports {}: check the cable or port.
+> 鏈路以 {} 執行，而磁碟支援 {}：請檢查資料線或介面。
+
+= Endurance
+> 耐久度
+
+= Rated life used
+> 已用額定壽命
+
+= Average writes
+> 平均寫入量
+
+= Implied rated endurance
+> 推算的額定耐久度
+
+= At this rate, life left
+> 按此速度，剩餘壽命
+
+= more than 50 years
+> 超過 50 年
+
+= ≈ {years:.0} years
+> ≈ {years:.0} 年
+
+= Shenzhen Longsys (Lexar)
+> 深圳江波龍（Lexar）
+
+= TRIM (kernel)
+> TRIM（核心）
+
+= Not supported
+> 不支援
+
+= Write cache mode
+> 寫入快取模式
+
+= I/O scheduler
+> I/O 排程器
+
+= PCIe link
+> PCIe 鏈路
+
+= x{width} at {speed}
+> x{width}，{speed}
+
+= PCIe maximum
+> PCIe 最高
+
+= x{mw} at {ms}
+> x{mw}，{ms}
+
+= SATA link
+> SATA 鏈路
+
+= USB link
+> USB 鏈路
+
+= USB bridge
+> USB 橋接晶片
+
+= TRIM (Windows)
+> TRIM（Windows）
+
+= Not enabled
+> 未啟用
+
+= not read yet
+> 尚未讀取
+
+= failed, to retry per sector
+> 失敗，待逐磁區重試
+
+= bad number {s:?} in map file
+> 對映檔案中的數字 {s:?} 無效
+
+= empty map file
+> 對映檔案為空
+
+= bad map line {l:?}
+> 對映檔案中的行 {l:?} 無效
+
+= bad state in {l:?}
+> {l:?} 中的狀態無效
+
+= map file is for a larger source
+> 對映檔案屬於更大的源
+
+= {} on {} ({})
+> {} 位於 {}（{}）
+
+= Copy {}\n  from {}\n  to   {}\n
+> 複製 {}\n  從 {}\n  到 {}\n
+
+= Progress map: {}\n
+> 進度對映：{}\n
+
+= Resumes an earlier run: {} already copied.\n
+> 繼續之前的執行：已複製 {}。\n
+
+= Needs up to {} of free space.\n
+> 最多需要 {} 的空閒空間。\n
+
+= The source is only read. Unreadable sectors stay zero in the image.
+> 源磁碟只會被讀取。無法讀取的磁區在映像中保持為零。
+
+= this partition cannot be opened on its own here; image the whole disk instead
+> 這個分割區在這裡無法單獨開啟；請改為給整個磁碟製作映像
+
+= choose where to save the image
+> 選擇映像的儲存位置
+
+= folder {} does not exist
+> 資料夾 {} 不存在
+
+= the destination is a folder; add a file name (e.g. disk.img)
+> 目標是一個資料夾；請加上檔名（例如 disk.img）
+
+= source and destination are the same
+> 源和目標相同
+
+= the image would be written to {sd}, the disk being rescued. Save it on a different drive: writing to a failing disk can destroy what you are trying to save.
+> 映像將被寫入 {sd}，也就是正在搶救的磁碟。請把它儲存到另一塊磁碟：向正在損壞的磁碟寫入可能毀掉你想要儲存的東西。
+
+= {} already exists (and has no progress map to resume from)
+> {} 已存在（且沒有可用於繼續的進度對映）
+
+= not enough free space: needs up to {}, {} free
+> 空閒空間不足：最多需要 {}，當前空閒 {}
+
+= the destination is FAT32, which cannot hold files over 4 GiB; use an NTFS, exFAT or ext4 drive
+> 目標是 FAT32，無法存放超過 4 GiB 的檔案；請使用 NTFS、exFAT 或 ext4 磁碟
+
+= {} is in use ({}). Files changing while copying can make the image inconsistent; unmount it first if you can.
+> {} 正在使用中（{}）。複製期間檔案變化可能使映像不一致；如果可以，請先卸載它。
+
+= Reading a disk needs admin rights ({}).
+> 讀取磁碟需要管理員權限（{}）。
+
+= {} copied
+> 已複製 {}
+
+= , {} unreadable in {} area(s)
+> ，{} 無法讀取，分佈在 {} 個區域
+
+= , {} not finished
+> ，{} 未完成
+
+= 1 MiB aligned
+> 1 MiB 對齊
+
+= sector aligned
+> 磁區對齊
+
+= Partition table not read: {e}
+> 未讀取分割區表：{e}
+
+= Partition table: {r}
+> 分割區表：{r}
+
+= MBR can only use the first {} of this disk; the rest needs GPT
+> MBR 只能使用這塊磁碟的前 {}；其餘部分需要 GPT
+
+= no partition table
+> 沒有分割區表
+
+= The filesystem covers the whole disk (no partition table).
+> 檔案系統覆蓋整塊磁碟（沒有分割區表）。
+
+= The {} filesystem is {} but its partition is only {}: the table may have been changed or damaged.
+> {} 檔案系統有 {}，但它的分割區只有 {}：分割區表可能被改動或損壞了。
+
+= Type says {} but it holds {}.
+> 型別標為 {}，但裡面是 {}。
+
+= Starts off a {physical}-byte physical sector boundary: writes are slower and wear an SSD more.
+> 起始位置沒有對齊 {physical} 位元組的物理磁區邊界：寫入更慢，並會加劇固態硬碟的磨損。
+
+= Some partitions overlap: the table is damaged.
+> 有些分割區相互重疊：分割區表已損壞。
+
+= LUKS unlocked as {}
+> LUKS 已解鎖為 {}
+
+= LVM volume {}
+> LVM 卷 {}
+
+= RAID array {dev}
+> RAID 陣列 {dev}
+
+= in the partition table
+> 在分割區表中
+
+= in the backup GPT
+> 在備份 GPT 中
+
+= filesystem header
+> 檔案系統頭
+
+= NTFS backup boot sector
+> NTFS 備份引導磁區
+
+= unknown contents
+> 內容未知
+
+= EFI System
+> EFI 系統
+
+= bad selection
+> 選擇無效
+
+= {} is not on a sector boundary
+> {} 不在磁區邊界上
+
+= nothing to restore: every chosen partition is already in the table
+> 沒有需要還原的：選中的分割區都已在分割區表中
+
+= a filesystem starts at the very beginning of this disk; writing a partition table there would damage it
+> 這塊磁碟的最開頭就是一個檔案系統；在那裡寫分割區表會損壞它
+
+= the chosen partitions overlap: untick one of each overlapping pair
+> 選中的分割區相互重疊：每對重疊的分割區請取消勾選其中一個
+
+= NTFS: {msg}
+> NTFS：{msg}
+
+= not an NTFS volume
+> 不是 NTFS 卷
+
+= unusual sector or cluster size
+> 不常見的磁區或叢集大小
+
+= unusual MFT record size
+> 不常見的 MFT 記錄大小
+
+= bad data runs
+> 資料執行無效
+
+= bad data run
+> 資料執行無效
+
+= data run too long
+> 資料執行過長
+
+= negative cluster in data run
+> 資料執行中有負的叢集號
+
+= data run beyond the end of any NTFS volume
+> 資料執行超出了任何 NTFS 卷的末尾
+
+= $MFT record is damaged
+> $MFT 記錄已損壞
+
+= $MFT has no data runs (very fragmented MFT)
+> $MFT 沒有資料執行（MFT 碎片過多）
+
+= MFT too small
+> MFT 太小
+
+= MFT data runs are incomplete (attribute list not supported)
+> MFT 資料執行不完整（不支援屬性列表）
+
+= MFT read thread failed
+> MFT 讀取執行緒失敗
+
+= scan cancelled
+> 掃描已取消
+
+= root folder record missing
+> 缺少根資料夾記錄
+
+= folder not found in the MFT
+> 在 MFT 中找不到資料夾
+
+= access at byte {off} is outside the partition-table areas (unusual layout)
+> 在第 {off} 位元組處的訪問超出了分割區表區域（佈局不常見）
+
+= seek before start
+> 定位到起始位置之前
+
+= permission denied ({})
+> 權限被拒絕（{}）
+
+= the GPT does not end at the end of the disk (cloned to a different-size disk?)
+> GPT 沒有在磁碟末尾結束（是否克隆到了大小不同的磁碟？）
+
+= the primary GPT header is damaged (only the backup is readable)
+> 主 GPT 頭已損壞（只有備份可讀）
+
+= GPT is unreadable: {e}
+> GPT 無法讀取：{e}
+
+= sector 0 holds data that is not a partition table (a filesystem written to the whole disk?)
+> 磁區 0 中的資料不是分割區表（是否有檔案系統直接寫在整塊磁碟上？）
+
+= protective MBR found but the GPT behind it is missing
+> 找到了保護性 MBR，但其後的 GPT 不見了
+
+= has extended / logical partitions (editing those is not supported)
+> 含有擴充套件 / 邏輯分割區（不支援編輯這些分割區）
+
+= MBR type on a GPT disk
+> GPT 磁碟上的 MBR 型別
+
+= GPT type on an MBR disk
+> MBR 磁碟上的 GPT 型別
+
+= no partition table style
+> 沒有分割區表樣式
+
+= internal check failed: rendered table differs from the plan
+> 內部檢查失敗：生成的分割區表與計劃不一致
+
+= not a diskscope partition-table backup (or damaged)
+> 不是 diskscope 的分割區表備份（或已損壞）
+
+= the disk is busy (in use by a mount, swap, LVM or another program)
+> 磁碟正忙（被掛載、交換分割區、LVM 或其他程式佔用）
+
+= the kernel could not re-read the table ({}); reboot to use the new layout
+> 核心無法重新讀取分割區表（{}）；請重啟以使用新佈局
+
+= Windows could not refresh the disk ({e}); reboot to use the new layout
+> Windows 無法重新整理磁碟（{e}）；請重啟以使用新佈局
+
+= there are no changes to write
+> 沒有要寫入的更改
+
+= read failed: {e}
+> 讀取失敗：{e}
+
+= the partition table on disk changed since it was read — reopen the disk
+> 磁碟上的分割區表在讀取後發生了變化——請重新開啟磁碟
+
+= backup failed, nothing written: {e}
+> 備份失敗，未寫入任何內容：{e}
+
+= WRITE FAILED: {e}. Restore from {}
+> 寫入失敗：{e}。請從 {} 還原
+
+= verification failed: the disk does not show the expected table. Restore from {}
+> 驗證失敗：磁碟上的分割區表與預期不符。請從 {} 還原
+
+=     (no partitions)\n
+>     （沒有分割區）\n
+
+= no table
+> 沒有分割區表
+
+= Restore {} from backup {}\n(taken from {} at unix time {}).\nNow ({}):\n{}After restore ({}):\n{}The current table is backed up first.
+> 從備份 {1} 還原 {0}\n（取自 {2}，unix 時間 {3}）。\n現在（{4}）：\n{5}還原後（{6}）：\n{7}會先備份當前的分割區表。
+
+= the backup was taken from a disk of a different size
+> 備份取自大小不同的磁碟
+
+= the backup was taken from a disk with a different sector size
+> 備份取自磁區大小不同的磁碟
+
+= type 0x{id:02X}
+> 型別 0x{id:02X}
+
+= size not understood (try 20G, 512M or max)
+> 無法識別該大小（試試 20G、512M 或 max）
+
+= no such partition
+> 沒有這個分割區
+
+= size must be greater than zero
+> 大小必須大於零
+
+= image must be at least 4 MiB
+> 映像至少需要 4 MiB
+
+= Create a new empty {} partition table (removes all partitions from the table)
+> 新建一個空的 {} 分割區表（會從表中刪除所有分割區）
+
+= Create {} {} partition at sector {}
+> 在磁區 {2} 處建立 {0} {1} 分割區
+
+=  named "{name}"
+> ，名稱為“{name}”
+
+= Delete partition #{number}
+> 刪除分割區 #{number}
+
+= Grow partition #{number}: {} → {} (filesystem must be grown separately)
+> 擴大分割區 #{number}：{} → {}（檔案系統需要另外擴充套件）
+
+= Rename partition #{number} to "{name}"
+> 把分割區 #{number} 重新命名為“{name}”
+
+= Change type of partition #{number} to {}
+> 把分割區 #{number} 的型別改為 {}
+
+= {} boot flag on partition #{number}
+> {}分割區 #{number} 的啟動標誌
+
+= Set
+> 設定
+
+= Clear
+> 清除
+
+= Write a new {} partition table to list the recovered partitions
+> 寫入新的 {} 分割區表以列出復原的分割區
+
+= Restore {} {} partition at sector {start} ({}, type {})
+> 在磁區 {start} 處還原 {} {} 分割區（{}，型別 {}）
+
+= kept at its original, unaligned position
+> 保持在原來未對齊的位置
+
+= this table is read-only: {r}
+> 此分割區表為只讀：{r}
+
+= the disk has no partition table yet — create one first
+> 磁碟還沒有分割區表——請先建立一個
+
+= refusing to overwrite sector 0: {r}
+> 拒絕覆蓋磁區 0：{r}
+
+= MBR can only address {}; use GPT for this disk
+> MBR 只能定址 {}；這塊磁碟請使用 GPT
+
+= MBR cannot address this whole disk; use GPT
+> MBR 無法定址整塊磁碟；請使用 GPT
+
+= {} type does not fit a {} table
+> {} 型別不適用於 {} 分割區表
+
+= the partition lies outside the usable area of the disk
+> 該分割區位於磁碟可用區域之外
+
+= it overlaps partition #{}
+> 它與分割區 #{} 重疊
+
+= MBR partitions cannot have names
+> MBR 分割區不能有名稱
+
+= no free partition slots (MBR allows 4)
+> 沒有空閒的分割區槽（MBR 最多 4 個）
+
+= {} is not available on {}
+> {} 在 {} 上不可用
+
+= start must be aligned to 1 MiB
+> 起始位置必須按 1 MiB 對齊
+
+= a partition must be at least 1 MiB
+> 分割區至少需要 1 MiB
+
+= the partition does not fit in free space
+> 空閒空間放不下這個分割區
+
+= name is longer than 36 characters
+> 名稱超過 36 個字元
+
+= shrinking is not supported: it would cut off data at the end
+> 不支援縮小：會截掉末尾的資料
+
+= the new size is the same as the current size
+> 新大小與當前大小相同
+
+= not enough free space after the partition (it can grow to {} at most)
+> 分割區後面的空閒空間不足（最多隻能擴大到 {}）
+
+= the boot flag only exists on MBR disks
+> 啟動標誌只存在於 MBR 磁碟上
+
+= Dry run for {} ({}).\n
+> {}（{}）的演練。\n
+
+= Resulting table:\n
+> 結果分割區表：\n
+
+=   (no partitions)\n
+>   （沒有分割區）\n
+
+= The current table area is backed up to {} before writing.
+> 寫入前，當前分割區表區域會備份到 {}。
+
+= the image file changed size since it was opened
+> 映像檔案在開啟後大小發生了變化
+
+= image file not usable: {e}
+> 映像檔案不可用：{e}
+
+= the disk is no longer present
+> 磁碟已不存在
+
+= the disk size changed since it was opened
+> 磁碟在開啟後大小發生了變化
+
+= {} holds the running operating system
+> {} 上執行著當前的作業系統
+
+= {} is mounted at {m} — unmount it first
+> {} 掛載在 {m}——請先卸載
+
+= {label} is in use by {} (LVM / LUKS / RAID) — close it first
+> {label} 正被 {} 使用（LVM / LUKS / RAID）——請先關閉它
+
+= Would create {} and reserve {} ({} bytes).\nFree space: {} → {} of {}.
+> 將建立 {} 並預留 {}（{} 位元組）。\n空閒空間：{} → {}（共 {}）。
+
+= a file already exists at that path (it is never overwritten)
+> 該路徑已存在檔案（絕不會覆蓋它）
+
+= folder {} is not usable: {e}
+> 資料夾 {} 不可用：{e}
+
+= not enough free space (keeps at least {} free)
+> 空閒空間不足（至少保留 {} 空閒）
+
+= Reads as zeros: the data is gone (erased by the SSD's TRIM, or wiped). Recovering it gives an empty file.
+> 讀出來全是零：資料已經沒了（被固態硬碟的 TRIM 擦除或被清空）。復原後只會得到一個空檔案。
+
+= Starts like a real {t} file: very likely intact.
+> 開頭與真正的 {t} 檔案一致：很可能完好。
+
+= Does not start like a {t} file: its clusters were reused or erased (on BitLocker, erased data reads as noise). Recovering it probably gives a damaged file.
+> 開頭不像 {t} 檔案：它的叢集已被重用或擦除（在 BitLocker 上，被擦除的資料讀出來是雜亂資料）。復原後很可能是損壞的檔案。
+
+= Readable text.
+> 可讀的文本。
+
+= No way to tell from the content whether it is intact.
+> 無法從內容判斷它是否完好。
+
+= offset too large
+> 偏移量太大
+
+= read past end of volume
+> 讀取超出了卷的末尾
+
+= read past end of partition
+> 讀取超出了分割區的末尾
+
+= Good
+> 良好
+
+= Partly overwritten ({p}%)
+> 部分被覆蓋（{p}%）
+
+= Overwritten
+> 已被覆蓋
+
+= Empty
+> 空
+
+= Incomplete
+> 不完整
+
+= Not supported ({w})
+> 不支援（{w}）
+
+= (lost folder {idx})
+> （丟失的資料夾 {idx}）
+
+= the volume bitmap could not be read
+> 無法讀取卷點陣圖
+
+= no NTFS, FAT or exFAT filesystem here
+> 這裡沒有 NTFS、FAT 或 exFAT 檔案系統
+
+= The volume bitmap could not be read, so it is unknown whether deleted files were overwritten.
+> 無法讀取卷點陣圖，因此不知道已刪除的檔案是否被覆蓋。
+
+= $MFT has no data runs
+> $MFT 沒有資料執行
+
+= Recovered {} file(s), {}, to {}
+> 已復原 {} 個檔案（{}）到 {}
+
+=  · {} with damaged parts
+>  · {} 個有損壞的部分
+
+=  · {} failed
+>  · {} 個失敗
+
+= its cluster list is incomplete
+> 它的叢集列表不完整
+
+= no such file
+> 沒有這個檔案
+
+= {} · {} · {} · BitLocker, unlocked
+> {} · {} · {} · BitLocker，已解鎖
+
+= Whole disk {} · {} · {} (search by content)
+> 整塊磁碟 {} · {} · {}（按內容搜尋）
+
+= whole image, {}
+> 整個映像，{}
+
+= partition {}, {}
+> 分割區 {}，{}
+
+= whole image (search by content)
+> 整個映像（按內容搜尋）
+
+= choose a folder to save the recovered files in
+> 選擇用來儲存復原檔案的資料夾
+
+= that folder's drive does not exist
+> 該資料夾所在的磁碟不存在
+
+= {} is on {sd}, the disk you are recovering from. Saving there can overwrite the very files you want back: choose another drive (a USB stick or external disk).
+> {} 位於 {sd}，也就是你正在復原的磁碟。儲存到那裡可能覆蓋你想找回的檔案：請選擇另一塊磁碟（隨身碟或行動硬碟）。
+
+= not enough free space: {} needed, {} free
+> 空閒空間不足：需要 {}，當前空閒 {}
+
+= Found by content, so names and folders are lost (photos and videos are named by the time they were taken); each file is assumed to be stored in one piece (true for most camera and phone files).{} {incomplete} more start(s) had no readable end and were left out.
+> 按內容找到，因此檔名和資料夾都已丟失（照片和影片按拍攝時間命名）；假設每個檔案都是連續存放的（大多數相機和手機檔案如此）。{} 另有 {incomplete} 個開頭找不到可讀的結尾，已略過。
+
+=  Only free space was searched: files that still exist were skipped.
+>  只搜尋了空閒空間：仍然存在的檔案已跳過。
+
+=  The map of used space could not be read, so everything was searched: files that still exist are found too.
+>  無法讀取已用空間的分佈，因此搜尋了全部空間：仍然存在的檔案也會被找到。
+
+= not a FAT volume
+> 不是 FAT 卷
+
+= FAT does not keep the cluster list of a deleted file: it is read as one piece from its first cluster, which holds for most files written in one go.
+> FAT 不保留已刪除檔案的叢集列表：會從它的第一個叢集開始當作連續的一段讀取，對於大多數一次寫入的檔案都成立。
+
+= not an exFAT volume
+> 不是 exFAT 卷
+
+= unusual exFAT geometry
+> 不常見的 exFAT 結構
+
+= The allocation bitmap could not be read, so it is unknown whether deleted files were overwritten.
+> 無法讀取分配點陣圖，因此不知道已刪除的檔案是否被覆蓋。
+
+= the allocation bitmap could not be read
+> 無法讀取分配點陣圖
+
+= fast NTFS scan not used: {e}
+> 未使用快速 NTFS 掃描：{e}
+
+= This is a virtual disk: it has no SMART data. That is normal in a virtual machine.
+> 這是虛擬磁碟：它沒有 SMART 資料。在虛擬機器中這很正常。
+
+= This USB drive does not pass SMART data through: most flash drives and many USB enclosures don't. That is normal, not a fault.
+> 這個 USB 磁碟不傳遞 SMART 資料：大多數 隨身碟和很多 USB 硬碟盒都不傳遞。這很正常，不是故障。
+
+= This drive or its controller does not answer SMART queries.
+> 這塊磁碟或它的控制器不響應 SMART 查詢。
+
+= available spare below threshold
+> 可用備用空間低於閾值
+
+= temperature outside safe range
+> 溫度超出安全範圍
+
+= reliability degraded by media errors
+> 介質錯誤導致可靠性下降
+
+= drive is in read-only mode
+> 磁碟處於只讀模式
+
+= volatile memory backup failed
+> 易失性記憶體備份失敗
+
+= rated endurance used up
+> 額定耐久度已耗盡
+
+= {media_errors} media/integrity errors
+> {media_errors} 個介質/完整性錯誤
+
+= {spare}% (threshold {spare_thresh}%)
+> {spare}%（閾值 {spare_thresh}%）
+
+= {} below threshold
+> {} 低於閾值
+
+= NVMe status 0x{r:x}
+> NVMe 狀態 0x{r:x}
+
+= ATA commands not available (device or USB bridge does not pass them through)
+> ATA 命令不可用（裝置或 USB 橋接晶片不傳遞這些命令）
+
+= short NVMe response
+> NVMe 響應過短
+
+= SMART not available
+> SMART 不可用
+
+= not read
+> 未讀取
+
+= read error
+> 讀取錯誤
+
+= internal error (see log)
+> 內部錯誤（見日誌）
+
+= Move to trash: {}\n{} in {} file(s). Recoverable from the trash.
+> 移到資源回收筒：{}\n{} 個檔案中共 {}。可以從資源回收筒復原。
+
+= refusing to trash a filesystem root
+> 拒絕把檔案系統根目錄移到資源回收筒
+
+= refusing to trash your home folder
+> 拒絕把你的主資料夾移到資源回收筒
+
+= path no longer exists
+> 路徑已不存在
+
+= under a minute left
+> 剩餘不到一分鐘
+
+= about {} min left
+> 大約還剩 {} 分鐘
+
+= about {} h {} min left
+> 大約還剩 {} 小時 {} 分鐘
+
+= not written yet
+> 尚未寫入
+
+= wrong data
+> 資料錯誤
+
+= write error
+> 寫入錯誤
+
+= Writes {} of test files ({} × up to 1 GiB) into a new folder\n  {}\nthen reads all of it back and checks every byte. The files are deleted at the end.\nExisting files are not touched. {} of {} free space is used.
+> 在新資料夾\n  {2}\n中寫入 {0} 的測試檔案（{1} 個，每個最多 1 GiB），然後全部讀回並逐位元組檢查。最後會刪除這些檔案。\n不會動已有的檔案。會使用 {4} 空閒空間中的 {3}。
+
+= this folder is on a RAM disk (tmpfs), not a drive
+> 這個資料夾在記憶體盤（tmpfs）上，而不是磁碟上
+
+= this is the boot partition; filling it could stop the computer from starting. Test another drive.
+> 這是啟動分割區；把它寫滿可能導致電腦無法啟動。請測試另一塊磁碟。
+
+= not enough free space to test ({} free, a safety margin is kept)
+> 空閒空間不足，無法測試（空閒 {}，需保留安全餘量）
+
+= This is the system drive: filling it can make programs fail until the test ends. Consider testing a set amount instead.
+> 這是系統磁碟：在測試結束前，把它寫滿可能導致程式出錯。可以考慮只測試一定的容量。
+
+= Writing {} uses a little of this SSD's write endurance.
+> 寫入 {} 會消耗這塊固態硬碟少量的寫入壽命。
+
+= SMART reports this drive as failing: writing to it can make things worse. Copy your data off first.
+> SMART 報告這塊磁碟正在損壞：向它寫入可能讓情況更糟。請先把資料複製出來。
+
+= SMART reports problems with this drive: back up its data before a write test.
+> SMART 報告這塊磁碟有問題：寫入測試前請先備份它的資料。
+
+= FAKE OR FAILING DRIVE: data is only correct for the first {}. Everything written after that was lost or wrong. The drive is probably much smaller than it claims; do not store anything on it beyond that.
+> 假盤或正在損壞的磁碟：只有前 {} 的資料是正確的。之後寫入的所有內容都丟失或出錯了。這塊盤的實際容量可能比標稱的小得多；超出這個範圍不要存放任何東西。
+
+= PROBLEMS FOUND: {} verified, {} came back wrong, {} could not be read, {} could not be written. Back up anything on this drive and stop using it.
+> 發現問題：已驗證 {}，{} 讀回錯誤，{} 無法讀取，{} 無法寫入。請備份這塊磁碟上的所有東西並停止使用它。
+
+= Stopped: {} verified, no errors so far.
+> 已停止：已驗證 {}，目前沒有錯誤。
+
+= PASSED: all {} written and read back without a single wrong byte.
+> 通過：寫入的全部 {} 已讀回，沒有一個位元組出錯。
+
+= Deleting test files
+> 正在刪除測試檔案
+
+= Finished
+> 已完成
+
+= cannot create files in {} (permission denied); choose a folder you own
+> 無法在 {} 中建立檔案（權限被拒絕）；請選擇一個屬於你的資料夾
+
+= cannot create files in {}: {e}
+> 無法在 {} 中建立檔案：{e}
+
+= Writing
+> 正在寫入
+
+= writing stopped at {}: {e}
+> 寫入在 {} 處停止：{e}
+
+= Checking
+> 正在檢查
+
+= {v} is in use and could not be locked ({e})
+> {v} 正在使用中，無法鎖定（{e}）
+
+= {v} could not be dismounted ({e})
+> 無法卸載 {v}（{e}）
+
+=  · {} free
+>  · 空閒 {}
+
+= custom folder
+> 自定義資料夾
+
+= no mounted drive
+> 沒有已掛載的磁碟
+
+= or folder
+> 或資料夾
+
+= any folder on the drive to test
+> 要測試的磁碟上的任意資料夾
+
+= Speed test
+> 速度測試
+
+= Fill & verify
+> 寫滿並校驗
+
+= Measures how fast the drive reads and writes, with a temporary test file. It runs sequential and random reads and writes, bypassing the system cache. Only the test file is written; it is deleted at the end.
+> 用一個臨時測試檔案測量磁碟的讀寫速度。會繞過系統快取，執行順序和隨機的讀寫測試。只會寫入測試檔案，結束時會刪除它。
+
+= Test file size
+> 測試檔案大小
+
+= larger shows when an SSD's fast cache runs out
+> 越大越能看出固態硬碟的快取記憶體何時用完
+
+= Stop
+> 停止
+
+= Start speed test
+> 開始速度測試
+
+= The test failed
+> 測試失敗
+
+= · this filesystem does not allow bypassing the cache: read results may be too high
+> · 此檔案系統不允許繞過快取：讀取結果可能偏高
+
+= Sequential write speed over the test file
+> 在測試檔案上的順序寫入速度
+
+= Speed dropped from about {}/s to {}/s: the drive's fast write cache filled up. That is normal for many SSDs and USB sticks.
+> 速度從約 {}/s 降到了 {}/s：磁碟的高速寫入快取已滿。對很多固態硬碟和 隨身碟來說這很正常。
+
+= Fills free space with test files, reads everything back and checks every byte. Catches fake-capacity USB sticks and SD cards, bad areas and data that changes after writing. Existing files are not touched; the test files are deleted at the end.
+> 用測試檔案寫滿空閒空間，全部讀回並逐位元組檢查。可以發現虛標容量的 隨身碟和 SD 卡、壞區以及寫入後會變化的資料。不會動已有的檔案；結束時會刪除測試檔案。
+
+= Amount
+> 容量
+
+= all free space
+> 全部空閒空間
+
+= e.g. 8G; empty = all free space (a small safety margin is kept)
+> 例如 8G；留空 = 全部空閒空間（會保留少量安全餘量）
+
+= Keep the test files afterwards (to check them again later)
+> 之後保留測試檔案（以便以後再次檢查）
+
+= Start fill & verify
+> 開始寫滿並校驗
+
+= Amount not understood (try 8G or 500M).
+> 無法識別該容量（試試 8G 或 500M）。
+
+=  · write {}/s
+>  · 寫入 {}/s
+
+=  · read {}/s
+>  · 讀取 {}/s
+
+= {} written · {} checked{speeds} · {}
+> 已寫入 {} · 已檢查 {}{speeds} · {}
+
+= 1 square ≈ {}
+> 1 格 ≈ {}
+
+= Test files kept in {}
+> 測試檔案保留在 {}
+
+=  · {n} partition{}
+>  · {n} 個分割區
+
+=  · {} used
+>  · 已用 {}
+
+= Step {} of 3
+> 第 {} 步，共 3 步
+
+= Which drive should be copied?
+> 要複製哪塊磁碟？
+
+= It is only read. Unreadable spots are retried, then skipped and reported.
+> 它只會被讀取。無法讀取的位置會重試，然後跳過並報告。
+
+= Reports that it is failing: copy it soon.
+> 報告它正在損壞：請儘快複製。
+
+= Reports a health warning.
+> 報告了健康警告。
+
+= Running the operating system now, so it keeps changing. To copy it, start the computer from a live USB (copying the running system is planned).
+> 正在執行作業系統，因此它會不斷變化。要複製它，請從 Live USB 啟動電腦（複製正在執行的系統已在計劃中）。
+
+= {}  Or an image file
+> {}  或者一個映像檔案
+
+= Puts a copy made with Image disk back onto a drive.
+> 把用“製作磁碟映像”做的副本寫回到磁碟上。
+
+= path to a .img file
+> .img 檔案的路徑
+
+= Use
+> 使用
+
+= Copy it onto which drive?
+> 複製到哪塊磁碟？
+
+= Everything on that drive is replaced.
+> 該磁碟上的所有內容都會被替換。
+
+= {}  Copying {}
+> {}  正在複製 {}
+
+= Holds the running operating system: never a target.
+> 上面執行著當前的作業系統：永遠不能作為目標。
+
+= Uses {}-byte sectors, the source {}: partitions would land in the wrong place.
+> 使用 {} 位元組磁區，而源磁碟是 {}：分割區會落到錯誤的位置。
+
+=  · smaller than the source ({}): fits only if its partitions end in time
+>  · 比源磁碟小（{}）：只有當分割區在它的容量之內結束時才放得下
+
+= Reports that it is failing.
+> 報告它正在損壞。
+
+= Has partitions: they will be erased.
+> 有分割區：它們會被清除。
+
+= Connect the new drive
+> 連線新磁碟
+
+= No other drive is connected. Plug in the drive to copy onto; it shows up here.
+> 沒有連線其他磁碟。插上要複製到的磁碟，它會顯示在這裡。
+
+= Check the plan
+> 檢查計劃
+
+= Read it once. Nothing is written until you confirm below.
+> 讀一遍。在你下方確認之前不會寫入任何內容。
+
+= Reading the partition table and how much space each partition uses…
+> 正在讀取分割區表以及每個分割區使用了多少空間…
+
+= Check again
+> 重新檢查
+
+= Read both drives again (after plugging, unmounting or closing something)
+> 重新讀取兩塊磁碟（在插拔、卸載或關閉某些東西之後）
+
+= Grow the last partition to fill the new drive (when it is safe to)
+> 擴大最後一個分割區以佔滿新磁碟（在安全的情況下）
+
+= Afterwards
+> 之後
+
+= {}  Everything on {model} will be replaced
+> {}  {model} 上的所有內容都將被替換
+
+= Type its name to confirm:
+> 輸入它的名稱以確認：
+
+= Confirmation
+> 確認
+
+= {}  Erase {model} and copy
+> {}  清除 {model} 並複製
+
+= Type the new drive's name above first
+> 請先在上方輸入新磁碟的名稱
+
+= Copying
+> 正在複製
+
+= {} of {} · {}/s{}
+> {} / {} · {}/s{}
+
+= Copy
+> 複製
+
+= Check (read back from the new drive)
+> 檢查（從新磁碟讀回）
+
+= {} of {} {left}
+> {} / {} {left}
+
+= waiting for the copy
+> 等待複製完成
+
+= No unreadable spots so far
+> 目前沒有無法讀取的位置
+
+= {errs} read error(s) so far
+> 目前有 {errs} 個讀取錯誤
+
+= The copy keeps going and comes back to them: first per sector, then once more. What stays unreadable is written as zeros and listed at the end.
+> 複製會繼續進行，之後再回頭處理它們：先逐磁區讀取，再試一次。仍然無法讀取的部分會寫入零，並在最後列出。
+
+= Keep both drives connected
+> 保持兩塊磁碟都連線著
+
+= Unplugging either one ends the copy. Stopping is safe: the new drive is then left empty (no partition table).
+> 拔下任何一塊都會結束複製。停止是安全的：新磁碟會被留空（沒有分割區表）。
+
+= Stopping…
+> 正在停止…
+
+= {} min
+> {} 分鐘
+
+= The copy is complete and checked
+> 複製完成並已檢查
+
+= {} copied onto {} in {took}, and read back without a difference.
+> 用時 {took} 把 {} 複製到 {}，讀回後沒有任何差異。
+
+= • {} at {} ({})
+> • {1} 處的 {0}（{2}）
+
+= • and {} more
+> • 還有 {} 處
+
+= Copied, but {} could not be read
+> 已複製，但有 {} 無法讀取
+
+= Those spots are zeros on the new drive. Files that used them are damaged there; the rest is fine. Check the filesystem before using the new drive (Windows: chkdsk /f; Linux: fsck).\n{}
+> 這些位置在新磁碟上是零。用到它們的檔案在新磁碟上已損壞；其餘都沒問題。使用新磁碟前請先檢查檔案系統（Windows：chkdsk /f；Linux：fsck）。\n{}
+
+= The new partitions show up after a restart
+> 重啟後新分割區才會顯示出來
+
+= What to do now
+> 現在該做什麼
+
+= The copy failed
+> 複製失敗
+
+= {}  Copy another drive
+> {}  複製另一塊磁碟
+
+= {} items selected
+> 已選擇 {} 項
+
+= …and {} more
+> …還有 {} 項
+
+= Move {} items to trash…
+> 把 {} 項移到資源回收筒…
+
+= Ctrl+click a tile to add or remove it.
+> 按住 Ctrl 按一下方塊可新增或移除它。
+
+= {:.1}% of {}
+> 佔 {1} 的 {0}%
+
+= {} files
+> {} 個檔案
+
+= changed {}
+> 修改於 {}
+
+= What's inside
+> 裡面有什麼
+
+= Largest files
+> 最大的檔案
+
+= Open
+> 開啟
+
+= Show in {}
+> 在{}中顯示
+
+= Trash…
+> 移到資源回收筒…
+
+= Click a tile for its details.
+> 按一下方塊檢視詳細資訊。
+
+= {}  Restart as administrator
+> {}  以管理員身份重啟
+
+= Opens a new window with administrator rights on the same page
+> 在同一頁面開啟一個帶管理員權限的新視窗
+
+= Needs administrator rights: {}
+> 需要管理員權限：{}
+
+= Not supported on this system
+> 此係統不支援
+
+= Not restarted: permission was not given.
+> 未重啟：沒有獲得許可。
+
+= The administrator window closed before it opened ({s}).
+> 管理員視窗在開啟前就關閉了（{s}）。
+
+= Not restarted: the administrator prompt was declined.
+> 未重啟：管理員授權請求被拒絕。
+
+= Could not restart as administrator: {e}
+> 無法以管理員身份重啟：{e}
+
+= Could not restart as administrator.
+> 無法以管理員身份重啟。
+
+= Waiting for permission…
+> 正在等待許可…
+
+= Answer the Windows administrator prompt.
+> 請回應 Windows 的管理員授權提示。
+
+= Enter your password in the system dialog.
+> 請在系統對話方塊中輸入你的密碼。
+
+= {how} A new diskscope window opens on this page, and this one closes.
+> {how} 會在此頁面開啟一個新的 diskscope 視窗，並關閉這個視窗。
+
+= No answer yet? The dialog may be behind other windows.
+> 還沒有反應？對話方塊可能被其他視窗擋住了。
+
+= {}  Search file names
+> {}  搜尋檔名
+
+= All types
+> 所有型別
+
+= {} matching files · {} · showing the largest {}
+> {} 個匹配的檔案 · {} · 顯示最大的 {} 個
+
+= {} matching files · {}
+> {} 個匹配的檔案 · {}
+
+= No files match.
+> 沒有匹配的檔案。
+
+= {}\n{} · {} · modified {}
+> {}\n{} · {} · 修改於 {}
+
+= {}  Show in treemap
+> {}  在方塊圖中顯示
+
+= {}  Show in {}
+> {}  在{}中顯示
+
+= {}  Move to trash…
+> {}  移到資源回收筒…
+
+= All tools
+> 所有工具
+
+= The full app, with every tool
+> 完整的應用，包含所有工具
+
+= Step 2 of 2
+> 第 2 步，共 2 步
+
+= What would you like to do?
+> 你想做什麼？
+
+= Nothing is changed on your drives until you say so.
+> 在你同意之前，不會對你的磁碟做任何改動。
+
+= Get deleted files back
+> 找回已刪除的檔案
+
+= Photos, documents, a formatted card or USB stick.
+> 照片、文件、被格式化的儲存卡或 隨身碟。
+
+= Check a drive's health
+> 檢查磁碟的健康狀況
+
+= Is it safe to trust? What does it report about itself?
+> 它可靠嗎？它自己報告了什麼？
+
+= Free up space
+> 釋放空間
+
+= See what fills a drive, biggest first.
+> 看看是什麼佔滿了磁碟，從大到小。
+
+= Move to a new drive
+> 換到新磁碟
+
+= Copy a whole drive onto another one, e.g. before the old one fails.
+> 把整塊磁碟複製到另一塊上，例如在舊盤壞掉之前。
+
+= Show this screen when diskscope opens
+> 開啟 diskscope 時顯示此介面
+
+= Where were the files?
+> 檔案原來在哪裡？
+
+= Pick the drive, card or USB stick they were on. It is only read.
+> 選擇它們原來所在的磁碟、儲存卡或 隨身碟。它只會被讀取。
+
+= No drives to read
+> 沒有可讀取的磁碟
+
+= No NTFS, FAT or exFAT volume or readable disk was found. Reading whole disks may need admin.
+> 沒有找到 NTFS、FAT 或 exFAT 卷，也沒有可讀的磁碟。讀取整塊磁碟可能需要管理員權限。
+
+= No readable file list here: search it by content (slower; names are lost).
+> 這裡沒有可讀的檔案列表：按內容搜尋（較慢；檔名會丟失）。
+
+= Read its file list: deleted files with their names, in seconds.
+> 讀取它的檔案列表：幾秒鐘內列出已刪除的檔案及其名稱。
+
+= SSD: deleted files are often already erased.
+> 固態硬碟：已刪除的檔案往往已被擦除。
+
+= Which drive?
+> 哪塊磁碟？
+
+= Health is read from the drive itself. Nothing is written.
+> 健康資訊從磁碟本身讀取。不會寫入任何內容。
+
+=  · this computer's system drive
+>  · 本電腦的系統磁碟
+
+= Where should we look?
+> 要在哪裡尋找？
+
+= Your own files, or a whole drive. Scanning only reads.
+> 你自己的檔案，或整塊磁碟。掃描只會讀取。
+
+= Your files
+> 你的檔案
+
+= {} free of {}
+> 空閒 {}，共 {}
+
+= A reading is saved each time health is read here, at most once an hour unless something changed. Reading SMART needs administrator rights.
+> 每次在這裡讀取健康狀況時都會儲存一條讀數，除非有變化，否則最多每小時一次。讀取 SMART 需要管理員權限。
+
+= {}  No worrying trends: error counters are flat.
+> {}  沒有令人擔憂的趨勢：錯誤計數保持平穩。
+
+= Show
+> 顯示
+
+= Latest readings
+> 最近的讀數
+
+= When (UTC)
+> 時間（UTC）
+
+= Status
+> 狀態
+
+= Power-on hours
+> 通電時間（小時）
+
+= No values for this yet
+> 這一項還沒有數值
+
+= Automatic checks
+> 自動檢查
+
+= Turn off
+> 關閉
+
+= Turn on daily checks
+> 開啟每日檢查
+
+= Daily checks turned off.
+> 每日檢查已關閉。
+
+= Daily checks turned on.
+> 每日檢查已開啟。
+
+= Turning this on or off needs administrator rights.
+> 開啟或關閉此項需要管理員權限。
+
+= Reading drive details…
+> 正在讀取磁碟詳細資訊…
+
+= Reading the partition table…
+> 正在讀取分割區表…
+
+= {} table
+> {} 分割區表
+
+= disk ID {id}
+> 磁碟 ID {id}
+
+= {} unallocated
+> {} 未分配
+
+= Showing only what the system lists
+> 只顯示系統列出的內容
+
+= Filesystem details need admin ({}).
+> 檔案系統詳細資訊需要管理員權限（{}）。
+
+= Unallocated space
+> 未分配空間
+
+= Whole disk
+> 整塊磁碟
+
+= Partition {n}
+> 分割區 {n}
+
+= starts at {}
+> 起始於 {}
+
+= name "{}"
+> 名稱“{}”
+
+= filesystem size {}
+> 檔案系統大小 {}
+
+= Find lost partitions on this disk
+> 在這塊磁碟上尋找丟失的分割區
+
+= Something looks missing or damaged: a scan only reads the disk.
+> 看起來有東西丟失或損壞：掃描只會讀取磁碟。
+
+= diskscope could not open its window.\n\n{}\n\nThis usually means the graphics driver is missing or too old. Updating the GPU driver normally fixes it.\n\nLog: {}
+> diskscope 無法開啟視窗。\n\n{}\n\n這通常說明顯示卡驅動缺失或過舊。更新顯示卡驅動一般就能解決。\n\n日誌：{}
+
+= Tests
+> 測試
+
+= Check how a drive reads, writes and performs.
+> 檢查磁碟的讀取、寫入和效能表現。
+
+= Surface scan (read-only)
+> 表面掃描（只讀）
+
+= Speed
+> 速度
+
+= {} admin
+> {} 管理員
+
+= {} user
+> {} 普通使用者
+
+= Restart as admin
+> 以管理員重啟
+
+= Health, surface scan, partitions and recovery need administrator rights
+> 健康狀況、表面掃描、分割區和資料復原需要管理員權限
+
+= Running as administrator
+> 正以管理員身份執行
+
+= Running as a normal user: health, surface scan and partitions need admin. Click to restart as administrator.
+> 正以普通使用者身份執行：健康狀況、表面掃描和分割區需要管理員權限。點選以管理員身份重啟。
+
+= Appearance
+> 外觀
+
+= Administrator
+> 管理員
+
+= Normal user
+> 普通使用者
+
+= Start screen: what would you like to do?
+> 開始介面：你想做什麼？
+
+= Appearance: theme and layout
+> 外觀：主題和佈局
+
+= {} can be cleaned up
+> {} 可以清理
+
+= · {} items: {}
+> · {} 項：{}
+
+= Review
+> 檢視
+
+= Cleanup suggestions
+> 清理建議
+
+= Caches, temp files, build output and old downloads. Selected items are moved to the trash, so they can be restored.
+> 快取、臨時檔案、編譯輸出和舊的下載檔案。選中的專案會移到資源回收筒，因此可以復原。
+
+= Select all
+> 全選
+
+= {} selected · {}
+> 已選擇 {} · {}
+
+= Close
+> 關閉
+
+= Move selected to trash…
+> 把選中的專案移到資源回收筒…
+
+= {}  Drop a folder to scan it
+> {}  拖放資料夾即可掃描
+
+= Theme
+> 主題
+
+= Match system light/dark mode
+> 跟隨系統的淺色/深色模式
+
+= Dark mode uses {}, light mode uses {}. Pick one dark and one light theme.
+> 深色模式使用 {}，淺色模式使用 {}。請選擇一個深色主題和一個淺色主題。
+
+= Language
+> 語言
+
+= System ({})
+> 跟隨系統（{}）
+
+= Sidebar
+> 側邊欄
+
+= Icon rail (opens on hover)
+> 圖示欄（懸停時展開）
+
+= Full sidebar
+> 完整側邊欄
+
+= Top tabs
+> 頂部標籤
+
+= Density
+> 密度
+
+= Comfortable
+> 寬鬆
+
+= Compact
+> 緊湊
+
+= Accent
+> 強調色
+
+= Theme colour
+> 主題顏色
+
+= Any colour
+> 任意顏色
+
+= Text size
+> 文字大小
+
+= Reset
+> 重置
+
+= Usage
+> 空間佔用
+
+= Details panel beside the treemap
+> 在方塊圖旁邊顯示詳細資訊面板
+
+= What is using the space, largest first.
+> 什麼佔用了空間，從大到小。
+
+= Parent folder
+> 上級資料夾
+
+= Folder or drive to scan, e.g. C:\ or /home
+> 要掃描的資料夾或磁碟，例如 C:\ 或 /home
+
+= Scan
+> 掃描
+
+= Preallocate…
+> 預分配…
+
+= Choose a drive to scan
+> 選擇要掃描的磁碟
+
+= {}  {}   {:.0}% used
+> {}  {}   已用 {:.0}%
+
+= Scanning…  {} files · {}
+> 正在掃描…  {} 個檔案 · {}
+
+= Cancel
+> 取消
+
+= Couldn't scan {}
+> 無法掃描 {}
+
+= {} files · {} take the most: {}
+> {} 個檔案 · {} 佔用最多：{}
+
+= {} fast NTFS scan
+> {} 快速 NTFS 掃描
+
+=   · some folders unreadable
+>   · 部分資料夾無法讀取
+
+= {}  Treemap
+> {}  方塊圖
+
+= {}  List
+> {}  列表
+
+= {}  Files
+> {}  檔案
+
+= {}  Open
+> {}  開啟
+
+= {} drive(s) · {} total
+> {} 塊磁碟 · 共 {}
+
+= Overview
+> 概覽
+
+= Refresh
+> 重新整理
+
+= {bad} drive{} failing
+> {bad} 塊磁碟正在損壞
+
+= {warn} drive{} need{} attention
+> {warn} 塊磁碟需要注意
+
+= Your drive is OK
+> 你的磁碟狀況良好
+
+= {n} drives OK
+> {n} 塊磁碟狀況良好
+
+= 1 drive
+> 1 塊磁碟
+
+= {n} drives
+> {n} 塊磁碟
+
+= {} free of {} on mounted volumes.
+> 已掛載的卷共 {1}，空閒 {0}。
+
+= {} in all.
+> 共 {}。
+
+= {line} Health not read for {}.
+> {line} 未讀取{}的健康狀況。
+
+= any drive
+> 任何磁碟
+
+= {} of them
+> 其中 {} 塊
+
+= not mounted
+> 未掛載
+
+= {} removable
+> {} 可移動
+
+= {} · {} · {} B sectors
+> {} · {} · {} B 磁區
+
+= {} health needs admin
+> {} 讀取健康狀況需要管理員權限
+
+= reading health…
+> 正在讀取健康狀況…
+
+= {m} · {} free
+> {m} · 空閒 {}
+
+= {}  Scan usage
+> {}  掃描空間佔用
+
+= {}  Preallocate here…
+> {}  在此預分配…
+
+= Surface
+> 表面
+
+= Partitions
+> 分割區
+
+= What the drive reports about itself, and how it is laid out. Read-only.
+> 磁碟對自身的報告以及它的佈局。只讀。
+
+= Read again
+> 重新讀取
+
+= History
+> 歷史
+
+= Not read yet.
+> 尚未讀取。
+
+= No SMART data from this drive
+> 這塊磁碟沒有 SMART 資料
+
+= SMART data not available
+> SMART 資料不可用
+
+= No problems reported.
+> 沒有報告問題。
+
+=  {l}% life left.
+>  剩餘壽命 {l}%。
+
+= Powered on
+> 通電時間
+
+= Written
+> 已寫入
+
+= Spare
+> 備用空間
+
+= {icon}  Trend: {}
+> {icon}  趨勢：{}
+
+= History (+{more} more)
+> 歷史（還有 {more} 條）
+
+= Attributes
+> 屬性
+
+= Attribute
+> 屬性
+
+= Value
+> 當前值
+
+= Worst
+> 最差值
+
+= Threshold
+> 閾值
+
+= Raw
+> 原始值
+
+= {}: {} of {} read in {}, {} block(s) with read errors, {} slow (>200 ms)
+> {}：用 {3} 讀取了 {2} 中的 {1}，{4} 個塊有讀取錯誤，{5} 個較慢（>200 ms）
+
+= Unreadable LBAs ({}): {}
+> 無法讀取的 LBA（{}）：{}
+
+= Reads the whole disk and maps how fast each part answers, so weak or failing areas show up. Every 1 MiB block is read and timed; failed blocks are re-read per sector. Nothing is written.
+> 讀取整塊磁碟並繪出各部分的響應速度，從而發現脆弱或正在損壞的區域。每個 1 MiB 的塊都會被讀取並計時；失敗的塊會逐磁區重讀。不會寫入任何內容。
+
+= {}  Start scan
+> {}  開始掃描
+
+= The scan failed
+> 掃描失敗
+
+= Scanning…
+> 正在掃描…
+
+= Done — no read errors
+> 完成——沒有讀取錯誤
+
+= Done — {bad} block(s) with read errors
+> 完成——{bad} 個塊有讀取錯誤
+
+=  · {} left
+>  · 剩餘 {}
+
+= {} of {} · {}/s · {}
+> {} / {} · {}/s · {}
+
+= {} unreadable sector(s)
+> {} 個無法讀取的磁區
+
+= Move {} items to trash?
+> 把 {} 項移到資源回收筒？
+
+= {} in total. Everything can be restored from the trash.
+> 共 {}。所有內容都可以從資源回收筒復原。
+
+= Can't move these to the trash
+> 無法把這些移到資源回收筒
+
+= {}  Move to trash
+> {}  移到資源回收筒
+
+= Moved {ok} items to trash · {} freed
+> 已把 {ok} 項移到資源回收筒 · 釋放了 {}
+
+= Moved {ok}, {} failed: {}
+> 已移動 {ok} 項，{} 項失敗：{}
+
+= Move to trash?
+> 移到資源回收筒？
+
+= Move to trash
+> 移到資源回收筒
+
+= Moved to trash: {}
+> 已移到資源回收筒：{}
+
+= Trash failed: {e}
+> 移到資源回收筒失敗：{e}
+
+= Preallocate
+> 預分配
+
+= Reserve disk blocks for a new file. You see a dry run before anything is created.
+> 為新檔案預留磁碟塊。在建立任何東西之前，你會先看到一次演練。
+
+= Path
+> 路徑
+
+= Size
+> 大小
+
+= Dry run
+> 演練
+
+= Preview
+> 預覽
+
+= Size not understood (try 10G or 512M).
+> 無法識別該大小（試試 10G 或 512M）。
+
+= Create file
+> 建立檔案
+
+= Reserved {} at {}
+> 已在 {1} 預留 {0}
+
+= Preallocate failed: {e}
+> 預分配失敗：{e}
+
+= Restore queued from the lost-partition scan. Review the result, then Write.
+> 已從丟失分割區掃描中加入還原操作。檢查結果後再寫入。
+
+= no disk selected
+> 未選擇磁碟
+
+= Queued: {desc}
+> 已加入佇列：{desc}
+
+= Changes are queued as a dry run. Nothing is written until you review and confirm.
+> 更改會作為演練加入佇列。在你檢查並確認之前不會寫入任何內容。
+
+= Reload
+> 重新載入
+
+= {}  Disk image
+> {}  磁碟映像
+
+= Back to disks
+> 返回磁碟列表
+
+= This disk's partition table can't be read here
+> 這塊磁碟的分割區表在這裡無法讀取
+
+= Want to practise?
+> 想練練手？
+
+= Open a disk-image file above: changes to an image never touch a real disk.
+> 在上方開啟一個磁碟映像檔案：對映像的更改永遠不會碰到真正的磁碟。
+
+= No partition table
+> 沒有分割區表
+
+= {} · {} B sectors · {} partition(s){}
+> {} · {} B 磁區 · {} 個分割區{}
+
+=  · image file
+>  · 映像檔案
+
+= Read-only
+> 只讀
+
+= Changes allowed
+> 允許更改
+
+= Still a dry run: nothing is written until you review and confirm.
+> 仍然是演練：在你檢查並確認之前不會寫入任何內容。
+
+= Changes are locked on this disk
+> 這塊磁碟已鎖定，不能更改
+
+= New table…
+> 新建分割區表…
+
+= Undo
+> 撤銷
+
+= Clear all
+> 全部清除
+
+= Restore backup…
+> 還原備份…
+
+= {}  Review & write…
+> {}  檢查並寫入…
+
+= Start
+> 起始
+
+= End
+> 結束
+
+= Name
+> 名稱
+
+= Grow…
+> 擴大…
+
+= Change type…
+> 更改型別…
+
+= Rename…
+> 重新命名…
+
+= Toggle boot flag
+> 切換啟動標誌
+
+= Delete
+> 刪除
+
+= free space
+> 空閒空間
+
+= {} New partition
+> {} 新建分割區
+
+= No partition table: use "New table…" to create one.
+> 沒有分割區表：使用“新建分割區表…”建立一個。
+
+= No pending changes.
+> 沒有待執行的更改。
+
+= Pending changes (dry run, nothing written yet)
+> 待執行的更改（演練，尚未寫入任何內容）
+
+= New partition table
+> 新分割區表
+
+= Replaces the table with a new, empty one. Data stays on the disk, but no partition will be listed any more.
+> 用一個新的空分割區表替換現有的。資料仍留在磁碟上，但不會再列出任何分割區。
+
+= This is only queued; nothing is written until you review and confirm.
+> 這只是加入佇列；在你檢查並確認之前不會寫入任何內容。
+
+= GPT (recommended)
+> GPT（推薦）
+
+= MBR (old BIOS, ≤ 2 TiB)
+> MBR（舊式 BIOS，≤ 2 TiB）
+
+= New partition
+> 新建分割區
+
+= Grow partition #{n}
+> 擴大分割區 #{n}
+
+= Rename partition #{n}
+> 重新命名分割區 #{n}
+
+= Type of partition #{n}
+> 分割區 #{n} 的型別
+
+= Free space: {}. "max" uses all of it.
+> 空閒空間：{}。“max”表示使用全部空間。
+
+= Now {}; can grow to {} ("max"). Shrinking is not offered — it would cut off data. Grow the filesystem afterwards too.
+> 當前 {}；最多可擴大到 {}（“max”）。不提供縮小——那會截掉資料。之後也要擴充套件檔案系統。
+
+= Queue change (dry run)
+> 加入佇列（演練）
+
+= no partition table loaded
+> 未載入分割區表
+
+= Write partition table?
+> 寫入分割區表？
+
+= Write now
+> 立即寫入
+
+= The new partition table was written and verified.
+> 新的分割區表已寫入並通過驗證。
+
+= Restore backup
+> 還原備份
+
+= Backup file (.ptbak) to restore onto the current disk or image:
+> 要還原到當前磁碟或映像上的備份檔案（.ptbak）：
+
+= Preview (dry run)
+> 預覽（演練）
+
+= Restore partition table?
+> 還原分割區表？
+
+= Restore now
+> 立即還原
+
+= Restored
+> 已還原
+
+= The partition table was restored and verified.
+> 分割區表已還原並通過驗證。
+
+= {ok}\nThe previous table was backed up to {}
+> {ok}\n之前的分割區表已備份到 {}
+
+= \nThe OS has re-read the table.
+> \n作業系統已重新讀取分割區表。
+
+= {title}: failed
+> {title}：失敗
+
+= {}  Recover this file
+> {}  復原這個檔案
+
+= Copies just this file to the Save to folder
+> 只把這個檔案複製到“儲存到”資料夾
+
+= Reading…
+> 正在讀取…
+
+= Could not read it: {e}
+> 無法讀取：{e}
+
+= Some parts could not be read and show as zeros.
+> 有些部分無法讀取，顯示為零。
+
+= First {} read from the disk; nothing is written.
+> 從磁碟讀取了前 {}；不會寫入任何內容。
+
+= Can't save there
+> 不能儲存到那裡
+
+= File recovery
+> 檔案復原
+
+= Recovery
+> 資料復原
+
+= Careful, read-only tools for getting data back. Nothing here writes to the disk you are rescuing.
+> 謹慎的只讀工具，用來找回資料。這裡的任何操作都不會寫入你正在搶救的磁碟。
+
+= Assistant
+> 助手
+
+= Image disk
+> 磁碟映像
+
+= Lost partitions
+> 丟失的分割區
+
+= Clone
+> 克隆
+
+= Report
+> 報告
+
+= What happened?
+> 發生了什麼？
+
+= ← All situations
+> ← 所有情況
+
+= Drive:
+> 磁碟：
+
+= Copies a disk to an image file, so you can rescue files from the copy instead of the failing drive. Readable areas are copied first, then bad areas sector by sector. Stop at any time; starting again with the same file resumes. The map file works with GNU ddrescue too.
+> 把磁碟複製成映像檔案，這樣就可以從副本而不是正在損壞的磁碟中搶救檔案。先複製可讀的區域，再逐磁區處理壞區。隨時可以停止；用同一個檔案重新開始就會繼續。對映檔案也相容 GNU ddrescue。
+
+= Copy from
+> 複製來源
+
+= Save image as
+> 映像儲存為
+
+= on a different drive, e.g. E:\rescue\disk.img
+> 在另一塊磁碟上，例如 E:\rescue\disk.img
+
+= Suggest
+> 建議位置
+
+= Retries for bad sectors
+> 壞磁區的重試次數
+
+= Start imaging
+> 開始製作映像
+
+= Connect another drive first
+> 請先連線另一塊磁碟
+
+= The image needs a drive to be saved on, and it must not be the disk being copied.
+> 映像需要儲存在一塊磁碟上，而且不能是正在複製的那塊。
+
+= Imaging failed
+> 製作映像失敗
+
+= Done: every sector copied
+> 完成：每個磁區都已複製
+
+= Stopped: start again with the same file to resume
+> 已停止：用同一個檔案重新開始即可繼續
+
+= Done, with unreadable areas
+> 完成，但有無法讀取的區域
+
+= {} · {}/s · {} · {} read errors
+> {} · {}/s · {} · {} 個讀取錯誤
+
+= Find lost partitions in the image
+> 在映像中尋找丟失的分割區
+
+= Recover files from the image
+> 從映像中復原檔案
+
+= Disk imaging
+> 磁碟映像
+
+= Finds partitions that vanished from the disk's table, so a missing drive letter can come back. It looks at the backup GPT, filesystem headers at every 1 MiB and old cylinder boundaries, and NTFS backup boot sectors. The scan only reads.
+> 尋找從磁碟分割區表中消失的分割區，讓丟失的磁碟機代號回來。它會檢查備份 GPT、每個 1 MiB 處和舊柱面邊界上的檔案系統頭，以及 NTFS 備份引導磁區。掃描只會讀取。
+
+= Disk image file
+> 磁碟映像檔案
+
+= path to a .img made with Image disk
+> 用“製作磁碟映像”做的 .img 檔案的路徑
+
+= Deep scan: also look inside filesystems that were found (slower; finds partitions hidden by a stale header)
+> 深度掃描：也檢視已找到的檔案系統內部（較慢；能找到被過時檔案系統頭遮住的分割區）
+
+= Can't scan this
+> 無法掃描這個
+
+= Scanning… {} of {} · {}
+> 正在掃描… {} / {} · {}
+
+= Nothing found.
+> 什麼也沒找到。
+
+= {} partition(s) found, all already in the table.
+> 找到 {} 個分割區，都已在分割區表中。
+
+= {} partition(s) found, {missing} missing from the table.
+> 找到 {} 個分割區，其中 {missing} 個不在分割區表中。
+
+= The current table can't be changed here
+> 當前分割區表在這裡無法更改
+
+= Filesystem
+> 檔案系統
+
+= Label
+> 卷標
+
+= Found by
+> 發現方式
+
+= Choose partition {}
+> 選擇分割區 {}
+
+= in table
+> 在分割區表中
+
+= backup only
+> 僅在備份中
+
+= Restore
+> 還原
+
+= Partition table:
+> 分割區表：
+
+= a new table is written that lists the chosen partitions
+> 寫入一個列出所選分割區的新分割區表
+
+= missing partitions are added to the current table
+> 丟失的分割區會新增到當前分割區表中
+
+= The chosen partitions overlap
+> 所選分割區相互重疊
+
+= Untick one of each overlapping pair.
+> 每對重疊的分割區請取消勾選其中一個。
+
+= Next you see the change in the partition editor as a dry run. The current table area is backed up before anything is written, and can be restored from there.
+> 接下來你會在分割區編輯器中以演練的形式看到這項更改。寫入任何內容之前會先備份當前分割區表區域，並可以從備份還原。
+
+= Review restore in partition editor…
+> 在分割區編輯器中檢查還原…
+
+= Lost partition scan
+> 丟失分割區掃描
+
+= No NTFS, FAT or exFAT volume found in {}
+> 在 {} 中沒有找到 NTFS、FAT 或 exFAT 卷
+
+= Change
+> 更改
+
+= Stop the running task first
+> 請先停止正在執行的任務
+
+= no NTFS, FAT or exFAT volume found
+> 沒有找到 NTFS、FAT 或 exFAT 卷
+
+= Look for drives again
+> 重新尋找磁碟
+
+= or an image file
+> 或者一個映像檔案
+
+= disk or partition image
+> 磁碟或分割區映像
+
+= Add
+> 新增
+
+= Quick: read the file list
+> 快速：讀取檔案列表
+
+= Recently deleted files, with their names. Seconds.
+> 最近刪除的檔案，帶有檔名。幾秒鐘。
+
+= This source has no readable filesystem here: use the deep search.
+> 這個來源在這裡沒有可讀的檔案系統：請使用深度搜索。
+
+= Deep: search by content
+> 深度：按內容搜尋
+
+= After formatting or a RAW drive. Finds photos, videos and documents; names are lost. Slower.
+> 適用於格式化後或變成 RAW 的磁碟。能找到照片、影片和文件；檔名會丟失。較慢。
+
+= Free space only (faster; skips files that still exist)
+> 只搜尋空閒空間（更快；跳過仍然存在的檔案）
+
+= How does this work?
+> 這是怎麼工作的？
+
+= Quick reads the filesystem's own table (NTFS, FAT or exFAT): every file it still describes, deleted ones included, with names and folders. Deep reads the whole drive looking for the start of photos, videos and documents, so it works after formatting or on a "RAW" drive, but names are lost and it takes as long as reading the drive. Either way the drive is only read; you copy what you pick to another drive.
+> 快速模式讀取檔案系統自己的表（NTFS、FAT 或 exFAT）：其中仍有記錄的每個檔案，包括已刪除的，都帶有檔名和資料夾。深度模式讀取整塊磁碟，尋找照片、影片和文件的開頭，因此在格式化後或“RAW”磁碟上也有效，但檔名會丟失，花的時間與讀完整塊磁碟相同。無論哪種方式，磁碟都只會被讀取；你把挑選的檔案複製到另一塊磁碟。
+
+= Keep current results
+> 保留當前結果
+
+= Searching by content… {} of {} · {} found{eta}
+> 正在按內容搜尋… {} / {} · 找到 {} 個{eta}
+
+= Reading the file table… {} records
+> 正在讀取檔案表… {} 條記錄
+
+= This is an SSD: deleted files may already be erased
+> 這是固態硬碟：已刪除的檔案可能已被擦除
+
+= TRIM wipes them soon after deletion: they read back as zeros (on BitLocker, as random bytes) even when rated Good. Check recovered files before relying on them.
+> TRIM 會在刪除後很快清掉它們：即使評級為“完好”，讀回來也是零（在 BitLocker 上是隨機位元組）。依賴復原的檔案之前請先檢查。
+
+= Got it
+> 知道了
+
+= Couldn't read this drive
+> 無法讀取這塊磁碟
+
+= 1 file looks intact
+> 1 個檔案看起來完好
+
+= {good} files look intact
+> {good} 個檔案看起來完好
+
+= of {} deleted files found
+> 找到的 {} 個已刪除檔案中
+
+=  · {gone} erased or overwritten
+>  · {gone} 個已被擦除或覆蓋
+
+=  · still checking ({done} of {})
+>  · 仍在檢查（{done} / {}）
+
+= {}  Grid
+> {}  網格
+
+= Thumbnails: see which photos are worth recovering
+> 縮圖：看看哪些照片值得復原
+
+= {}  Options
+> {}  選項
+
+= Include existing files
+> 包括現有檔案
+
+= Hide unrecoverable
+> 隱藏無法復原的
+
+= Select all {what}
+> 全選{what}
+
+= Leaves out files the content check found erased or overwritten
+> 不包括內容檢查發現已被擦除或覆蓋的檔案
+
+= Select none
+> 全不選
+
+= {}  Filter by name or folder
+> {}  按名稱或資料夾篩選
+
+= All {total}
+> 全部 {total}
+
+= Checking contents… {done} of {}
+> 正在檢查內容… {done} / {}
+
+= {} damaged
+> {} 個已損壞
+
+= {gone} erased or overwritten
+> {gone} 個已被擦除或覆蓋
+
+= Hide them
+> 隱藏它們
+
+= About this filesystem
+> 關於這個檔案系統
+
+= Sort by
+> 排序方式
+
+= Best
+> 最佳
+
+= Date
+> 日期
+
+= Modified
+> 修改時間
+
+= Recover {}
+> 復原 {}
+
+= {}\n{} · {}\nClick to preview
+> {}\n{} · {}\n按一下預覽
+
+=  · modified {}
+>  · 修改於 {}
+
+= No deleted files are recorded here
+> 這裡沒有記錄已刪除的檔案
+
+= No files match
+> 沒有匹配的檔案
+
+= Try the deep search: it finds photos and documents by their content.
+> 試試深度搜索：它會按內容尋找照片和文件。
+
+= Clear the filter or pick another kind.
+> 清除篩選條件或換一種型別。
+
+= Click a picture to preview it; tick it to recover.
+> 按一下圖片預覽；勾選即可復原。
+
+= Click a name to preview it before recovering.
+> 按一下名稱可在復原前預覽。
+
+= {} file(s) saved to {}
+> 已將 {} 個檔案儲存到 {}
+
+= {} saved, {} could not be read
+> 已儲存 {} 個，{} 個無法讀取
+
+=  Damaged parts were filled with zeros in: {}.
+>  以下檔案中損壞的部分已用零填充：{}。
+
+=  Not saved: {}.
+>  未儲存：{}。
+
+= Recover more
+> 復原更多
+
+= Open folder
+> 開啟資料夾
+
+= {} selected
+> 已選擇 {} 個
+
+= Save to
+> 儲存到
+
+= a folder on a different drive
+> 另一塊磁碟上的資料夾
+
+= {} different drive
+> {} 另一塊磁碟
+
+= Copying… {} of {}
+> 正在複製… {} / {}
+
+= Recover {} file{}
+> 復原 {} 個檔案
+
+= Recovery failed
+> 復原失敗
+
+= One HTML file with every drive's health, details and storage map, to keep or send to someone helping you. It also has the SMART attributes and the scans run in this session. It includes serial numbers; share it only with people you trust.
+> 一個 HTML 檔案，包含每塊磁碟的健康狀況、詳細資訊和儲存佈局，可以留存或發給幫助你的人。它還包含 SMART 屬性和本次執行過的掃描。其中包含序列號；只分享給你信任的人。
+
+= Save as
+> 另存為
+
+= Also includes: {}
+> 還包括：{}
+
+= Reading every drive…
+> 正在讀取所有磁碟…
+
+= Create report
+> 生成報告
+
+= Report saved
+> 報告已儲存
+
+= Couldn't create the report
+> 無法生成報告
+
+= Sort by this; click again to reverse
+> 按此排序；再次按一下可反轉順序
+
+= Pick the drive
+> 選擇磁碟
+
+= Find files
+> 尋找檔案
+
+= Save them
+> 儲存它們
+
+= Erased
+> 已擦除
+
+= Damaged
+> 已損壞
+
+= Unsupported
+> 不支援
+
+= Erased or overwritten
+> 已被擦除或覆蓋
+
+= No preview
+> 無法預覽
+
+= Tick to recover
+> 勾選以復原
+
+= Nothing left to recover
+> 沒有可以復原的了
+
+= Preview {}
+> 預覽 {}
+
+= {}\n{}\nClick to preview
+> {}\n{}\n按一下預覽
+
+= diskscope stopped because of an internal error:\n\n{info}\n\nDetails were saved to {}
+> diskscope 因內部錯誤而停止：\n\n{info}\n\n詳細資訊已儲存到 {}
+
+= Midnight
+> 午夜
+
+= Graphite
+> 石墨
+
+= Frost
+> 霜
+
+= Paper
+> 紙張
+
+= Aurora
+> 極光
+
+= Ocean
+> 海洋
+
+= Forest
+> 森林
+
+= Ember
+> 餘燼
+
+= Sand
+> 沙
+
+= Mint
+> 薄荷
+
+= {shown_files} files
+> {shown_files} 個檔案
+
+= {shown_files} deleted files
+> {shown_files} 個已刪除的檔案
+
+= shown
+> 顯示的
+
+= High contrast
+> 高對比度
+
+= Can't start yet
+> 還不能開始
+
+= Before you start
+> 開始之前
+
+= Empty folder
+> 空資料夾
+
+= {n} smaller items
+> {n} 個較小的專案
+
+= Folder · mostly {}
+> 資料夾 · 主要是{}
+
+= {}\n{} · {pct:.1}% of this folder\n{} file(s) · {}
+> {}\n{} · 佔此資料夾的 {pct:.1}%\n{} 個檔案 · {}
+
+= \nClick to open · Ctrl+click to select
+> \n按一下開啟 · 按住 Ctrl 按一下選擇
+
+= \nCtrl+click to select more
+> \n按住 Ctrl 按一下選擇更多
+
+= {}  Move {} items to trash…
+> {}  把 {} 項移到資源回收筒…
+
+= unknown filesystem
+> 未知檔案系統
+
+= \nmounted at {mount}
+> \n掛載於 {mount}
+
+= #{} {}\n{} · sectors {}–{}
+> #{} {}\n{} · 磁區 {}–{}
+
+= Free space · {}
+> 空閒空間 · {}
+
+= Any age
+> 任何時間
+
+= Not changed in 1 month
+> 1 個月內未修改
+
+= Not changed in 6 months
+> 6 個月內未修改
+
+= Not changed in 1 year
+> 1 年內未修改
+
+= Not changed in 3 years
+> 3 年內未修改
+
+= Raw read error rate
+> 原始讀取錯誤率
+
+= Spin-up time
+> 起轉時間
+
+= Start/stop count
+> 啟停次數
+
+= Reallocated sectors
+> 重新分配的磁區
+
+= Seek error rate
+> 尋道錯誤率
+
+= Spin retry count
+> 起轉重試次數
+
+= Power cycle count
+> 通電次數
+
+= Available reserved space
+> 可用預留空間
+
+= Program fail count
+> 程式設計失敗次數
+
+= Erase fail count
+> 擦除失敗次數
+
+= Wear leveling count
+> 磨損均衡計數
+
+= Unexpected power loss
+> 意外斷電
+
+= Wear range delta
+> 磨損範圍差值
+
+= Used reserved blocks
+> 已用預留塊
+
+= Runtime bad blocks
+> 執行時壞塊
+
+= End-to-end error
+> 端到端錯誤
+
+= Reported uncorrectable
+> 報告的無法糾正錯誤
+
+= Command timeout
+> 命令超時
+
+= High fly writes
+> 高飛寫入
+
+= Airflow temperature
+> 氣流溫度
+
+= G-sense error rate
+> 重力感應錯誤率
+
+= Power-off retract count
+> 斷電磁頭收回次數
+
+= Load cycle count
+> 磁頭載入次數
+
+= Hardware ECC recovered
+> 硬體 ECC 復原
+
+= Reallocation events
+> 重新分配事件
+
+= Pending sectors
+> 待處理磁區
+
+= Offline uncorrectable
+> 離線無法糾正
+
+= UDMA CRC errors
+> UDMA CRC 錯誤
+
+= Write error rate
+> 寫入錯誤率
+
+= SSD life left
+> 固態硬碟剩餘壽命
+
+= Endurance remaining
+> 剩餘耐久度
+
+= Media wearout indicator
+> 介質磨損指標
+
+= Good block count
+> 良好塊數
+
+= Head flying hours
+> 磁頭飛行時間
+
+= Total LBAs written
+> 總寫入 LBA
+
+= Total LBAs read
+> 總讀取 LBA
+
+= Vendor specific
+> 廠商專用
+
+= Uncorrectable
+> 無法糾正
+
+= Media errors
+> 介質錯誤
+
+= Error log entries
+> 錯誤日誌條目
+
+= Unsafe shutdowns
+> 不安全關機
+
+= Power cycles
+> 通電次數
+
+= Data read
+> 已讀取資料
+
+= Critical warning
+> 嚴重警告
+
+= Warning
+> 警告
+
+= Failing
+> 正在損壞
+
+= {}/day
+> {}/天
+
+= deleted
+> 已刪除
+
+= exists
+> 仍存在
+
+= {} {fs} at {} ({})
+> {} {fs}，位於 {}（{}）
+
+= used
+> 已用
+
+= system
+> 系統
+
+= run as Administrator
+> 以系統管理員身分執行
+
+= run with sudo
+> 用 sudo 執行

@@ -2,6 +2,7 @@
 //! lines of text or a hex dump, and whether the content still looks like
 //! what the name says (the honest answer to "will this file be any good?").
 
+use diskscope_core::{t, tf};
 use crate::icons;
 use crate::theme::{GREEN, RED, YELLOW, card, pal};
 use diskscope_core::preview::{self, Verdict};
@@ -84,12 +85,12 @@ impl PreviewUi {
                 ui.label(RichText::new(&it.name).strong());
                 ui.label(RichText::new(format!("{} · {}", human(it.size), it.condition.label())).color(p.weak));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("Close").clicked() {
+                    if ui.small_button(t!("Close")).clicked() {
                         self.item = None;
                     }
                     if ui
-                        .add_enabled(can_recover && it.condition.recoverable(), egui::Button::new(format!("{}  Recover this file", icons::ARROW_U_UP_LEFT)))
-                        .on_hover_text("Copies just this file to the Save to folder")
+                        .add_enabled(can_recover && it.condition.recoverable(), egui::Button::new(tf!("{}  Recover this file", icons::ARROW_U_UP_LEFT)))
+                        .on_hover_text(t!("Copies just this file to the Save to folder"))
                         .clicked()
                     {
                         recover = true;
@@ -99,12 +100,12 @@ impl PreviewUi {
             if self.task.is_some() {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label("Reading…");
+                    ui.label(t!("Reading…"));
                 });
                 return;
             }
             if let Some(e) = &self.error {
-                ui.colored_label(RED, format!("Could not read it: {e}"));
+                ui.colored_label(RED, tf!("Could not read it: {e}"));
                 return;
             }
             let Some((l, tex)) = &self.shown else { return };
@@ -118,7 +119,7 @@ impl PreviewUi {
                 ui.label(RichText::new(l.verdict.message()).color(c));
             });
             if l.damaged {
-                ui.colored_label(YELLOW, "Some parts could not be read and show as zeros.");
+                ui.colored_label(YELLOW, t!("Some parts could not be read and show as zeros."));
             }
             ui.add_space(6.0);
             if let Some(t) = tex {
@@ -130,7 +131,7 @@ impl PreviewUi {
                     ui.add(egui::Label::new(RichText::new(&l.body).monospace().size(12.0)).wrap_mode(egui::TextWrapMode::Extend));
                 });
             }
-            ui.label(RichText::new(format!("First {} read from the disk; nothing is written.", human(l.read as u64))).small().color(p.weak));
+            ui.label(RichText::new(tf!("First {} read from the disk; nothing is written.", human(l.read as u64))).small().color(p.weak));
         });
         recover
     }

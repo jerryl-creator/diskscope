@@ -1,6 +1,7 @@
 //! Makes startup failures visible. The release build has no console on
 //! Windows, so errors and panics go to a log file and a message box.
 
+use diskscope_core::tf;
 use std::io::Write;
 use std::path::PathBuf;
 
@@ -23,7 +24,7 @@ pub fn log(msg: &str) {
 
 /// Logs `msg` and shows it in an error box.
 pub fn fatal(msg: &str) {
-    log(&format!("FATAL: {msg}"));
+    log(&tf!("FATAL: {msg}"));
     #[cfg(windows)]
     {
         use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
@@ -38,9 +39,8 @@ pub fn fatal(msg: &str) {
 pub fn install_panic_hook() {
     std::panic::set_hook(Box::new(|info| {
         let bt = std::backtrace::Backtrace::force_capture();
-        log(&format!("PANIC: {info}\n{bt}"));
-        fatal(&format!(
-            "diskscope stopped because of an internal error:\n\n{info}\n\nDetails were saved to {}",
+        log(&tf!("PANIC: {info}\n{bt}"));
+        fatal(&tf!("diskscope stopped because of an internal error:\n\n{info}\n\nDetails were saved to {}",
             log_path().display()
         ));
     }));

@@ -38,11 +38,11 @@ pub(crate) fn which(prog: &str) -> Option<std::path::PathBuf> {
 pub fn manual_command(gui: bool) -> String {
     let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "diskscope".into());
     if cfg!(windows) {
-        "Right-click diskscope and choose \"Run as administrator\"".into()
+        crate::t!("Right-click diskscope and choose \"Run as administrator\"").into()
     } else if gui {
-        format!("sudo --preserve-env=WAYLAND_DISPLAY,XDG_RUNTIME_DIR,DISPLAY,XAUTHORITY {exe}")
+        crate::tf!("sudo --preserve-env=WAYLAND_DISPLAY,XDG_RUNTIME_DIR,DISPLAY,XAUTHORITY {exe}")
     } else {
-        format!("sudo {exe}")
+        crate::tf!("sudo {exe}")
     }
 }
 
@@ -55,7 +55,7 @@ pub fn spawn_gui(args: &[String], ready: &Path) -> io::Result<std::process::Chil
     if which("pkexec").is_none() {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
-            format!("pkexec is not installed. Run this in a terminal instead:\n{}", manual_command(true)),
+            crate::tf!("pkexec is not installed. Run this in a terminal instead:\n{}", manual_command(true)),
         ));
     }
     let _ = std::fs::remove_file(ready);
@@ -116,7 +116,7 @@ pub fn runas(args: &[String]) -> io::Result<()> {
     let e = io::Error::last_os_error();
     // ERROR_CANCELLED: the user said no.
     if e.raw_os_error() == Some(1223) {
-        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "the administrator prompt was declined"));
+        return Err(io::Error::new(io::ErrorKind::PermissionDenied, crate::t!("the administrator prompt was declined")));
     }
     Err(e)
 }

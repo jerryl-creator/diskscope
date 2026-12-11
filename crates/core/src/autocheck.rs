@@ -56,12 +56,11 @@ pub fn run() -> io::Result<Report> {
                 read_ok.push(file.clone());
                 let samples = history::read(d);
                 let alerts = history::alerts(&samples);
-                report.lines.push(format!(
-                    "{}: {}, {} reading(s){}",
+                report.lines.push(crate::tf!("{}: {}, {} reading(s){}",
                     label(d),
                     h.status.label(),
                     samples.len(),
-                    if alerts.is_empty() { String::new() } else { format!(", {} warning(s)", alerts.len()) }
+                    if alerts.is_empty() { String::new() } else { crate::tf!(", {} warning(s)", alerts.len()) }
                 ));
                 for a in alerts {
                     // One key per drive and topic, with its level: a counter
@@ -73,7 +72,7 @@ pub fn run() -> io::Result<Report> {
                     }
                 }
             }
-            Err(e) if e.kind() == io::ErrorKind::Unsupported => report.lines.push(format!("{}: no SMART (normal for USB drives)", label(d))),
+            Err(e) if e.kind() == io::ErrorKind::Unsupported => report.lines.push(crate::tf!("{}: no SMART (normal for USB drives)", label(d))),
             Err(e) => report.lines.push(format!("{}: {e}", label(d))),
         }
     }
@@ -101,8 +100,8 @@ fn save_notified(keys: &[String]) {
 pub fn message(new: &[(String, Alert)]) -> (String, String) {
     let worst = new.iter().map(|(_, a)| a.level).max().unwrap_or(Status::Warning);
     let title = match worst {
-        Status::Failing => "diskscope: a drive is failing",
-        _ => "diskscope: drive health warning",
+        Status::Failing => crate::t!("diskscope: a drive is failing"),
+        _ => crate::t!("diskscope: drive health warning"),
     };
     let body = new.iter().map(|(d, a)| format!("{d}: {}", a.text)).collect::<Vec<_>>().join("\n");
     (title.to_string(), body)
@@ -131,7 +130,7 @@ pub fn notify(title: &str, body: &str) -> io::Result<()> {
             None => Command::new("notify-send"),
         };
         let status = cmd.args(["--app-name=diskscope", "--icon=diskscope", "--urgency=critical", title, body]).status()?;
-        if status.success() { Ok(()) } else { Err(io::Error::other(format!("notify-send failed ({status})"))) }
+        if status.success() { Ok(()) } else { Err(io::Error::other(crate::tf!("notify-send failed ({status})"))) }
     }
     #[cfg(not(any(unix, windows)))]
     {
@@ -196,7 +195,7 @@ pub fn install() -> io::Result<()> {
     let exe = std::env::current_exe()?;
     #[cfg(windows)]
     {
-        let tr = format!("\"{}\" --check-health", exe.display());
+        let tr = crate::tf!("\"{}\" --check-health", exe.display());
         schtasks(&["/Create", "/F", "/TN", NAME, "/TR", &tr, "/SC", "DAILY", "/ST", "12:00", "/RL", "HIGHEST"])?;
         Ok(())
     }
@@ -204,9 +203,9 @@ pub fn install() -> io::Result<()> {
     {
         let uid = crate::userdirs::invoker()
             .map(|i| i.uid)
-            .ok_or_else(|| io::Error::other("run this with sudo (or Restart as administrator) as the user whose desktop should get the warnings"))?;
+            .ok_or_else(|| io::Error::other(crate::t!("run this with sudo (or Restart as administrator) as the user whose desktop should get the warnings")))?;
         if crate::elevate::which("systemctl").is_none() {
-            return Err(io::Error::new(io::ErrorKind::Unsupported, "systemd was not found; schedule `diskscope --check-health` as root with your own tool"));
+            return Err(io::Error::new(io::ErrorKind::Unsupported, crate::t!("systemd was not found; schedule `diskscope --check-health` as root with your own tool")));
         }
         std::fs::write(unit_dir().join(format!("{NAME}.service")), service_unit(&exe, uid))?;
         std::fs::write(unit_dir().join(format!("{NAME}.timer")), TIMER_UNIT)?;
@@ -217,8 +216,7 @@ pub fn install() -> io::Result<()> {
 
 #[cfg(not(windows))]
 fn service_unit(exe: &std::path::Path, uid: u32) -> String {
-    format!(
-        "[Unit]\nDescription=diskscope drive health check\n\n[Service]\nType=oneshot\nEnvironment=DISKSCOPE_UID={uid}\nExecStart=\"{}\" --check-health\nNice=10\nIOSchedulingClass=idle\n",
+    crate::tf!("[Unit]\nDescription=diskscope drive health check\n\n[Service]\nType=oneshot\nEnvironment=DISKSCOPE_UID={uid}\nExecStart=\"{}\" --check-health\nNice=10\nIOSchedulingClass=idle\n",
         exe.display()
     )
 }
@@ -248,12 +246,12 @@ pub fn remove() -> io::Result<()> {
 /// A short line about the schedule for the UI.
 pub fn describe() -> String {
     if !installed() {
-        return "Off: readings are only saved while diskscope is open with administrator rights.".into();
+        return crate::t!("Off: readings are only saved while diskscope is open with administrator rights.").into();
     }
     if cfg!(windows) {
-        "On: Task Scheduler checks all drives daily at 12:00 and shows a message if a problem appears.".into()
+        crate::t!("On: Task Scheduler checks all drives daily at 12:00 and shows a message if a problem appears.").into()
     } else {
-        "On: a systemd timer checks all drives daily (and 10 minutes after boot) and notifies your desktop if a problem appears.".into()
+        crate::t!("On: a systemd timer checks all drives daily (and 10 minutes after boot) and notifies your desktop if a problem appears.").into()
     }
 }
 
@@ -263,7 +261,7 @@ fn systemctl(args: &[&str]) -> io::Result<()> {
     if out.status.success() {
         Ok(())
     } else {
-        Err(io::Error::other(format!("systemctl {}: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim())))
+        Err(io::Error::other(crate::tf!("systemctl {}: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim())))
     }
 }
 

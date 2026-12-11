@@ -32,8 +32,8 @@ pub enum Align {
 impl Align {
     pub fn label(self) -> &'static str {
         match self {
-            Align::MiB => "1 MiB aligned",
-            Align::Physical => "sector aligned",
+            Align::MiB => crate::t!("1 MiB aligned"),
+            Align::Physical => crate::t!("sector aligned"),
             Align::Misaligned => "misaligned",
         }
     }
@@ -97,7 +97,7 @@ pub fn read(disk: &Disk) -> StorageMap {
         (Ok(t), Ok(f)) => build(disk, Some(&t), Some(&f)),
         (Err(e), _) | (_, Err(e)) => {
             let mut m = build::<[u8]>(disk, None, None);
-            m.warnings.push(format!("Partition table not read: {e}"));
+            m.warnings.push(crate::tf!("Partition table not read: {e}"));
             m
         }
     }
@@ -156,11 +156,10 @@ pub fn build<V: Volume + ?Sized>(disk: &Disk, table: Option<&Table>, vol: Option
         None => None,
     };
     if let Some(r) = &t.read_only {
-        m.warnings.push(format!("Partition table: {r}"));
+        m.warnings.push(crate::tf!("Partition table: {r}"));
     }
     if t.style == Some(Style::Mbr) && disk.size > (u32::MAX as u64 + 1) * ss {
-        m.warnings.push(format!(
-            "MBR can only use the first {} of this disk; the rest needs GPT",
+        m.warnings.push(crate::tf!("MBR can only use the first {} of this disk; the rest needs GPT",
             human((u32::MAX as u64 + 1) * ss)
         ));
     }
@@ -174,7 +173,7 @@ pub fn build<V: Volume + ?Sized>(disk: &Disk, table: Option<&Table>, vol: Option
                 number: None,
                 start: 0,
                 size: disk.size,
-                type_label: "no partition table".into(),
+                type_label: crate::t!("no partition table").into(),
                 name: String::new(),
                 guid: None,
                 probe,
@@ -182,7 +181,7 @@ pub fn build<V: Volume + ?Sized>(disk: &Disk, table: Option<&Table>, vol: Option
                 mount: os.and_then(|p| p.mount.clone()),
                 stack: Vec::new(),
                 align: Align::MiB,
-                notes: vec!["The filesystem covers the whole disk (no partition table).".into()],
+                notes: vec![crate::t!("The filesystem covers the whole disk (no partition table).").into()],
             });
         }
         return m;
@@ -198,8 +197,7 @@ pub fn build<V: Volume + ?Sized>(disk: &Disk, table: Option<&Table>, vol: Option
             if let Some(fs_size) = p.size
                 && fs_size > size + ss
             {
-                notes.push(format!(
-                    "The {} filesystem is {} but its partition is only {}: the table may have been changed or damaged.",
+                notes.push(crate::tf!("The {} filesystem is {} but its partition is only {}: the table may have been changed or damaged.",
                     p.fs.label(),
                     human(fs_size),
                     human(size)
@@ -212,13 +210,12 @@ pub fn build<V: Volume + ?Sized>(disk: &Disk, table: Option<&Table>, vol: Option
                 && !(k.label == "Windows recovery" && p.fs == fsprobe::Fs::Ntfs)
                 && !(k.label == "Linux RAID" || k.label == "Linux LVM" && p.fs != fsprobe::Fs::Lvm)
             {
-                notes.push(format!("Type says {} but it holds {}.", k.label, p.fs.label()));
+                notes.push(crate::tf!("Type says {} but it holds {}.", k.label, p.fs.label()));
             }
         }
         let align = align_of(start, physical);
         if align == Align::Misaligned {
-            notes.push(format!(
-                "Starts off a {physical}-byte physical sector boundary: writes are slower and wear an SSD more."
+            notes.push(crate::tf!("Starts off a {physical}-byte physical sector boundary: writes are slower and wear an SSD more."
             ));
         }
         let pname = os.map(|p| p.name.clone()).unwrap_or_default();
@@ -260,7 +257,7 @@ pub fn build<V: Volume + ?Sized>(disk: &Disk, table: Option<&Table>, vol: Option
         t.entries.iter().skip(i + 1).any(|b| a.start <= b.end && b.start <= a.end)
     });
     if overlaps {
-        m.warnings.push("Some partitions overlap: the table is damaged.".into());
+        m.warnings.push(crate::t!("Some partitions overlap: the table is damaged.").into());
     }
     m
 }
@@ -280,11 +277,11 @@ fn stack_of(name: &str) -> Vec<String> {
             let dm_name = read("dm/name");
             let uuid = read("dm/uuid").unwrap_or_default();
             let what = if uuid.starts_with("CRYPT-") {
-                format!("LUKS unlocked as {}", dm_name.clone().unwrap_or_else(|| dev.clone()))
+                crate::tf!("LUKS unlocked as {}", dm_name.clone().unwrap_or_else(|| dev.clone()))
             } else if uuid.starts_with("LVM-") {
-                format!("LVM volume {}", dm_name.clone().unwrap_or_else(|| dev.clone()))
+                crate::tf!("LVM volume {}", dm_name.clone().unwrap_or_else(|| dev.clone()))
             } else if dev.starts_with("md") {
-                format!("RAID array {dev}")
+                crate::tf!("RAID array {dev}")
             } else {
                 format!("{} ({dev})", dm_name.clone().unwrap_or_else(|| dev.clone()))
             };

@@ -14,11 +14,11 @@ pub trait Volume: Sync {
 
 impl Volume for [u8] {
     fn read_at(&self, off: u64, buf: &mut [u8]) -> io::Result<()> {
-        let off = usize::try_from(off).map_err(|_| io::Error::other("offset too large"))?;
+        let off = usize::try_from(off).map_err(|_| io::Error::other(crate::t!("offset too large")))?;
         let src = off
             .checked_add(buf.len())
             .and_then(|end| self.get(off..end))
-            .ok_or_else(|| io::Error::new(io::ErrorKind::UnexpectedEof, "read past end of volume"))?;
+            .ok_or_else(|| io::Error::new(io::ErrorKind::UnexpectedEof, crate::t!("read past end of volume")))?;
         buf.copy_from_slice(src);
         Ok(())
     }
@@ -93,7 +93,7 @@ pub struct Slice<'a, V: Volume + ?Sized> {
 impl<V: Volume + ?Sized> Volume for Slice<'_, V> {
     fn read_at(&self, off: u64, buf: &mut [u8]) -> io::Result<()> {
         if off.saturating_add(buf.len() as u64) > self.len {
-            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "read past end of partition"));
+            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, crate::t!("read past end of partition")));
         }
         self.inner.read_at(self.offset + off, buf)
     }
@@ -193,7 +193,7 @@ pub fn open_read(path: &str) -> io::Result<File> {
 /// Adds the "run as admin" hint to permission errors.
 pub fn denied(e: io::Error) -> io::Error {
     if e.kind() == io::ErrorKind::PermissionDenied {
-        io::Error::new(e.kind(), format!("permission denied ({})", crate::ELEVATE_HINT))
+        io::Error::new(e.kind(), crate::tf!("permission denied ({})", crate::elevate_hint()))
     } else {
         e
     }

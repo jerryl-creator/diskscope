@@ -204,8 +204,8 @@ pub fn lock_volumes(mounts: &[String]) -> io::Result<Vec<Handle>> {
             continue; // folder mount points: the disk-level wipe drops them
         }
         let h = Handle::open_rw(&format!(r"\\.\{v}"))?;
-        h.ioctl(FSCTL_LOCK_VOLUME, &[], 0).map_err(|e| io::Error::other(format!("{v} is in use and could not be locked ({e})")))?;
-        h.ioctl(FSCTL_DISMOUNT_VOLUME, &[], 0).map_err(|e| io::Error::other(format!("{v} could not be dismounted ({e})")))?;
+        h.ioctl(FSCTL_LOCK_VOLUME, &[], 0).map_err(|e| io::Error::other(crate::tf!("{v} is in use and could not be locked ({e})")))?;
+        h.ioctl(FSCTL_DISMOUNT_VOLUME, &[], 0).map_err(|e| io::Error::other(crate::tf!("{v} could not be dismounted ({e})")))?;
         out.push(h);
     }
     Ok(out)

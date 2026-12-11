@@ -43,10 +43,10 @@ pub enum FoundBy {
 impl FoundBy {
     pub fn label(self) -> &'static str {
         match self {
-            FoundBy::Table => "in the partition table",
-            FoundBy::BackupGpt => "in the backup GPT",
-            FoundBy::Header => "filesystem header",
-            FoundBy::NtfsBackup => "NTFS backup boot sector",
+            FoundBy::Table => crate::t!("in the partition table"),
+            FoundBy::BackupGpt => crate::t!("in the backup GPT"),
+            FoundBy::Header => crate::t!("filesystem header"),
+            FoundBy::NtfsBackup => crate::t!("NTFS backup boot sector"),
         }
     }
 }
@@ -72,17 +72,15 @@ impl Found {
         self.start + self.size
     }
     pub fn describe(&self) -> String {
-        let fs = self.probe.as_ref().map_or("unknown contents".to_string(), |p| {
+        let fs = self.probe.as_ref().map_or(crate::t!("unknown contents").to_string(), |p| {
             let mut s = p.fs.label().to_string();
             if let Some(l) = &p.label {
                 s.push_str(&format!(" \"{l}\""));
             }
             s
         });
-        format!(
-            "{}{} {fs} at {} ({})",
-            if self.size_guessed { "≈" } else { "" },
-            human(self.size),
+        crate::tf!("{} {fs} at {} ({})",
+            format!("{}{}", if self.size_guessed { "≈" } else { "" }, human(self.size)),
             human(self.start),
             self.by.label()
         )
@@ -321,9 +319,9 @@ fn ptype_for(f: &Found, style: Style, first: bool) -> PartType {
             // A small FAT partition at the start of a GPT disk is almost
             // always the EFI System Partition.
             if first && matches!(fs, Some(Fs::Fat32 | Fs::Fat16 | Fs::Fat12)) && f.size <= 1 << 30 {
-                return gpt_kind("EFI System");
+                return gpt_kind(crate::t!("EFI System"));
             }
-            gpt_kind(fs.map_or("Linux filesystem", Fs::kind_label))
+            gpt_kind(fs.map_or(crate::t!("Linux filesystem"), Fs::kind_label))
         }
         Style::Mbr => PartType::Mbr(match fs {
             Some(Fs::Ntfs | Fs::ExFat | Fs::BitLocker | Fs::Refs) => 0x07,
@@ -364,12 +362,12 @@ pub fn propose(table: &Table, found: &[Found], chosen: &[usize], style: Style, m
     }
     let first_start = chosen.iter().map(|&i| found[i].start).min();
     for &i in chosen {
-        let f = found.get(i).ok_or("bad selection")?;
+        let f = found.get(i).ok_or(crate::t!("bad selection"))?;
         if usable && f.listed {
             continue;
         }
         if f.start % ss != 0 || f.size % ss != 0 {
-            return Err(format!("{} is not on a sector boundary", f.describe()));
+            return Err(crate::tf!("{} is not on a sector boundary", f.describe()));
         }
         let (name, guid) = match (&f.entry, style) {
             (Some(e), Style::Gpt) => (e.name.clone(), e.guid),
@@ -386,7 +384,7 @@ pub fn propose(table: &Table, found: &[Found], chosen: &[usize], style: Style, m
         });
     }
     if ops.iter().all(|o| matches!(o, Op::RebuildTable { .. })) && usable {
-        return Err("nothing to restore: every chosen partition is already in the table".into());
+        return Err(crate::t!("nothing to restore: every chosen partition is already in the table").into());
     }
     Ok(ops)
 }
@@ -398,13 +396,13 @@ pub fn restore_ops(path: &str, table: &Table, found: &[Found], chosen: &[usize],
     let f = crate::rawio::open_read(path).map_err(|e| e.to_string())?;
     let rebuild = table.style != Some(style) || table.read_only.is_some();
     if rebuild && table.style.is_none() && !sector0_free(&f) {
-        return Err("a filesystem starts at the very beginning of this disk; writing a partition table there would damage it".into());
+        return Err(crate::t!("a filesystem starts at the very beginning of this disk; writing a partition table there would damage it").into());
     }
     let overlap = chosen.iter().enumerate().any(|(k, &a)| {
         chosen[k + 1..].iter().any(|&b| found[a].start < found[b].end() && found[b].start < found[a].end())
     });
     if overlap {
-        return Err("the chosen partitions overlap: untick one of each overlapping pair".into());
+        return Err(crate::t!("the chosen partitions overlap: untick one of each overlapping pair").into());
     }
     let mut s0 = vec![0u8; 512];
     crate::rawio::read_exact_at(&f, &mut s0, 0).map_err(|e| e.to_string())?;

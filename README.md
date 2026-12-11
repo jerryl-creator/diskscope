@@ -262,6 +262,12 @@ presets or any colour), text size (also Ctrl + / Ctrl − / Ctrl 0),
 icon rail / full sidebar / top tabs, comfortable or compact, details panel
 on/off.
 
+Languages: English, Simplified Chinese (简体中文), Traditional Chinese
+(繁體中文) and Malay (Bahasa Melayu), in the desktop app. It follows the
+system language at first; Appearance → Language changes it. Chinese uses
+the system's own font (Microsoft YaHei / JhengHei on Windows, Noto Sans
+CJK on Linux). The terminal version is English only for now.
+
 TUI themes: Terminal (your terminal's colours), Dark, Light, High contrast
 and No colour. **Ctrl+T** cycles and saves them (`~/.config/diskscope/tui`);
 `diskscope --theme light` picks one for a single run. With `NO_COLOR` set

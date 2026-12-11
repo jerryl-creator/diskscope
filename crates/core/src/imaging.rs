@@ -64,8 +64,8 @@ impl St {
     }
     pub fn label(self) -> &'static str {
         match self {
-            St::NonTried => "not read yet",
-            St::NonTrimmed | St::NonScraped => "failed, to retry per sector",
+            St::NonTried => crate::t!("not read yet"),
+            St::NonTrimmed | St::NonScraped => crate::t!("failed, to retry per sector"),
             St::Bad => "unreadable",
             St::Finished => "copied",
         }
@@ -167,8 +167,7 @@ impl RangeMap {
 
     /// GNU ddrescue map file text.
     pub fn to_text(&self, pos: u64, status: char, pass: u8) -> String {
-        let mut s = format!(
-            "# Mapfile. Created by diskscope {}\n# current_pos  current_status  current_pass\n0x{pos:08X}     {status}               {pass}\n#      pos        size  status\n",
+        let mut s = crate::tf!("# Mapfile. Created by diskscope {}\n# current_pos  current_status  current_pass\n0x{pos:08X}     {status}               {pass}\n#      pos        size  status\n",
             env!("CARGO_PKG_VERSION")
         );
         for (p, l, st) in self.areas() {
@@ -187,20 +186,20 @@ impl RangeMap {
             } else {
                 s.parse()
             };
-            r.map_err(|_| format!("bad number {s:?} in map file"))
+            r.map_err(|_| crate::tf!("bad number {s:?} in map file"))
         };
         let mut m = RangeMap::new(size);
         let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#'));
-        lines.next().ok_or("empty map file")?; // current_pos line
+        lines.next().ok_or(crate::t!("empty map file"))?; // current_pos line
         for l in lines {
             let f: Vec<&str> = l.split_whitespace().collect();
             if f.len() < 3 {
-                return Err(format!("bad map line {l:?}"));
+                return Err(crate::tf!("bad map line {l:?}"));
             }
-            let st = f[2].chars().next().and_then(St::from_ch).ok_or_else(|| format!("bad state in {l:?}"))?;
+            let st = f[2].chars().next().and_then(St::from_ch).ok_or_else(|| crate::tf!("bad state in {l:?}"))?;
             let (p, len) = (num(f[0])?, num(f[1])?);
             if p.checked_add(len).is_none_or(|e| e > size) {
-                return Err("map file is for a larger source".into());
+                return Err(crate::t!("map file is for a larger source").into());
             }
             m.set(p, len, st);
         }
@@ -242,7 +241,7 @@ impl Source {
         };
         Source {
             path,
-            label: format!("{} on {} ({})", p.name, d.name, human(p.size)),
+            label: crate::tf!("{} on {} ({})", p.name, d.name, human(p.size)),
             size: p.size,
             sector: d.logical_sector.max(512),
             disk: Some(d.name.clone()),
@@ -276,13 +275,13 @@ impl Plan {
     }
 
     pub fn describe(&self) -> String {
-        let mut s = format!("Copy {}\n  from {}\n  to   {}\n", self.source.label, self.source.path, self.dest.display());
-        s.push_str(&format!("Progress map: {}\n", self.map.display()));
+        let mut s = crate::tf!("Copy {}\n  from {}\n  to   {}\n", self.source.label, self.source.path, self.dest.display());
+        s.push_str(&crate::tf!("Progress map: {}\n", self.map.display()));
         match self.resume {
-            Some(done) => s.push_str(&format!("Resumes an earlier run: {} already copied.\n", human(done))),
-            None => s.push_str(&format!("Needs up to {} of free space.\n", human(self.source.size))),
+            Some(done) => s.push_str(&crate::tf!("Resumes an earlier run: {} already copied.\n", human(done))),
+            None => s.push_str(&crate::tf!("Needs up to {} of free space.\n", human(self.source.size))),
         }
-        s.push_str("The source is only read. Unreadable sectors stay zero in the image.");
+        s.push_str(crate::t!("The source is only read. Unreadable sectors stay zero in the image."));
         for w in &self.warnings {
             s.push_str(&format!("\n! {w}"));
         }
@@ -325,60 +324,58 @@ pub fn plan(source: &Source, dest: &Path, retries: u8, disks: &[Disk]) -> Plan {
     let map = map_path(dest);
     let mut p = Plan { source: source.clone(), dest: dest.to_path_buf(), map: map.clone(), resume: None, retries, problems: vec![], warnings: vec![] };
     if !source.openable() {
-        p.problems.push("this partition cannot be opened on its own here; image the whole disk instead".into());
+        p.problems.push(crate::t!("this partition cannot be opened on its own here; image the whole disk instead").into());
     }
     if dest.as_os_str().is_empty() {
-        p.problems.push("choose where to save the image".into());
+        p.problems.push(crate::t!("choose where to save the image").into());
         return p;
     }
     let parent = dest.parent().filter(|x| !x.as_os_str().is_empty()).unwrap_or(Path::new("."));
     if !parent.is_dir() {
-        p.problems.push(format!("folder {} does not exist", parent.display()));
+        p.problems.push(crate::tf!("folder {} does not exist", parent.display()));
         return p;
     }
     if dest.is_dir() {
-        p.problems.push("the destination is a folder; add a file name (e.g. disk.img)".into());
+        p.problems.push(crate::t!("the destination is a folder; add a file name (e.g. disk.img)").into());
         return p;
     }
     if Path::new(&source.path) == dest {
-        p.problems.push("source and destination are the same".into());
+        p.problems.push(crate::t!("source and destination are the same").into());
     }
     let dest_disk = disk_of_path(parent, disks);
     if let (Some((dd, _)), Some(sd)) = (&dest_disk, &source.disk)
         && &dd.name == sd
     {
-        p.problems.push(format!(
-            "the image would be written to {sd}, the disk being rescued. Save it on a different drive: writing to a failing disk can destroy what you are trying to save."
+        p.problems.push(crate::tf!("the image would be written to {sd}, the disk being rescued. Save it on a different drive: writing to a failing disk can destroy what you are trying to save."
         ));
     }
     if dest.exists() {
         match std::fs::read_to_string(&map).map_err(|e| e.to_string()).and_then(|t| RangeMap::parse(&t, source.size)) {
             Ok(m) => p.resume = Some(m.bytes(St::Finished)),
-            Err(_) => p.problems.push(format!("{} already exists (and has no progress map to resume from)", dest.display())),
+            Err(_) => p.problems.push(crate::tf!("{} already exists (and has no progress map to resume from)", dest.display())),
         }
     }
     let need = source.size - p.resume.unwrap_or(0);
     if let Ok((_, free)) = crate::drives::fs_space(parent)
         && free < need
     {
-        p.problems.push(format!("not enough free space: needs up to {}, {} free", human(need), human(free)));
+        p.problems.push(crate::tf!("not enough free space: needs up to {}, {} free", human(need), human(free)));
     }
     if let Some((dd, m)) = &dest_disk
         && let Some(fs) = dd.partitions.iter().find(|x| x.mount.as_ref() == Some(m)).and_then(|x| x.fs.clone())
         && matches!(fs.to_lowercase().as_str(), "vfat" | "fat32" | "fat" | "msdos")
         && source.size > u32::MAX as u64
     {
-        p.problems.push("the destination is FAT32, which cannot hold files over 4 GiB; use an NTFS, exFAT or ext4 drive".into());
+        p.problems.push(crate::t!("the destination is FAT32, which cannot hold files over 4 GiB; use an NTFS, exFAT or ext4 drive").into());
     }
     if !source.mounted.is_empty() {
-        p.warnings.push(format!(
-            "{} is in use ({}). Files changing while copying can make the image inconsistent; unmount it first if you can.",
+        p.warnings.push(crate::tf!("{} is in use ({}). Files changing while copying can make the image inconsistent; unmount it first if you can.",
             source.label,
             source.mounted.join(", ")
         ));
     }
     if crate::is_elevated() == Some(false) {
-        p.warnings.push(format!("Reading a disk needs admin rights ({}).", crate::ELEVATE_HINT));
+        p.warnings.push(crate::tf!("Reading a disk needs admin rights ({}).", crate::elevate_hint()));
     }
     p
 }
@@ -437,12 +434,12 @@ impl Job {
         let m = self.map.lock().unwrap();
         let bad = m.bytes(St::Bad);
         let left = m.bytes(St::NonTried) + m.bytes(St::NonTrimmed) + m.bytes(St::NonScraped);
-        let mut s = format!("{} copied", human(m.bytes(St::Finished)));
+        let mut s = crate::tf!("{} copied", human(m.bytes(St::Finished)));
         if bad > 0 {
-            s.push_str(&format!(", {} unreadable in {} area(s)", human(bad), m.count(St::Bad)));
+            s.push_str(&crate::tf!(", {} unreadable in {} area(s)", human(bad), m.count(St::Bad)));
         }
         if left > 0 {
-            s.push_str(&format!(", {} not finished", human(left)));
+            s.push_str(&crate::tf!(", {} not finished", human(left)));
         }
         s
     }

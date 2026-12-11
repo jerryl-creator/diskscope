@@ -1,6 +1,7 @@
 //! "Files" view: the largest files below the current folder, with a name
 //! search and file-type / age filters.
 
+use diskscope_core::{t, tf};
 use crate::icons;
 use crate::theme::{self, pal};
 use diskscope_core::category::Category;
@@ -77,18 +78,18 @@ impl FilesView {
         ui.horizontal(|ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut self.text)
-                    .hint_text(format!("{}  Search file names", icons::MAGNIFYING_GLASS))
+                    .hint_text(tf!("{}  Search file names", icons::MAGNIFYING_GLASS))
                     .desired_width(260.0),
             );
-            let cat_label = |i: usize| if i == 0 { "All types" } else { Category::ALL[i - 1].label() };
+            let cat_label = |i: usize| if i == 0 { t!("All types") } else { Category::ALL[i - 1].label() };
             egui::ComboBox::from_id_salt("ftype")
                 .width(190.0)
                 .selected_text(cat_label(self.cat))
                 .show_index(ui, &mut self.cat, Category::COUNT + 1, cat_label);
             egui::ComboBox::from_id_salt("fage")
                 .width(210.0)
-                .selected_text(AGES[self.age].0)
-                .show_index(ui, &mut self.age, AGES.len(), |i| AGES[i].0);
+                .selected_text(diskscope_core::i18n::tr(AGES[self.age].0))
+                .show_index(ui, &mut self.age, AGES.len(), |i| diskscope_core::i18n::tr(AGES[i].0));
         });
 
         // Recompute only when the folder, filter or tree changed.
@@ -102,15 +103,15 @@ impl FilesView {
 
         ui.label(
             RichText::new(if found.count as usize > found.hits.len() {
-                format!("{} matching files · {} · showing the largest {}", found.count, human(found.bytes), found.hits.len())
+                tf!("{} matching files · {} · showing the largest {}", found.count, human(found.bytes), found.hits.len())
             } else {
-                format!("{} matching files · {}", found.count, human(found.bytes))
+                tf!("{} matching files · {}", found.count, human(found.bytes))
             })
             .color(p.weak),
         );
         ui.add_space(4.0);
         if found.hits.is_empty() {
-            ui.label(RichText::new("No files match.").color(p.weak));
+            ui.label(RichText::new(t!("No files match.")).color(p.weak));
             return None;
         }
 
@@ -151,8 +152,7 @@ impl FilesView {
                 }
                 painter.text(egui::pos2(rect.right() - 8.0, y), Align2::RIGHT_CENTER, date(file.modified), FontId::proportional(12.5), p.weak);
 
-                let resp = resp.on_hover_text(format!(
-                    "{}\n{} · {} · modified {}",
+                let resp = resp.on_hover_text(tf!("{}\n{} · {} · modified {}",
                     if folder.is_empty() { file.name.clone() } else { format!("{}{sep}{}", folder.join(&sep), file.name) },
                     human(hit.size),
                     Category::of(&file.name).label(),
@@ -165,13 +165,13 @@ impl FilesView {
                     action = Some(Action::ShowInTreemap(hit.path.clone()));
                 }
                 resp.context_menu(|ui| {
-                    if ui.button(format!("{}  Show in treemap", icons::SQUARES_FOUR)).clicked() {
+                    if ui.button(tf!("{}  Show in treemap", icons::SQUARES_FOUR)).clicked() {
                         action = Some(Action::ShowInTreemap(hit.path.clone()));
                     }
-                    if ui.button(format!("{}  Show in {}", icons::ARROW_SQUARE_OUT, crate::platform::file_manager_name())).clicked() {
+                    if ui.button(tf!("{}  Show in {}", icons::ARROW_SQUARE_OUT, crate::platform::file_manager_name())).clicked() {
                         action = Some(Action::Reveal(hit.path.clone()));
                     }
-                    if ui.button(format!("{}  Move to trash…", icons::TRASH)).clicked() {
+                    if ui.button(tf!("{}  Move to trash…", icons::TRASH)).clicked() {
                         action = Some(Action::Trash(hit.path.clone()));
                     }
                 });

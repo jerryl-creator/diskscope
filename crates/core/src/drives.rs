@@ -17,8 +17,8 @@ impl Bus {
             Bus::Sata => "SATA",
             Bus::Usb => "USB",
             Bus::Scsi => "SCSI",
-            Bus::Virtual => "Virtual",
-            Bus::Other => "Other",
+            Bus::Virtual => crate::t!("Virtual"),
+            Bus::Other => crate::t!("Other"),
         }
     }
 }
@@ -69,10 +69,10 @@ pub struct Disk {
 impl Disk {
     pub fn kind(&self) -> &'static str {
         match (self.bus, self.rotational) {
-            (Bus::Nvme, _) => "NVMe SSD",
+            (Bus::Nvme, _) => crate::t!("NVMe SSD"),
             (_, Some(true)) => "HDD",
             (_, Some(false)) => "SSD",
-            _ => "Disk",
+            _ => crate::t!("Disk"),
         }
     }
 
@@ -222,7 +222,7 @@ mod imp {
                 read_u64(sys.join("queue/physical_block_size")).unwrap_or(logical as u64) as u32;
             let model = read(sys.join("device/model"))
                 .or_else(|| read(sys.join("device/name")))
-                .unwrap_or_else(|| "Unknown".into());
+                .unwrap_or_else(|| crate::t!("Unknown").into());
             let serial = read(sys.join("device/serial"))
                 .or_else(|| read(sys.join("serial")))
                 .filter(|s| !s.is_empty());
@@ -413,7 +413,7 @@ mod imp {
                 };
                 (model, s(24), bus, desc[10] != 0)
             } else {
-                ("Unknown".into(), None, Bus::Other, false)
+                (crate::t!("Unknown").into(), None, Bus::Other, false)
             };
             let physical = win::storage_property(&h, 6)
                 .ok()
@@ -441,7 +441,7 @@ mod imp {
                     }
                     let vol = vols.iter().find(|v| v.disk == n && v.offset == start);
                     let mut p = Partition {
-                        name: format!("Partition {number}"),
+                        name: crate::tf!("Partition {number}"),
                         path: format!("{path} #{number}"),
                         start,
                         size: len,
@@ -490,9 +490,9 @@ mod imp {
 mod imp {
     use super::*;
     pub fn list() -> std::io::Result<Vec<Disk>> {
-        Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "only Linux and Windows are supported"))
+        Err(std::io::Error::new(std::io::ErrorKind::Unsupported, crate::t!("only Linux and Windows are supported")))
     }
     pub fn fs_space(_: &std::path::Path) -> std::io::Result<(u64, u64)> {
-        Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "only Linux and Windows are supported"))
+        Err(std::io::Error::new(std::io::ErrorKind::Unsupported, crate::t!("only Linux and Windows are supported")))
     }
 }

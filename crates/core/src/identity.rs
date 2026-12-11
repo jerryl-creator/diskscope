@@ -94,7 +94,7 @@ pub fn parse_nvme_controller(b: &[u8]) -> Option<NvmeController> {
     let oncs = u16_le(b, 520);
     let sanicap = u32_le(b, 328);
     let mut sanitize = Vec::new();
-    for (bit, name) in [(0, "crypto erase"), (1, "block erase"), (2, "overwrite")] {
+    for (bit, name) in [(0, crate::t!("crypto erase")), (1, crate::t!("block erase")), (2, "overwrite")] {
         if sanicap & (1 << bit) != 0 {
             sanitize.push(name);
         }
@@ -248,16 +248,16 @@ pub fn parse_ata_identify(b: &[u8]) -> Option<AtaIdentity> {
     } else if sec & 8 != 0 {
         "frozen"
     } else if sec & 2 != 0 {
-        "enabled (password set)"
+        crate::t!("enabled (password set)")
     } else {
-        "supported, not enabled"
+        crate::t!("supported, not enabled")
     });
     let form_factor = match w(168) & 0x0f {
         1 => Some("5.25\""),
         2 => Some("3.5\""),
         3 => Some("2.5\""),
         4 => Some("1.8\""),
-        5 => Some("smaller than 1.8\""),
+        5 => Some(crate::t!("smaller than 1.8\"")),
         6 => Some("mSATA"),
         7 => Some("M.2"),
         _ => None,
@@ -290,14 +290,14 @@ pub fn parse_ata_identify(b: &[u8]) -> Option<AtaIdentity> {
 
 fn sata_speed(generation: u8) -> &'static str {
     match generation {
-        1 => "SATA 1.5 Gb/s",
-        2 => "SATA 3 Gb/s",
-        _ => "SATA 6 Gb/s",
+        1 => crate::t!("SATA 1.5 Gb/s"),
+        2 => crate::t!("SATA 3 Gb/s"),
+        _ => crate::t!("SATA 6 Gb/s"),
     }
 }
 
 fn yes(b: bool) -> &'static str {
-    if b { "Yes" } else { "No" }
+    if b { crate::t!("Yes") } else { crate::t!("No") }
 }
 
 // ------------------------------------------------------------------ assembly
@@ -306,21 +306,21 @@ fn yes(b: bool) -> &'static str {
 /// become notes.
 pub fn read(disk: &Disk, health: Option<&Health>) -> Identity {
     let mut id = Identity::default();
-    let mut basics = Section::new("Drive");
-    basics.add("Model", disk.model.clone());
+    let mut basics = Section::new(crate::t!("Drive"));
+    basics.add(crate::t!("Model"), disk.model.clone());
     if let Some(s) = &disk.serial {
-        basics.add("Serial", s.clone());
+        basics.add(crate::t!("Serial"), s.clone());
     }
-    basics.add("Type", disk.kind());
-    basics.add("Connection", disk.bus.label());
-    basics.add("Capacity", format!("{} ({} bytes)", human(disk.size), disk.size));
-    basics.add("Sectors", format!("{} B logical · {} B physical", disk.logical_sector, disk.physical_sector));
+    basics.add(crate::t!("Type"), disk.kind());
+    basics.add(crate::t!("Connection"), disk.bus.label());
+    basics.add(crate::t!("Capacity"), crate::tf!("{} ({} bytes)", human(disk.size), disk.size));
+    basics.add(crate::t!("Sectors"), crate::tf!("{} B logical · {} B physical", disk.logical_sector, disk.physical_sector));
     if disk.removable {
-        basics.add("Removable", "Yes");
+        basics.add(crate::t!("Removable"), crate::t!("Yes"));
     }
     let os = platform_facts(disk);
-    let mut features = Section::new("Features");
-    let mut link = Section::new("Connection");
+    let mut features = Section::new(crate::t!("Features"));
+    let mut link = Section::new(crate::t!("Connection"));
     for (sec, k, v) in &os.facts {
         match *sec {
             "link" => link.add(k, v.clone()),
@@ -339,10 +339,10 @@ pub fn read(disk: &Disk, health: Option<&Health>) -> Identity {
                     detailed = true;
                     nvme_sections(disk, &c, &mut id, &mut basics, &mut features, &mut extra);
                 } else {
-                    id.notes.push("The drive's controller details did not come through this storage driver correctly, so they are not shown (common with Intel RST / VMD drivers). SMART is not affected.".into());
+                    id.notes.push(crate::t!("The drive's controller details did not come through this storage driver correctly, so they are not shown (common with Intel RST / VMD drivers). SMART is not affected.").into());
                 }
             }
-            Err(e) => id.notes.push(format!("Detailed NVMe data unavailable: {e}")),
+            Err(e) => id.notes.push(crate::tf!("Detailed NVMe data unavailable: {e}")),
         }
     } else if matches!(disk.bus, Bus::Sata | Bus::Scsi | Bus::Usb | Bus::Other) {
         match crate::smart::ata_identify(disk) {
@@ -352,13 +352,13 @@ pub fn read(disk: &Disk, health: Option<&Health>) -> Identity {
                     ata_sections(&a, &mut id, &mut basics, &mut features, &mut link);
                 }
             }
-            Err(e) => id.notes.push(format!("Detailed ATA data unavailable: {e}")),
+            Err(e) => id.notes.push(crate::tf!("Detailed ATA data unavailable: {e}")),
         }
     }
     if let Some(f) = &id.firmware
         && !basics.facts.iter().any(|(k, _)| k == "Firmware")
     {
-        basics.add("Firmware", f.clone());
+        basics.add(crate::t!("Firmware"), f.clone());
     }
 
     id.sections.push(basics);
@@ -378,13 +378,13 @@ pub fn read(disk: &Disk, health: Option<&Health>) -> Identity {
     let ssd = disk.bus == Bus::Nvme || disk.rotational == Some(false);
     if ssd && id.trim == Some(true) {
         id.notes.push(
-            "TRIM is supported: when files are deleted, the drive erases their blocks soon after. \
-             Deleted files on this drive are usually not recoverable."
+            crate::t!("TRIM is supported: when files are deleted, the drive erases their blocks soon after. \
+             Deleted files on this drive are usually not recoverable.")
                 .into(),
         );
     }
-    if !detailed && crate::is_elevated() == Some(false) && !id.notes.iter().any(|n| n.contains(crate::ELEVATE_HINT)) {
-        id.notes.push(format!("Some details need admin rights ({}).", crate::ELEVATE_HINT));
+    if !detailed && crate::is_elevated() == Some(false) && !id.notes.iter().any(|n| n.contains(crate::elevate_hint())) {
+        id.notes.push(crate::tf!("Some details need admin rights ({}).", crate::elevate_hint()));
     }
     id
 }
@@ -392,44 +392,44 @@ pub fn read(disk: &Disk, health: Option<&Health>) -> Identity {
 fn nvme_sections(disk: &Disk, c: &NvmeController, id: &mut Identity, basics: &mut Section, features: &mut Section, extra: &mut Vec<Section>) {
     if let Some(f) = &c.firmware {
         id.firmware = Some(f.clone());
-        basics.add("Firmware", f.clone());
+        basics.add(crate::t!("Firmware"), f.clone());
     }
     if let Some(v) = &c.version {
-        basics.add("NVMe version", v.clone());
+        basics.add(crate::t!("NVMe version"), v.clone());
     }
     if c.vendor != 0 {
-        basics.add("PCI vendor", format!("{:04X}{}", c.vendor, pci_vendor(c.vendor).map_or(String::new(), |n| format!(" ({n})"))));
+        basics.add(crate::t!("PCI vendor"), format!("{:04X}{}", c.vendor, pci_vendor(c.vendor).map_or(String::new(), |n| format!(" ({n})"))));
     }
     if c.capacity > 0 {
-        basics.add("Raw capacity", human(c.capacity.min(u64::MAX as u128) as u64));
+        basics.add(crate::t!("Raw capacity"), human(c.capacity.min(u64::MAX as u128) as u64));
     }
     // Windows only sends TRIM to drives that support it.
     id.trim = Some(c.dsm || id.trim == Some(true));
-    features.add("TRIM (Deallocate)", yes(c.dsm));
-    features.add("Write Zeroes", yes(c.write_zeroes));
-    features.add("Volatile write cache", if c.volatile_cache { "Present" } else { "None" });
-    features.add("Self-test", yes(c.self_test));
-    features.add("Format NVM", yes(c.format_nvm));
-    features.add("Sanitize", if c.sanitize.is_empty() { "No".to_string() } else { c.sanitize.join(", ") });
-    features.add("Firmware slots", c.firmware_slots.to_string());
+    features.add(crate::t!("TRIM (Deallocate)"), yes(c.dsm));
+    features.add(crate::t!("Write Zeroes"), yes(c.write_zeroes));
+    features.add(crate::t!("Volatile write cache"), if c.volatile_cache { crate::t!("Present") } else { crate::t!("None") });
+    features.add(crate::t!("Self-test"), yes(c.self_test));
+    features.add(crate::t!("Format NVM"), yes(c.format_nvm));
+    features.add(crate::t!("Sanitize"), if c.sanitize.is_empty() { crate::t!("No").to_string() } else { c.sanitize.join(", ") });
+    features.add(crate::t!("Firmware slots"), c.firmware_slots.to_string());
     if let Some(m) = c.max_transfer {
-        features.add("Max transfer", human(m));
+        features.add(crate::t!("Max transfer"), human(m));
     }
     if let Some(t) = c.warn_temp_c {
-        features.add("Warning temperature", format!("{t} °C"));
+        features.add(crate::t!("Warning temperature"), format!("{t} °C"));
     }
     if let Some(t) = c.crit_temp_c {
-        features.add("Critical temperature", format!("{t} °C"));
+        features.add(crate::t!("Critical temperature"), format!("{t} °C"));
     }
 
-    let mut ns = Section::new("Namespaces");
-    ns.add("Supported", c.namespaces.to_string());
+    let mut ns = Section::new(crate::t!("Namespaces"));
+    ns.add(crate::t!("Supported"), c.namespaces.to_string());
     if let Ok(raw) = crate::smart::nvme_identify(disk, 0, 1)
         && let Some(n) = parse_nvme_namespace(&raw)
     {
         let bs = n.formats.get(n.current).map_or(512, |f| f.0.max(512));
-        ns.add("Namespace 1 size", human(n.size_blocks * bs));
-        ns.add("Namespace 1 in use", human(n.used_blocks * bs));
+        ns.add(crate::t!("Namespace 1 size"), human(n.size_blocks * bs));
+        ns.add(crate::t!("Namespace 1 in use"), human(n.used_blocks * bs));
         let list: Vec<String> = n
             .formats
             .iter()
@@ -437,23 +437,22 @@ fn nvme_sections(disk: &Disk, c: &NvmeController, id: &mut Identity, basics: &mu
             .filter(|(_, f)| f.0 > 0)
             .map(|(i, f)| {
                 let perf = ["best", "better", "good", "degraded"][f.2 as usize];
-                let meta = if f.1 > 0 { format!(" + {} B meta", f.1) } else { String::new() };
-                format!("{}{} B{meta} ({perf}){}", if i == n.current { "▸ " } else { "" }, f.0, if i == n.current { " — current" } else { "" })
+                let meta = if f.1 > 0 { crate::tf!(" + {} B meta", f.1) } else { String::new() };
+                format!("{}{} B{meta} ({perf}){}", if i == n.current { "▸ " } else { "" }, f.0, if i == n.current { crate::t!(" — current") } else { "" })
             })
             .collect();
-        ns.add("Block formats", list.join(" · "));
+        ns.add(crate::t!("Block formats"), list.join(" · "));
     }
     extra.push(ns);
 
     if !c.power_states.is_empty() {
-        let mut ps = Section::new("Power states");
+        let mut ps = Section::new(crate::t!("Power states"));
         for (i, p) in c.power_states.iter().enumerate() {
             ps.add(
                 &format!("PS{i}"),
-                format!(
-                    "{:.2} W{} · entry {} µs · exit {} µs",
+                crate::tf!("{:.2} W{} · entry {} µs · exit {} µs",
                     p.max_watts,
-                    if p.operational { "" } else { " (idle, non-operational)" },
+                    if p.operational { "" } else { crate::t!(" (idle, non-operational)") },
                     p.entry_us,
                     p.exit_us
                 ),
@@ -466,46 +465,45 @@ fn nvme_sections(disk: &Disk, c: &NvmeController, id: &mut Identity, basics: &mu
 fn ata_sections(a: &AtaIdentity, id: &mut Identity, basics: &mut Section, features: &mut Section, link: &mut Section) {
     if let Some(f) = &a.firmware {
         id.firmware = Some(f.clone());
-        basics.add("Firmware", f.clone());
+        basics.add(crate::t!("Firmware"), f.clone());
     }
     match a.rpm {
-        Some(0) => basics.add("Media", "Solid state"),
-        Some(r) => basics.add("Rotation rate", format!("{r} rpm")),
+        Some(0) => basics.add(crate::t!("Media"), crate::t!("Solid state")),
+        Some(r) => basics.add(crate::t!("Rotation rate"), crate::tf!("{r} rpm")),
         None => {}
     }
     if let Some(f) = a.form_factor {
-        basics.add("Form factor", f);
+        basics.add(crate::t!("Form factor"), f);
     }
     if let Some(v) = a.ata_version {
-        basics.add("ATA standard", format!("ATA/ATAPI-{v}"));
+        basics.add(crate::t!("ATA standard"), format!("ATA/ATAPI-{v}"));
     }
     if a.rpm == Some(0) || a.trim {
         id.trim = Some(a.trim);
-        features.add("TRIM", if a.trim && a.trim_zeroes { "Yes (reads zeros after TRIM)".into() } else { yes(a.trim).to_string() });
+        features.add("TRIM", if a.trim && a.trim_zeroes { crate::t!("Yes (reads zeros after TRIM)").into() } else { yes(a.trim).to_string() });
     }
     if let Some(w) = a.write_cache {
-        features.add("Write cache", if w { "Enabled" } else { "Disabled" });
+        features.add(crate::t!("Write cache"), if w { crate::t!("Enabled") } else { crate::t!("Disabled") });
     }
     if let Some(r) = a.read_ahead {
-        features.add("Read look-ahead", if r { "Enabled" } else { "Disabled" });
+        features.add(crate::t!("Read look-ahead"), if r { crate::t!("Enabled") } else { crate::t!("Disabled") });
     }
     if let Some(s) = a.smart {
-        features.add("SMART", if s { "Enabled" } else { "Disabled" });
+        features.add("SMART", if s { crate::t!("Enabled") } else { crate::t!("Disabled") });
     }
     if let Some(q) = a.ncq_depth {
-        features.add("NCQ queue depth", q.to_string());
+        features.add(crate::t!("NCQ queue depth"), q.to_string());
     }
     if let Some(s) = a.security {
-        features.add("ATA security", s);
+        features.add(crate::t!("ATA security"), s);
     }
     if let Some(m) = a.sata_max {
-        link.add("Interface", format!("up to {}", sata_speed(m)));
+        link.add(crate::t!("Interface"), crate::tf!("up to {}", sata_speed(m)));
     }
     if let Some(n) = a.sata_now {
-        link.add("Current speed", sata_speed(n));
+        link.add(crate::t!("Current speed"), sata_speed(n));
         if a.sata_max.is_some_and(|m| n < m) {
-            id.notes.push(format!(
-                "The link runs at {} although the drive supports {}: check the cable or port.",
+            id.notes.push(crate::tf!("The link runs at {} although the drive supports {}: check the cable or port.",
                 sata_speed(n),
                 sata_speed(a.sata_max.unwrap())
             ));
@@ -516,22 +514,22 @@ fn ata_sections(a: &AtaIdentity, id: &mut Identity, basics: &mut Section, featur
 /// Endurance from SMART: life used, data written and a projection.
 fn wear_section(disk: &Disk, h: &Health) -> Option<Section> {
     let ssd = disk.bus == Bus::Nvme || disk.rotational == Some(false);
-    let mut s = Section::new("Endurance");
+    let mut s = Section::new(crate::t!("Endurance"));
     if let Some(u) = h.life_used.filter(|_| ssd) {
-        s.add("Rated life used", format!("{u}%"));
+        s.add(crate::t!("Rated life used"), format!("{u}%"));
     }
     if let Some(w) = h.written {
-        s.add("Data written", human(w));
+        s.add(crate::t!("Data written"), human(w));
         if let Some(hours) = h.power_on_hours.filter(|&x| x > 24) {
-            s.add("Average writes", format!("{}/day", human(w / (hours / 24).max(1))));
+            s.add(crate::t!("Average writes"), format!("{}/day", human(w / (hours / 24).max(1))));
         }
         if let Some(u) = h.life_used.filter(|&u| ssd && (1..100).contains(&u)) {
             // Rated endurance implied by what has been written so far.
             let rated = w as f64 * 100.0 / u as f64;
-            s.add("Implied rated endurance", format!("≈ {}", human(rated as u64)));
+            s.add(crate::t!("Implied rated endurance"), format!("≈ {}", human(rated as u64)));
             if let Some(hours) = h.power_on_hours.filter(|&x| x > 24 * 30) {
                 let years = hours as f64 * (100 - u) as f64 / u as f64 / 24.0 / 365.0;
-                s.add("At this rate, life left", if years > 50.0 { "more than 50 years".into() } else { format!("≈ {years:.0} years") });
+                s.add(crate::t!("At this rate, life left"), if years > 50.0 { crate::t!("more than 50 years").into() } else { crate::tf!("≈ {years:.0} years") });
             }
         }
     }
@@ -540,22 +538,22 @@ fn wear_section(disk: &Disk, h: &Health) -> Option<Section> {
 
 fn pci_vendor(v: u16) -> Option<&'static str> {
     Some(match v {
-        0x144d => "Samsung",
-        0x15b7 => "Sandisk / WD",
-        0x1c5c => "SK hynix",
-        0x1179 | 0x1e0f => "Kioxia / Toshiba",
-        0x8086 => "Intel",
-        0x1344 => "Micron / Crucial",
-        0x126f => "Silicon Motion",
-        0x1987 => "Phison",
+        0x144d => crate::t!("Samsung"),
+        0x15b7 => crate::t!("Sandisk / WD"),
+        0x1c5c => crate::t!("SK hynix"),
+        0x1179 | 0x1e0f => crate::t!("Kioxia / Toshiba"),
+        0x8086 => crate::t!("Intel"),
+        0x1344 => crate::t!("Micron / Crucial"),
+        0x126f => crate::t!("Silicon Motion"),
+        0x1987 => crate::t!("Phison"),
         0x1cc1 => "ADATA",
-        0x1d97 => "Shenzhen Longsys (Lexar)",
-        0x2646 => "Kingston",
+        0x1d97 => crate::t!("Shenzhen Longsys (Lexar)"),
+        0x2646 => crate::t!("Kingston"),
         0x1e4b => "MAXIO",
-        0x1bb1 => "Seagate",
-        0x106b => "Apple",
+        0x1bb1 => crate::t!("Seagate"),
+        0x106b => crate::t!("Apple"),
         0x1dbe => "INNOGRIT",
-        0x10ec => "Realtek",
+        0x10ec => crate::t!("Realtek"),
         _ => return None,
     })
 }
@@ -581,24 +579,24 @@ fn platform_facts(disk: &Disk) -> OsFacts {
     };
     if let Some(d) = read(&format!("{sys}/queue/discard_max_bytes")).and_then(|s| s.parse::<u64>().ok()) {
         f.trim = Some(d > 0);
-        f.facts.push(("features", "TRIM (kernel)".into(), if d > 0 { "Supported".into() } else { "Not supported".into() }));
+        f.facts.push(("features", crate::t!("TRIM (kernel)").into(), if d > 0 { crate::t!("Supported").into() } else { crate::t!("Not supported").into() }));
     }
     if let Some(w) = read(&format!("{sys}/queue/write_cache")) {
-        f.facts.push(("features", "Write cache mode".into(), w));
+        f.facts.push(("features", crate::t!("Write cache mode").into(), w));
     }
     if let Some(s) = read(&format!("{sys}/queue/scheduler")) {
         let active = s.split_whitespace().find(|x| x.starts_with('[')).map(|x| x.trim_matches(['[', ']']).to_string());
         if let Some(a) = active {
-            f.facts.push(("features", "I/O scheduler".into(), a));
+            f.facts.push(("features", crate::t!("I/O scheduler").into(), a));
         }
     }
     // NVMe: PCIe link of the controller.
     let pci = format!("{sys}/device/device");
     if let (Some(speed), Some(width)) = (read(&format!("{pci}/current_link_speed")), read(&format!("{pci}/current_link_width"))) {
         let max = read(&format!("{pci}/max_link_speed")).zip(read(&format!("{pci}/max_link_width")));
-        f.facts.push(("link", "PCIe link".into(), format!("x{width} at {speed}")));
+        f.facts.push(("link", crate::t!("PCIe link").into(), crate::tf!("x{width} at {speed}")));
         if let Some((ms, mw)) = max {
-            f.facts.push(("link", "PCIe maximum".into(), format!("x{mw} at {ms}")));
+            f.facts.push(("link", crate::t!("PCIe maximum").into(), crate::tf!("x{mw} at {ms}")));
         }
     }
     let real = fs::canonicalize(&sys).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
@@ -606,7 +604,7 @@ fn platform_facts(disk: &Disk) -> OsFacts {
     if let Some(n) = real.split('/').find_map(|c| c.strip_prefix("ata").and_then(|n| n.parse::<u32>().ok()))
         && let Some(spd) = read(&format!("/sys/class/ata_link/link{n}/sata_spd")).filter(|s| s != "<unknown>")
     {
-        f.facts.push(("link", "SATA link".into(), spd));
+        f.facts.push(("link", crate::t!("SATA link").into(), spd));
     }
     // USB: the nearest parent device with a speed (Mbit/s).
     if disk.bus == Bus::Usb {
@@ -614,15 +612,15 @@ fn platform_facts(disk: &Disk) -> OsFacts {
         while p.pop() {
             if let (Some(speed), Some(_)) = (read(&format!("{}/speed", p.display())), read(&format!("{}/idVendor", p.display()))) {
                 let label = match speed.as_str() {
-                    "480" => "USB 2.0 (480 Mb/s)".to_string(),
-                    "5000" => "USB 3.x (5 Gb/s)".to_string(),
-                    "10000" => "USB 3.x (10 Gb/s)".to_string(),
-                    "20000" => "USB 3.2 (20 Gb/s)".to_string(),
-                    s => format!("{s} Mb/s"),
+                    "480" => crate::t!("USB 2.0 (480 Mb/s)").to_string(),
+                    "5000" => crate::t!("USB 3.x (5 Gb/s)").to_string(),
+                    "10000" => crate::t!("USB 3.x (10 Gb/s)").to_string(),
+                    "20000" => crate::t!("USB 3.2 (20 Gb/s)").to_string(),
+                    s => crate::tf!("{s} Mb/s"),
                 };
-                f.facts.push(("link", "USB link".into(), label));
+                f.facts.push(("link", crate::t!("USB link").into(), label));
                 if let Some(prod) = read(&format!("{}/product", p.display())) {
-                    f.facts.push(("link", "USB bridge".into(), prod));
+                    f.facts.push(("link", crate::t!("USB bridge").into(), prod));
                 }
                 break;
             }
@@ -647,18 +645,18 @@ fn platform_facts(disk: &Disk) -> OsFacts {
         && b.len() >= 9
     {
         f.trim = Some(b[8] != 0);
-        f.facts.push(("features", "TRIM (Windows)".into(), if b[8] != 0 { "Enabled".into() } else { "Not enabled".into() }));
+        f.facts.push(("features", crate::t!("TRIM (Windows)").into(), if b[8] != 0 { crate::t!("Enabled").into() } else { crate::t!("Not enabled").into() }));
     }
     // StorageDeviceWriteCacheProperty.
     if let Ok(b) = win::storage_property(&h, 4)
         && b.len() >= 16
     {
         let v = match win::u32_at(&b, 12) {
-            1 => "Disabled",
-            2 => "Enabled",
-            _ => "Unknown",
+            1 => crate::t!("Disabled"),
+            2 => crate::t!("Enabled"),
+            _ => crate::t!("Unknown"),
         };
-        f.facts.push(("features", "Write cache".into(), v.into()));
+        f.facts.push(("features", crate::t!("Write cache").into(), v.into()));
     }
     f
 }

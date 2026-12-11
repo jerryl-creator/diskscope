@@ -33,8 +33,7 @@ impl Plan {
     /// One-paragraph dry-run description.
     pub fn describe(&self) -> String {
         use crate::units::human;
-        let mut s = format!(
-            "Would create {} and reserve {} ({} bytes).\nFree space: {} → {} of {}.",
+        let mut s = crate::tf!("Would create {} and reserve {} ({} bytes).\nFree space: {} → {} of {}.",
             self.path.display(),
             human(self.size),
             self.size,
@@ -59,22 +58,21 @@ pub fn plan(path: &Path, size: u64) -> Plan {
     };
     let mut problems = Vec::new();
     if size == 0 {
-        problems.push("size must be greater than zero".into());
+        problems.push(crate::t!("size must be greater than zero").into());
     }
     if fs::symlink_metadata(&path).is_ok() {
-        problems.push("a file already exists at that path (it is never overwritten)".into());
+        problems.push(crate::t!("a file already exists at that path (it is never overwritten)").into());
     }
     let parent = path.parent().unwrap_or(Path::new("."));
     let (fs_total, fs_free) = match crate::drives::fs_space(parent) {
         Ok(v) => v,
         Err(e) => {
-            problems.push(format!("folder {} is not usable: {e}", parent.display()));
+            problems.push(crate::tf!("folder {} is not usable: {e}", parent.display()));
             (0, 0)
         }
     };
     if fs_total > 0 && size.saturating_add(reserve(fs_total)) > fs_free {
-        problems.push(format!(
-            "not enough free space (keeps at least {} free)",
+        problems.push(crate::tf!("not enough free space (keeps at least {} free)",
             crate::units::human(reserve(fs_total))
         ));
     }

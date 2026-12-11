@@ -22,13 +22,12 @@ pub enum Verdict {
 impl Verdict {
     pub fn message(self) -> String {
         match self {
-            Verdict::Zeros => "Reads as zeros: the data is gone (erased by the SSD's TRIM, or wiped). Recovering it gives an empty file.".into(),
-            Verdict::Matches(t) => format!("Starts like a real {t} file: very likely intact."),
-            Verdict::Mismatch(t) => format!(
-                "Does not start like a {t} file: its clusters were reused or erased (on BitLocker, erased data reads as noise). Recovering it probably gives a damaged file."
+            Verdict::Zeros => crate::t!("Reads as zeros: the data is gone (erased by the SSD's TRIM, or wiped). Recovering it gives an empty file.").into(),
+            Verdict::Matches(t) => crate::tf!("Starts like a real {t} file: very likely intact."),
+            Verdict::Mismatch(t) => crate::tf!("Does not start like a {t} file: its clusters were reused or erased (on BitLocker, erased data reads as noise). Recovering it probably gives a damaged file."
             ),
-            Verdict::Text => "Readable text.".into(),
-            Verdict::Unknown => "No way to tell from the content whether it is intact.".into(),
+            Verdict::Text => crate::t!("Readable text.").into(),
+            Verdict::Unknown => crate::t!("No way to tell from the content whether it is intact.").into(),
         }
     }
     /// Good news, bad news, or neither.

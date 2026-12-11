@@ -1,0 +1,3580 @@
+# diskscope: Malay (Bahasa Melayu). Format: see crates/core/src/i18n.rs.
+
+= I deleted files by mistake
+> Saya terpadam fail secara tidak sengaja
+
+= A partition or drive letter disappeared
+> Petak atau huruf pemacu hilang
+
+= The drive is failing (errors, clicking, very slow)
+> Pemacu semakin rosak (ralat, bunyi berdetik, sangat perlahan)
+
+= A drive does not show up
+> Pemacu tidak kelihatan
+
+= Check a drive before trusting it
+> Periksa pemacu sebelum mempercayainya
+
+= Emptied the trash, Shift+Delete, or a program removed them.
+> Tong Kitar Semula dikosongkan, Shift+Delete, atau dipadam oleh program.
+
+= "You need to format the disk", RAW, unallocated, or a missing drive letter.
+> "Anda perlu memformat cakera", RAW, tidak diperuntukkan, atau huruf pemacu hilang.
+
+= Read errors, SMART warning, freezes when opening files, strange noises.
+> Ralat bacaan, amaran SMART, tergantung ketika membuka fail, bunyi pelik.
+
+= Plugged in but not listed, or listed with the wrong size.
+> Sudah dipasang tetapi tidak disenaraikan, atau saiznya salah.
+
+= A used or new drive: health, details and a full read test.
+> Pemacu terpakai atau baharu: kesihatan, butiran dan ujian bacaan penuh.
+
+= Check health
+> Periksa kesihatan
+
+= Drive info
+> Maklumat pemacu
+
+= Storage map
+> Peta storan
+
+= Surface scan
+> Imbasan permukaan
+
+= Image the disk
+> Buat imej cakera
+
+= Find lost partitions
+> Cari petak yang hilang
+
+= Recover files
+> Pulihkan fail
+
+= Save a report
+> Simpan laporan
+
+= Show drives
+> Tunjukkan pemacu
+
+= Stop writing to that drive
+> Berhenti menulis ke pemacu itu
+
+= This is the system drive: everything the computer does writes to it and can overwrite the deleted files. Close programs, do not install anything, and recover as soon as possible.
+> Ini pemacu sistem: semua yang dilakukan komputer menulis padanya dan boleh menimpa fail yang dipadam. Tutup program, jangan pasang apa-apa, dan pulihkan secepat mungkin.
+
+= Every file saved there can overwrite what was deleted. Do not install recovery tools on it or copy anything to it.
+> Setiap fail yang disimpan di situ boleh menimpa apa yang telah dipadam. Jangan pasang alat pemulihan padanya atau salin apa-apa ke dalamnya.
+
+= Look in the Recycle Bin / Trash and in backups
+> Semak Tong Kitar Semula / Sampah dan sandaran
+
+= Also: cloud sync version history (OneDrive, Google Drive, Dropbox), File History / Previous Versions on Windows, Time Machine or snapshots (Btrfs, ZFS, Timeshift).
+> Juga: sejarah versi penyegerakan awan (OneDrive, Google Drive, Dropbox), Sejarah Fail / Versi Terdahulu di Windows, Time Machine atau syot kilat (Btrfs, ZFS, Timeshift).
+
+= This is an SSD: chances are low
+> Ini SSD: peluangnya rendah
+
+= SSDs with TRIM erase deleted blocks within seconds to minutes. Files found below may contain only zeros. Backups and cloud history are the best hope.
+> SSD dengan TRIM memadam blok yang dipadam dalam beberapa saat hingga minit. Fail yang ditemui di bawah mungkin hanya mengandungi sifar. Sandaran dan sejarah awan ialah harapan terbaik.
+
+= Have another drive ready
+> Sediakan pemacu lain
+
+= A USB stick or external disk with enough free space. Recovered files are never saved to the drive they came from.
+> Pemacu USB atau cakera luaran dengan ruang kosong yang mencukupi. Fail yang dipulihkan tidak sekali-kali disimpan ke pemacu asalnya.
+
+= The drive reports health problems: image it first
+> Pemacu melaporkan masalah kesihatan: buat imej dahulu
+
+= Copy the whole disk to an image, then recover from the image so the failing drive is read only once.
+> Salin seluruh cakera ke imej, kemudian pulihkan daripada imej supaya pemacu yang rosak hanya dibaca sekali.
+
+= Find and recover the deleted files
+> Cari dan pulihkan fail yang dipadam
+
+= Lists files the NTFS master file table still describes, rates each one (good, partly or fully overwritten) and copies the chosen ones to the other drive. For FAT, exFAT or ext4 use a carving tool such as PhotoRec.
+> Menyenaraikan fail yang masih diterangkan oleh jadual fail induk NTFS, menilai setiap satu (baik, sebahagian atau sepenuhnya ditimpa) dan menyalin yang dipilih ke pemacu lain. Untuk FAT, exFAT atau ext4 gunakan alat ukiran seperti PhotoRec.
+
+= Check the recovered files
+> Periksa fail yang dipulihkan
+
+= Open a few of them before relying on them. Partly overwritten files may open with errors.
+> Buka beberapa daripadanya sebelum bergantung padanya. Fail yang sebahagiannya ditimpa mungkin dibuka dengan ralat.
+
+= Do not format, initialise or create partitions
+> Jangan format, mengawalkan atau mencipta petak
+
+= If Windows says "You need to format the disk" or Disk Management offers to initialise it, click Cancel. Those write over the data you want back.
+> Jika Windows berkata "Anda perlu memformat cakera" atau Pengurusan Cakera menawarkan untuk mengawalkannya, klik Batal. Tindakan itu menulis ganti data yang anda mahu dapatkan semula.
+
+= Check the drive's health
+> Periksa kesihatan pemacu
+
+= If it reports problems, image it before anything else.
+> Jika ia melaporkan masalah, buat imejnya sebelum melakukan apa-apa lagi.
+
+= Image the disk first
+> Buat imej cakera dahulu
+
+= Work on the image from now on: the scan below can be run on the image file.
+> Bekerja pada imej mulai sekarang: imbasan di bawah boleh dijalankan pada fail imej.
+
+= Optional: image the disk
+> Pilihan: buat imej cakera
+
+= The safest path for important data: experiment on the image, not the original.
+> Cara paling selamat untuk data penting: cuba pada imej, bukan yang asal.
+
+= Look at the storage map
+> Lihat peta storan
+
+= Shows the table, every partition, gaps of unallocated space, and filesystems larger than their partition.
+> Menunjukkan jadual, setiap petak, jurang ruang tidak diperuntukkan, dan sistem fail yang lebih besar daripada petaknya.
+
+= Find the lost partitions
+> Cari petak yang hilang
+
+= Reads the backup GPT and looks for filesystem headers. Restoring goes through a dry run, and the current table is backed up first, so it can be undone.
+> Membaca GPT sandaran dan mencari pengepala sistem fail. Pemulihan melalui larian percubaan, dan jadual semasa disandarkan dahulu, jadi ia boleh dibatalkan.
+
+= Reconnect and check the files
+> Sambung semula dan periksa fail
+
+= Unplug and replug the drive (or restart). If a filesystem itself is damaged, repair it only after imaging: chkdsk /f on Windows, fsck on Linux.
+> Cabut dan pasang semula pemacu (atau mula semula). Jika sistem fail itu sendiri rosak, baiki hanya selepas membuat imej: chkdsk /f di Windows, fsck di Linux.
+
+= If the partition cannot be restored, copy the files out instead
+> Jika petak tidak dapat dipulihkan, salin fail keluar sebaliknya
+
+= NTFS files can be read straight from the master file table.
+> Fail NTFS boleh dibaca terus daripada jadual fail induk.
+
+= Every hour of use can make it worse
+> Setiap jam penggunaan boleh memburukkannya
+
+= Do not run chkdsk, defragmenters, benchmarks or a full surface scan on it: they read and write the weakest areas the hardest.
+> Jangan jalankan chkdsk, penyahfragmen, penanda aras atau imbasan permukaan penuh padanya: semua itu paling banyak membaca dan menulis kawasan yang paling lemah.
+
+= Read the SMART health (harmless)
+> Baca kesihatan SMART (tidak berbahaya)
+
+= Reallocated, pending and uncorrectable sectors show how bad it is.
+> Sektor yang diperuntukkan semula, belum selesai dan tidak boleh dibetulkan menunjukkan betapa teruknya.
+
+= Get a destination drive
+> Dapatkan pemacu destinasi
+
+= At least as large as the failing drive, healthy, and not the same disk.
+> Sekurang-kurangnya sebesar pemacu yang rosak, sihat, dan bukan cakera yang sama.
+
+= Image it
+> Buat imejnya
+
+= Copies the readable data first, skips bad areas, then goes back for them sector by sector. It can be stopped and resumed at any time.
+> Menyalin data yang boleh dibaca dahulu, melangkau kawasan rosak, kemudian kembali kepadanya sektor demi sektor. Ia boleh dihentikan dan disambung pada bila-bila masa.
+
+= Recover from the image
+> Pulihkan daripada imej
+
+= Find lost partitions or files using the image file, never the failing drive again.
+> Cari petak atau fail yang hilang menggunakan fail imej, jangan sekali-kali pemacu yang rosak lagi.
+
+= Save a diagnostics report
+> Simpan laporan diagnostik
+
+= Useful for a warranty claim or a technician.
+> Berguna untuk tuntutan waranti atau juruteknik.
+
+= Clicking or grinding noises?
+> Bunyi berdetik atau mengisar?
+
+= That is mechanical damage. If the data is valuable, stop now and contact a professional recovery lab: every attempt reduces their chances.
+> Itu kerosakan mekanikal. Jika data itu berharga, berhenti sekarang dan hubungi makmal pemulihan profesional: setiap percubaan mengurangkan peluang mereka.
+
+= See whether it is listed at all
+> Lihat sama ada ia disenaraikan langsung
+
+= If it shows up with no partitions or an unknown filesystem, the hardware is fine and this is a partition problem: use "A partition disappeared".
+> Jika ia muncul tanpa petak atau dengan sistem fail yang tidak diketahui, perkakasannya baik dan ini masalah petak: gunakan "Petak hilang".
+
+= Check the connection
+> Periksa sambungan
+
+= Try another cable and port, a powered USB hub or the enclosure's own power supply (3.5" drives need it). Some USB enclosures hide drives over 2 TB.
+> Cuba kabel dan port lain, hab USB berkuasa atau bekalan kuasa kepungan itu sendiri (pemacu 3.5" memerlukannya). Sesetengah kepungan USB menyembunyikan pemacu melebihi 2 TB.
+
+= Do not initialise it
+> Jangan mengawalkannya
+
+= Windows Disk Management may call it "Not initialised". Initialising writes a new, empty partition table.
+> Pengurusan Cakera Windows mungkin memanggilnya "Tidak dikawalkan". Pengawalan menulis jadual petak baharu yang kosong.
+
+= Read its details
+> Baca butirannya
+
+= A link running slower than supported points to a cable or port problem. A wrong size or a model like "SATAFIRM S11" points to a firmware fault.
+> Pautan yang berjalan lebih perlahan daripada yang disokong menunjukkan masalah kabel atau port. Saiz yang salah atau model seperti "SATAFIRM S11" menunjukkan kerosakan perisian tegar.
+
+= Records what the system sees, for later or for a technician.
+> Merekodkan apa yang dilihat oleh sistem, untuk kemudian atau untuk juruteknik.
+
+= Health
+> Kesihatan
+
+= SMART status, error counters and wear.
+> Status SMART, kiraan ralat dan kehausan.
+
+= Firmware, TRIM, link speed, endurance used.
+> Perisian tegar, TRIM, kelajuan pautan, ketahanan yang digunakan.
+
+= Full read test
+> Ujian bacaan penuh
+
+= Reads every block and times it; slow or failing areas show up on the map. Read-only, but takes hours on a large hard disk.
+> Membaca setiap blok dan memasanya; kawasan yang perlahan atau gagal muncul pada peta. Baca sahaja, tetapi mengambil masa berjam-jam pada cakera keras yang besar.
+
+= Partition alignment and layout.
+> Penjajaran dan susun atur petak.
+
+= Keep a record of how the drive looked today.
+> Simpan rekod rupa pemacu hari ini.
+
+= {}: {}, {} reading(s){}
+> {}: {}, {} bacaan{}
+
+= , {} warning(s)
+> , {} amaran
+
+= {}: no SMART (normal for USB drives)
+> {}: tiada SMART (biasa bagi pemacu USB)
+
+= diskscope: a drive is failing
+> diskscope: sebuah pemacu semakin rosak
+
+= diskscope: drive health warning
+> diskscope: amaran kesihatan pemacu
+
+= notify-send failed ({status})
+> notify-send gagal ({status})
+
+= run this with sudo (or Restart as administrator) as the user whose desktop should get the warnings
+> jalankan ini dengan sudo (atau Mula semula sebagai pentadbir) sebagai pengguna yang desktopnya patut menerima amaran
+
+= systemd was not found; schedule `diskscope --check-health` as root with your own tool
+> systemd tidak ditemui; jadualkan `diskscope --check-health` sebagai root dengan alat anda sendiri
+
+= Off: readings are only saved while diskscope is open with administrator rights.
+> Mati: bacaan hanya disimpan semasa diskscope dibuka dengan hak pentadbir.
+
+= On: Task Scheduler checks all drives daily at 12:00 and shows a message if a problem appears.
+> Hidup: Penjadual Tugas memeriksa semua pemacu setiap hari pada 12:00 dan menunjukkan mesej jika masalah muncul.
+
+= On: a systemd timer checks all drives daily (and 10 minutes after boot) and notifies your desktop if a problem appears.
+> Hidup: pemasa systemd memeriksa semua pemacu setiap hari (dan 10 minit selepas but) dan memberitahu desktop anda jika masalah muncul.
+
+= Writes a {} test file in {}, reads it back, then deletes it.\nTests: sequential 1 MiB write and read, random 4 KiB write and read (1 and {THREADS} threads), about 30 seconds in all.
+> Menulis fail ujian {} dalam {}, membacanya semula, kemudian memadamnya.\nUjian: tulis dan baca berjujukan 1 MiB, tulis dan baca rawak 4 KiB (1 dan {THREADS} bebenang), kira-kira 30 saat kesemuanya.
+
+= {} is not a folder
+> {} bukan folder
+
+= not enough free space: the test needs {} plus a safety margin, {} free
+> ruang kosong tidak mencukupi: ujian memerlukan {} serta margin keselamatan, {} kosong
+
+= cannot read free space: {e}
+> tidak dapat membaca ruang kosong: {e}
+
+= This folder is on a RAM disk (tmpfs): the test measures memory, not a drive.
+> Folder ini berada pada cakera RAM (tmpfs): ujian mengukur memori, bukan pemacu.
+
+= This is the boot partition, which is usually small and rarely used for data.
+> Ini petak but, yang biasanya kecil dan jarang digunakan untuk data.
+
+= {} already exists
+> {} sudah wujud
+
+= {} test file in {}
+> Fail ujian {} dalam {}
+
+= Starting
+> Bermula
+
+= Stopped
+> Dihentikan
+
+= Done
+> Selesai
+
+= Sequential write
+> Tulis berjujukan
+
+= Sequential read
+> Baca berjujukan
+
+= Random 4K read
+> Baca rawak 4K
+
+= Random 4K read, 8 threads
+> Baca rawak 4K, 8 bebenang
+
+= Random 4K write
+> Tulis rawak 4K
+
+= Video
+> Video
+
+= Images
+> Imej
+
+= Audio
+> Audio
+
+= Documents
+> Dokumen
+
+= Archives & disk images
+> Arkib & imej cakera
+
+= Apps & games
+> Aplikasi & permainan
+
+= Code & dev
+> Kod & pembangunan
+
+= Other
+> Lain-lain
+
+= Temp files
+> Fail sementara
+
+= Browser cache
+> Cache pelayar
+
+= App cache
+> Cache aplikasi
+
+= Crash dumps
+> Longgokan ranap
+
+= Build output
+> Output binaan
+
+= Old download
+> Muat turun lama
+
+= Temporary files left by installers and apps
+> Fail sementara yang ditinggalkan oleh pemasang dan aplikasi
+
+= Crash reports, only useful for debugging a past crash
+> Laporan ranap, hanya berguna untuk menyahpepijat ranap yang lalu
+
+= user data
+> data pengguna
+
+= Browser cache; the browser downloads it again when needed
+> Cache pelayar; pelayar memuat turunnya semula apabila perlu
+
+= Firefox cache; downloaded again when needed
+> Cache Firefox; dimuat turun semula apabila perlu
+
+= App caches in your home folder; apps rebuild them
+> Cache aplikasi dalam folder rumah anda; aplikasi membinanya semula
+
+= Rust build output; `cargo build` recreates it
+> Output binaan Rust; `cargo build` menciptanya semula
+
+= Node packages; `npm install` restores them
+> Pakej Node; `npm install` memulihkannya
+
+= Compiled Python files; recreated automatically
+> Fail Python yang dikompil; dicipta semula secara automatik
+
+= Installer or archive in Downloads, untouched for {days} days
+> Pemasang atau arkib dalam Muat Turun, tidak disentuh selama {days} hari
+
+= not a regular file
+> bukan fail biasa
+
+= image {}
+> imej {}
+
+= Copy {}\n  onto {}\n
+> Salin {}\n  ke {}\n
+
+= Partition table: {}, {} partition(s), written fresh for the new drive's size\n
+> Jadual petak: {}, {} petak, ditulis baharu mengikut saiz pemacu baharu\n
+
+= No partition table: the filesystem fills the drive and is copied as it is\n
+> Tiada jadual petak: sistem fail memenuhi pemacu dan disalin seadanya\n
+
+= In all: {} to copy. Unreadable spots are retried, then written as zeros.\n
+> Kesemuanya: {} untuk disalin. Tempat yang tidak boleh dibaca dicuba semula, kemudian ditulis sebagai sifar.\n
+
+= Partition #{n} grows from {} to {} (its filesystem is extended afterwards, see below)\n
+> Petak #{n} membesar daripada {} kepada {} (sistem failnya dilanjutkan selepas itu, lihat di bawah)\n
+
+= {} stays unallocated at the end of the new drive\n
+> {} kekal tidak diperuntukkan di hujung pemacu baharu\n
+
+= Then everything written is read back from the new drive and compared.
+> Kemudian semua yang ditulis dibaca semula daripada pemacu baharu dan dibandingkan.
+
+= {} can't be read: {e}
+> {} tidak dapat dibaca: {e}
+
+= same drive: pick a different drive to copy onto
+> pemacu yang sama: pilih pemacu lain untuk disalin ke atasnya
+
+= the drives use different sector sizes ({} and {} bytes): partitions would land in the wrong place. A copy between them needs a file-by-file backup instead.
+> pemacu menggunakan saiz sektor yang berbeza ({} dan {} bait): petak akan berada di tempat yang salah. Salinan antara keduanya memerlukan sandaran fail demi fail.
+
+= {} is running the operating system right now, so it keeps changing while it is copied. Copying the running system is not supported yet; start the computer from another drive (a live USB) and copy it from there.
+> {} sedang menjalankan sistem pengendalian sekarang, jadi ia terus berubah semasa disalin. Menyalin sistem yang sedang berjalan belum disokong; mulakan komputer daripada pemacu lain (USB langsung) dan salin dari situ.
+
+= {} holds the running operating system: it can't be copied onto
+> {} memegang sistem pengendalian yang sedang berjalan: ia tidak boleh disalin ke atasnya
+
+= {m} on the new drive is taken offline for the copy: close any programs using it
+> {m} pada pemacu baharu diletakkan luar talian untuk salinan: tutup sebarang program yang menggunakannya
+
+= {} on the new drive is mounted at {m}: unmount it first
+> {} pada pemacu baharu dilekapkan di {m}: nyahlekap dahulu
+
+= on the new drive, {u}
+> pada pemacu baharu, {u}
+
+=  ({} of files)
+>  ({} fail)
+
+= Everything on {} is erased: {}
+> Semua pada {} dipadam: {}
+
+= {} is in use ({}). Files changed during the copy can come out damaged on the new drive: {}
+> {} sedang digunakan ({}). Fail yang berubah semasa salinan boleh menjadi rosak pada pemacu baharu: {}
+
+= close programs that use it and don't save files to it meanwhile
+> tutup program yang menggunakannya dan jangan simpan fail padanya sementara itu
+
+= unmount it first if you can
+> nyahlekapnya dahulu jika boleh
+
+= {} reports that it is failing: copying onto it would put your data on a dying drive
+> {} melaporkan bahawa ia semakin rosak: menyalin ke atasnya akan meletakkan data anda pada pemacu yang hampir mati
+
+= {} reports a health warning: check it (Health tab) before trusting it with a copy
+> {} melaporkan amaran kesihatan: periksa ia (tab Kesihatan) sebelum mempercayainya dengan salinan
+
+= {} reports health problems. Copy it now and don't run other tests on it first: every hour of use can cost data. Unreadable spots are retried and reported.
+> {} melaporkan masalah kesihatan. Salin sekarang dan jangan jalankan ujian lain padanya dahulu: setiap jam penggunaan boleh menyebabkan kehilangan data. Tempat yang tidak boleh dibaca dicuba semula dan dilaporkan.
+
+= reading and writing whole drives needs admin rights ({})
+> membaca dan menulis keseluruhan pemacu memerlukan hak pentadbir ({})
+
+= the source is empty
+> sumbernya kosong
+
+= the start of {} can't be read: {e}
+> permulaan {} tidak dapat dibaca: {e}
+
+= the source's partition table can't be used ({why}). Use Image disk to copy it sector by sector instead.
+> jadual petak sumber tidak boleh digunakan ({why}). Gunakan Buat imej cakera untuk menyalinnya sektor demi sektor.
+
+= {} is too small: the partitions reach {}, and it has room up to {}. Shrinking partitions isn't supported yet.
+> {} terlalu kecil: petak mencapai {}, dan ia mempunyai ruang sehingga {}. Mengecilkan petak belum disokong.
+
+= {} is too small: the filesystem needs {}, it has {}
+> {} terlalu kecil: sistem fail memerlukan {}, ia mempunyai {}
+
+= Partition #{} is larger now, but its NTFS volume still has the old size. In Windows: open Disk Management, right-click the volume, choose Extend Volume (takes seconds, keeps files).
+> Petak #{} lebih besar sekarang, tetapi volum NTFS-nya masih bersaiz lama. Dalam Windows: buka Pengurusan Cakera, klik kanan volum, pilih Lanjutkan Volum (mengambil masa beberapa saat, fail kekal).
+
+= Partition #{} is larger now; grow its ext4 filesystem to match: sudo resize2fs /dev/<new drive's partition {}> (works while mounted).
+> Petak #{} lebih besar sekarang; besarkan sistem fail ext4-nya supaya sepadan: sudo resize2fs /dev/<petak {} pemacu baharu> (berfungsi semasa dilekapkan).
+
+= The last partition is larger now; grow Btrfs with: sudo btrfs filesystem resize max <mount point>.
+> Petak terakhir lebih besar sekarang; besarkan Btrfs dengan: sudo btrfs filesystem resize max <titik lekap>.
+
+= The last partition is larger now; grow XFS with: sudo xfs_growfs <mount point>.
+> Petak terakhir lebih besar sekarang; besarkan XFS dengan: sudo xfs_growfs <titik lekap>.
+
+= The last partition is larger now; its filesystem still has the old size until it is extended.
+> Petak terakhir lebih besar sekarang; sistem failnya masih bersaiz lama sehingga ia dilanjutkan.
+
+= The last partition (#{}) is a system or recovery partition, so the extra {} was left unallocated. Create a new partition there, or extend the partition before it with a partition tool that can move the recovery partition.
+> Petak terakhir (#{}) ialah petak sistem atau pemulihan, jadi {} tambahan dibiarkan tidak diperuntukkan. Cipta petak baharu di situ, atau lanjutkan petak sebelumnya dengan alat petak yang boleh mengalihkan petak pemulihan.
+
+= The last partition's filesystem can't be extended afterwards, so the extra {} was left unallocated.
+> Sistem fail petak terakhir tidak boleh dilanjutkan selepas itu, jadi {} tambahan dibiarkan tidak diperuntukkan.
+
+= whole: holds the logical partitions
+> keseluruhan: memegang petak logik
+
+= Encrypted partitions are copied as they are (still encrypted). Windows may ask for the BitLocker recovery key the first time it starts from the new drive: have it ready (aka.ms/myrecoverykey).
+> Petak yang disulitkan disalin seadanya (masih disulitkan). Windows mungkin meminta kunci pemulihan BitLocker pada kali pertama ia dimulakan daripada pemacu baharu: sediakannya (aka.ms/myrecoverykey).
+
+= Before starting from the new drive, unplug the old one. Two drives with the same contents confuse both Windows and Linux (they share IDs). If Windows shows the new drive as "Offline (signature collision)", don't set it online: shut down and unplug the old drive instead.
+> Sebelum bermula daripada pemacu baharu, cabut yang lama. Dua pemacu dengan kandungan yang sama mengelirukan Windows dan Linux (ia berkongsi ID). Jika Windows menunjukkan pemacu baharu sebagai "Luar talian (perlanggaran tandatangan)", jangan letakkannya dalam talian: matikan komputer dan cabut pemacu lama sebaliknya.
+
+= whole: {why}
+> keseluruhan: {why}
+
+= used space only
+> ruang yang digunakan sahaja
+
+= its allocation map can't be read ({e})
+> peta peruntukannya tidak dapat dibaca ({e})
+
+= encrypted, its free space can't be told apart
+> disulitkan, ruang kosongnya tidak dapat dibezakan
+
+= {} free space isn't read
+> ruang kosong {} tidak dibaca
+
+= no filesystem recognised
+> tiada sistem fail dikenali
+
+= superblock unreadable ({e})
+> superblok tidak boleh dibaca ({e})
+
+= not an ext filesystem
+> bukan sistem fail ext
+
+= unusual block size
+> saiz blok luar biasa
+
+= meta_bg layout, its map isn't read
+> susun atur meta_bg, petanya tidak dibaca
+
+= bigalloc layout, its map isn't read
+> susun atur bigalloc, petanya tidak dibaca
+
+= damaged superblock
+> superblok rosak
+
+= the filesystem is larger than its partition
+> sistem fail lebih besar daripada petaknya
+
+= too many block groups
+> terlalu banyak kumpulan blok
+
+= group descriptors unreadable ({e})
+> penerang kumpulan tidak boleh dibaca ({e})
+
+= group {g}'s bitmap points outside the filesystem
+> peta bit kumpulan {g} menunjuk ke luar sistem fail
+
+= a block bitmap is unreadable ({e})
+> peta bit blok tidak boleh dibaca ({e})
+
+= Nothing was written.
+> Tiada apa-apa yang ditulis.
+
+= drives can't be listed: {e}
+> pemacu tidak dapat disenaraikan: {e}
+
+= drive to copy
+> pemacu untuk disalin
+
+= new drive
+> pemacu baharu
+
+= the {what} ({}) is no longer connected
+> {what} ({}) tidak lagi disambungkan
+
+= {} is not the same drive as when the plan was made: check again
+> {} bukan pemacu yang sama seperti semasa pelan dibuat: periksa semula
+
+= {} now holds the running system
+> {} kini memegang sistem yang sedang berjalan
+
+= {} on the new drive was mounted meanwhile: unmount it first
+> {} pada pemacu baharu telah dilekapkan sementara itu: nyahlekap dahulu
+
+= the new drive is in use: {e}. Close programs and windows that use it, then try again.
+> pemacu baharu sedang digunakan: {e}. Tutup program dan tetingkap yang menggunakannya, kemudian cuba lagi.
+
+= {} can't be opened for writing: {e}
+> {} tidak dapat dibuka untuk menulis: {e}
+
+= {} is smaller than expected ({} instead of {})
+> {} lebih kecil daripada dijangka ({} dan bukannya {})
+
+= The new drive has no partition table now, and part of its old contents is overwritten: nothing on it is usable. Start the copy again to finish it.
+> Pemacu baharu tiada jadual petak sekarang, dan sebahagian kandungan lamanya telah ditimpa: tiada apa-apa padanya boleh digunakan. Mulakan salinan semula untuk menyelesaikannya.
+
+= Writing to {} failed at {}: {e}. The new drive may be faulty.
+> Menulis ke {} gagal di {}: {e}. Pemacu baharu mungkin rosak.
+
+= {} was disconnected during the copy (at {}).
+> {} terputus sambungan semasa salinan (di {}).
+
+= The new drive may be unchanged, or its partition table may be gone.
+> Pemacu baharu mungkin tidak berubah, atau jadual petaknya mungkin sudah hilang.
+
+= {no_table} (It stopped while checking the copy.)
+> {no_table} (Ia berhenti semasa menyemak salinan.)
+
+= The new drive could not read back what was written at {}: {e}. It may be faulty.
+> Pemacu baharu tidak dapat membaca semula apa yang ditulis di {}: {e}. Ia mungkin rosak.
+
+= {} was disconnected while the copy was checked.
+> {} terputus sambungan semasa salinan disemak.
+
+= {} of the new drive read back differently from what was written (first at {}). The drive is faulty, or it is a fake-capacity drive that reports more space than it has. Don't use it.
+> {} daripada pemacu baharu dibaca semula secara berbeza daripada yang ditulis (pertama di {}). Pemacu itu rosak, atau ia pemacu kapasiti palsu yang melaporkan lebih banyak ruang daripada yang ada. Jangan gunakannya.
+
+= partition #{}
+> petak #{}
+
+= the filesystem
+> sistem fail
+
+= boot area
+> kawasan but
+
+= Writing the partition table to {} failed: {e}
+> Menulis jadual petak ke {} gagal: {e}
+
+= reading back the boot area failed: {e}
+> membaca semula kawasan but gagal: {e}
+
+= the new partition table could not be built: {e}
+> jadual petak baharu tidak dapat dibina: {e}
+
+= reading back the partition table failed: {e}
+> membaca semula jadual petak gagal: {e}
+
+= the partition table read back from the new drive is not the one written: the drive may be faulty
+> jadual petak yang dibaca semula daripada pemacu baharu bukan yang ditulis: pemacu mungkin rosak
+
+= the boot code read back from the new drive differs from what was written
+> kod but yang dibaca semula daripada pemacu baharu berbeza daripada yang ditulis
+
+= {} was disconnected during the copy.
+> {} terputus sambungan semasa salinan.
+
+= Virtual
+> Maya
+
+= NVMe SSD
+> SSD NVMe
+
+= Disk
+> Cakera
+
+= Unknown
+> Tidak diketahui
+
+= Partition {number}
+> Petak {number}
+
+= only Linux and Windows are supported
+> hanya Linux dan Windows disokong
+
+= Right-click diskscope and choose "Run as administrator"
+> Klik kanan diskscope dan pilih "Jalankan sebagai pentadbir"
+
+= pkexec is not installed. Run this in a terminal instead:\n{}
+> pkexec tidak dipasang. Jalankan ini dalam terminal sebaliknya:\n{}
+
+= the administrator prompt was declined
+> gesaan pentadbir ditolak
+
+= Linux swap
+> Swap Linux
+
+= LUKS (encrypted)
+> LUKS (disulitkan)
+
+= LVM physical volume
+> Volum fizikal LVM
+
+= BitLocker (encrypted)
+> BitLocker (disulitkan)
+
+= Microsoft basic data
+> Data asas Microsoft
+
+= Linux filesystem
+> Sistem fail Linux
+
+= {name} rose from {then} to {now} since {}
+> {name} meningkat daripada {then} kepada {now} sejak {}
+
+=  (+{recent} in the last 7 days)
+>  (+{recent} dalam 7 hari lepas)
+
+= : usually a loose or bad cable, not the drive. Reseat or replace the SATA cable.
+> : biasanya kabel longgar atau rosak, bukan pemacu. Pasang semula atau ganti kabel SATA.
+
+= : the drive logged errors; watch whether other counters follow.
+> : pemacu merekodkan ralat; perhatikan sama ada pembilang lain menyusul.
+
+= : the drive is losing sectors. Back up now and plan to replace it.
+> : pemacu sedang kehilangan sektor. Buat sandaran sekarang dan rancang untuk menggantinya.
+
+= Available spare fell from {a}% to {b}% since {}: the SSD is using up its reserve.
+> Ruang simpanan tersedia turun daripada {a}% kepada {b}% sejak {}: SSD sedang menggunakan simpanannya.
+
+= Wear is rising about {per_year:.0}% a year ({}% used now): rated endurance runs out in about {}.
+> Kehausan meningkat kira-kira {per_year:.0}% setahun ({}% digunakan sekarang): ketahanan terkadar habis dalam kira-kira {}.
+
+= {:.0} months
+> {:.0} bulan
+
+= {years_left:.1} years
+> {years_left:.1} tahun
+
+= Reached {hot} °C in the last 30 days: check the airflow or add a heatsink.
+> Mencapai {hot} °C dalam 30 hari lepas: periksa aliran udara atau tambah sink haba.
+
+= SMART status went from {} to {} since {}.
+> Status SMART berubah daripada {} kepada {} sejak {}.
+
+= No readings yet. One is saved each time health is read (at most hourly).
+> Belum ada bacaan. Satu disimpan setiap kali kesihatan dibaca (paling kerap sejam sekali).
+
+= 1 reading, from {}. Trends show from the second one on.
+> 1 bacaan, daripada {}. Trend ditunjukkan mulai bacaan kedua.
+
+= {n} readings since {}
+> {n} bacaan sejak {}
+
+= Temperature
+> Suhu
+
+= Life used
+> Hayat digunakan
+
+= Available spare
+> Ruang simpanan tersedia
+
+= Data written
+> Data ditulis
+
+= Back
+> Kembali
+
+= Copying {src}
+> Menyalin {src}
+
+= crypto erase
+> pemadaman kripto
+
+= block erase
+> pemadaman blok
+
+= enabled (password set)
+> didayakan (kata laluan ditetapkan)
+
+= supported, not enabled
+> disokong, tidak didayakan
+
+= smaller than 1.8"
+> lebih kecil daripada 1.8"
+
+= Yes
+> Ya
+
+= No
+> Tidak
+
+= Drive
+> Pemacu
+
+= Model
+> Model
+
+= Serial
+> Nombor siri
+
+= Type
+> Jenis
+
+= Connection
+> Sambungan
+
+= Capacity
+> Kapasiti
+
+= {} ({} bytes)
+> {} ({} bait)
+
+= Sectors
+> Sektor
+
+= {} B logical · {} B physical
+> {} B logik · {} B fizikal
+
+= Removable
+> Boleh tanggal
+
+= Features
+> Ciri
+
+= The drive's controller details did not come through this storage driver correctly, so they are not shown (common with Intel RST / VMD drivers). SMART is not affected.
+> Butiran pengawal pemacu tidak sampai dengan betul melalui pemacu storan ini, jadi ia tidak ditunjukkan (biasa dengan pemacu Intel RST / VMD). SMART tidak terjejas.
+
+= Detailed NVMe data unavailable: {e}
+> Data NVMe terperinci tidak tersedia: {e}
+
+= Detailed ATA data unavailable: {e}
+> Data ATA terperinci tidak tersedia: {e}
+
+= Firmware
+> Perisian tegar
+
+= TRIM is supported: when files are deleted, the drive erases their blocks soon after. Deleted files on this drive are usually not recoverable.
+> TRIM disokong: apabila fail dipadam, pemacu memadam bloknya tidak lama kemudian. Fail yang dipadam pada pemacu ini biasanya tidak dapat dipulihkan.
+
+= Some details need admin rights ({}).
+> Sesetengah butiran memerlukan hak pentadbir ({}).
+
+= NVMe version
+> Versi NVMe
+
+= PCI vendor
+> Vendor PCI
+
+= Raw capacity
+> Kapasiti mentah
+
+= TRIM (Deallocate)
+> TRIM (Deallocate)
+
+= Write Zeroes
+> Tulis Sifar (Write Zeroes)
+
+= Volatile write cache
+> Cache tulis meruap
+
+= Present
+> Ada
+
+= None
+> Tiada
+
+= Self-test
+> Ujian kendiri
+
+= Format NVM
+> Format NVM
+
+= Sanitize
+> Sanitasi (Sanitize)
+
+= Firmware slots
+> Slot perisian tegar
+
+= Max transfer
+> Pemindahan maksimum
+
+= Warning temperature
+> Suhu amaran
+
+= Critical temperature
+> Suhu kritikal
+
+= Namespaces
+> Ruang nama
+
+= Supported
+> Disokong
+
+= Namespace 1 size
+> Saiz ruang nama 1
+
+= Namespace 1 in use
+> Ruang nama 1 digunakan
+
+=  + {} B meta
+>  + {} B meta
+
+=  — current
+>  — semasa
+
+= Block formats
+> Format blok
+
+= Power states
+> Keadaan kuasa
+
+= {:.2} W{} · entry {} µs · exit {} µs
+> {:.2} W{} · masuk {} µs · keluar {} µs
+
+=  (idle, non-operational)
+>  (melahu, tidak beroperasi)
+
+= Media
+> Media
+
+= Solid state
+> Keadaan pepejal
+
+= Rotation rate
+> Kadar putaran
+
+= {r} rpm
+> {r} rpm
+
+= Form factor
+> Faktor bentuk
+
+= ATA standard
+> Piawai ATA
+
+= Yes (reads zeros after TRIM)
+> Ya (membaca sifar selepas TRIM)
+
+= Write cache
+> Cache tulis
+
+= Enabled
+> Didayakan
+
+= Disabled
+> Dilumpuhkan
+
+= Read look-ahead
+> Baca ke hadapan
+
+= NCQ queue depth
+> Kedalaman baris gilir NCQ
+
+= ATA security
+> Keselamatan ATA
+
+= Interface
+> Antara muka
+
+= up to {}
+> sehingga {}
+
+= Current speed
+> Kelajuan semasa
+
+= The link runs at {} although the drive supports {}: check the cable or port.
+> Pautan berjalan pada {} walaupun pemacu menyokong {}: periksa kabel atau port.
+
+= Endurance
+> Ketahanan
+
+= Rated life used
+> Hayat terkadar digunakan
+
+= Average writes
+> Purata tulisan
+
+= Implied rated endurance
+> Ketahanan terkadar tersirat
+
+= At this rate, life left
+> Pada kadar ini, baki hayat
+
+= more than 50 years
+> lebih daripada 50 tahun
+
+= ≈ {years:.0} years
+> ≈ {years:.0} tahun
+
+= Shenzhen Longsys (Lexar)
+> Shenzhen Longsys (Lexar)
+
+= TRIM (kernel)
+> TRIM (kernel)
+
+= Not supported
+> Tidak disokong
+
+= Write cache mode
+> Mod cache tulis
+
+= I/O scheduler
+> Penjadual I/O
+
+= PCIe link
+> Pautan PCIe
+
+= x{width} at {speed}
+> x{width} pada {speed}
+
+= PCIe maximum
+> Maksimum PCIe
+
+= x{mw} at {ms}
+> x{mw} pada {ms}
+
+= SATA link
+> Pautan SATA
+
+= USB link
+> Pautan USB
+
+= USB bridge
+> Jambatan USB
+
+= TRIM (Windows)
+> TRIM (Windows)
+
+= Not enabled
+> Tidak didayakan
+
+= not read yet
+> belum dibaca
+
+= failed, to retry per sector
+> gagal, akan dicuba semula sektor demi sektor
+
+= bad number {s:?} in map file
+> nombor tidak sah {s:?} dalam fail peta
+
+= empty map file
+> fail peta kosong
+
+= bad map line {l:?}
+> baris peta tidak sah {l:?}
+
+= bad state in {l:?}
+> keadaan tidak sah dalam {l:?}
+
+= map file is for a larger source
+> fail peta adalah untuk sumber yang lebih besar
+
+= {} on {} ({})
+> {} pada {} ({})
+
+= Copy {}\n  from {}\n  to   {}\n
+> Salin {}\n  daripada {}\n  ke   {}\n
+
+= Progress map: {}\n
+> Peta kemajuan: {}\n
+
+= Resumes an earlier run: {} already copied.\n
+> Menyambung larian terdahulu: {} sudah disalin.\n
+
+= Needs up to {} of free space.\n
+> Memerlukan sehingga {} ruang kosong.\n
+
+= The source is only read. Unreadable sectors stay zero in the image.
+> Sumber hanya dibaca. Sektor yang tidak boleh dibaca kekal sifar dalam imej.
+
+= this partition cannot be opened on its own here; image the whole disk instead
+> petak ini tidak boleh dibuka sendiri di sini; buat imej seluruh cakera sebaliknya
+
+= choose where to save the image
+> pilih tempat untuk menyimpan imej
+
+= folder {} does not exist
+> folder {} tidak wujud
+
+= the destination is a folder; add a file name (e.g. disk.img)
+> destinasi ialah folder; tambah nama fail (cth. disk.img)
+
+= source and destination are the same
+> sumber dan destinasi adalah sama
+
+= the image would be written to {sd}, the disk being rescued. Save it on a different drive: writing to a failing disk can destroy what you are trying to save.
+> imej akan ditulis ke {sd}, cakera yang sedang diselamatkan. Simpannya pada pemacu lain: menulis ke cakera yang rosak boleh memusnahkan apa yang anda cuba selamatkan.
+
+= {} already exists (and has no progress map to resume from)
+> {} sudah wujud (dan tiada peta kemajuan untuk disambung)
+
+= not enough free space: needs up to {}, {} free
+> ruang kosong tidak mencukupi: memerlukan sehingga {}, {} kosong
+
+= the destination is FAT32, which cannot hold files over 4 GiB; use an NTFS, exFAT or ext4 drive
+> destinasi ialah FAT32, yang tidak boleh menyimpan fail melebihi 4 GiB; gunakan pemacu NTFS, exFAT atau ext4
+
+= {} is in use ({}). Files changing while copying can make the image inconsistent; unmount it first if you can.
+> {} sedang digunakan ({}). Fail yang berubah semasa menyalin boleh menjadikan imej tidak konsisten; nyahlekapnya dahulu jika boleh.
+
+= Reading a disk needs admin rights ({}).
+> Membaca cakera memerlukan hak pentadbir ({}).
+
+= {} copied
+> {} disalin
+
+= , {} unreadable in {} area(s)
+> , {} tidak boleh dibaca dalam {} kawasan
+
+= , {} not finished
+> , {} belum selesai
+
+= 1 MiB aligned
+> sejajar 1 MiB
+
+= sector aligned
+> sejajar sektor
+
+= Partition table not read: {e}
+> Jadual petak tidak dibaca: {e}
+
+= Partition table: {r}
+> Jadual petak: {r}
+
+= MBR can only use the first {} of this disk; the rest needs GPT
+> MBR hanya boleh menggunakan {} pertama cakera ini; selebihnya memerlukan GPT
+
+= no partition table
+> tiada jadual petak
+
+= The filesystem covers the whole disk (no partition table).
+> Sistem fail meliputi seluruh cakera (tiada jadual petak).
+
+= The {} filesystem is {} but its partition is only {}: the table may have been changed or damaged.
+> Sistem fail {} bersaiz {} tetapi petaknya hanya {}: jadual mungkin telah diubah atau rosak.
+
+= Type says {} but it holds {}.
+> Jenis menyatakan {} tetapi ia memegang {}.
+
+= Starts off a {physical}-byte physical sector boundary: writes are slower and wear an SSD more.
+> Bermula di luar sempadan sektor fizikal {physical} bait: tulisan lebih perlahan dan lebih menghauskan SSD.
+
+= Some partitions overlap: the table is damaged.
+> Sesetengah petak bertindih: jadual rosak.
+
+= LUKS unlocked as {}
+> LUKS dibuka sebagai {}
+
+= LVM volume {}
+> Volum LVM {}
+
+= RAID array {dev}
+> Tatasusunan RAID {dev}
+
+= in the partition table
+> dalam jadual petak
+
+= in the backup GPT
+> dalam GPT sandaran
+
+= filesystem header
+> pengepala sistem fail
+
+= NTFS backup boot sector
+> sektor but sandaran NTFS
+
+= unknown contents
+> kandungan tidak diketahui
+
+= EFI System
+> Sistem EFI
+
+= bad selection
+> pilihan tidak sah
+
+= {} is not on a sector boundary
+> {} tidak berada pada sempadan sektor
+
+= nothing to restore: every chosen partition is already in the table
+> tiada apa untuk dipulihkan: setiap petak yang dipilih sudah ada dalam jadual
+
+= a filesystem starts at the very beginning of this disk; writing a partition table there would damage it
+> sistem fail bermula betul-betul di awal cakera ini; menulis jadual petak di situ akan merosakkannya
+
+= the chosen partitions overlap: untick one of each overlapping pair
+> petak yang dipilih bertindih: nyahtanda satu daripada setiap pasangan yang bertindih
+
+= NTFS: {msg}
+> NTFS: {msg}
+
+= not an NTFS volume
+> bukan volum NTFS
+
+= unusual sector or cluster size
+> saiz sektor atau kelompok luar biasa
+
+= unusual MFT record size
+> saiz rekod MFT luar biasa
+
+= bad data runs
+> larian data tidak sah
+
+= bad data run
+> larian data tidak sah
+
+= data run too long
+> larian data terlalu panjang
+
+= negative cluster in data run
+> kelompok negatif dalam larian data
+
+= data run beyond the end of any NTFS volume
+> larian data melepasi hujung mana-mana volum NTFS
+
+= $MFT record is damaged
+> rekod $MFT rosak
+
+= $MFT has no data runs (very fragmented MFT)
+> $MFT tiada larian data (MFT sangat berpecah)
+
+= MFT too small
+> MFT terlalu kecil
+
+= MFT data runs are incomplete (attribute list not supported)
+> larian data MFT tidak lengkap (senarai atribut tidak disokong)
+
+= MFT read thread failed
+> bebenang bacaan MFT gagal
+
+= scan cancelled
+> imbasan dibatalkan
+
+= root folder record missing
+> rekod folder akar tiada
+
+= folder not found in the MFT
+> folder tidak ditemui dalam MFT
+
+= access at byte {off} is outside the partition-table areas (unusual layout)
+> capaian pada bait {off} berada di luar kawasan jadual petak (susun atur luar biasa)
+
+= seek before start
+> carian sebelum permulaan
+
+= permission denied ({})
+> kebenaran ditolak ({})
+
+= the GPT does not end at the end of the disk (cloned to a different-size disk?)
+> GPT tidak berakhir di hujung cakera (diklon ke cakera bersaiz berbeza?)
+
+= the primary GPT header is damaged (only the backup is readable)
+> pengepala GPT utama rosak (hanya sandaran boleh dibaca)
+
+= GPT is unreadable: {e}
+> GPT tidak boleh dibaca: {e}
+
+= sector 0 holds data that is not a partition table (a filesystem written to the whole disk?)
+> sektor 0 memegang data yang bukan jadual petak (sistem fail ditulis ke seluruh cakera?)
+
+= protective MBR found but the GPT behind it is missing
+> MBR pelindung ditemui tetapi GPT di belakangnya tiada
+
+= has extended / logical partitions (editing those is not supported)
+> mempunyai petak lanjutan / logik (menyunting petak itu tidak disokong)
+
+= MBR type on a GPT disk
+> jenis MBR pada cakera GPT
+
+= GPT type on an MBR disk
+> jenis GPT pada cakera MBR
+
+= no partition table style
+> tiada gaya jadual petak
+
+= internal check failed: rendered table differs from the plan
+> semakan dalaman gagal: jadual yang dijana berbeza daripada pelan
+
+= not a diskscope partition-table backup (or damaged)
+> bukan sandaran jadual petak diskscope (atau rosak)
+
+= the disk is busy (in use by a mount, swap, LVM or another program)
+> cakera sibuk (digunakan oleh lekapan, swap, LVM atau program lain)
+
+= the kernel could not re-read the table ({}); reboot to use the new layout
+> kernel tidak dapat membaca semula jadual ({}); but semula untuk menggunakan susun atur baharu
+
+= Windows could not refresh the disk ({e}); reboot to use the new layout
+> Windows tidak dapat menyegarkan cakera ({e}); but semula untuk menggunakan susun atur baharu
+
+= there are no changes to write
+> tiada perubahan untuk ditulis
+
+= read failed: {e}
+> bacaan gagal: {e}
+
+= the partition table on disk changed since it was read — reopen the disk
+> jadual petak pada cakera telah berubah sejak dibaca — buka semula cakera
+
+= backup failed, nothing written: {e}
+> sandaran gagal, tiada apa-apa ditulis: {e}
+
+= WRITE FAILED: {e}. Restore from {}
+> TULISAN GAGAL: {e}. Pulihkan daripada {}
+
+= verification failed: the disk does not show the expected table. Restore from {}
+> pengesahan gagal: cakera tidak menunjukkan jadual yang dijangka. Pulihkan daripada {}
+
+=     (no partitions)\n
+>     (tiada petak)\n
+
+= no table
+> tiada jadual
+
+= Restore {} from backup {}\n(taken from {} at unix time {}).\nNow ({}):\n{}After restore ({}):\n{}The current table is backed up first.
+> Pulihkan {} daripada sandaran {}\n(diambil daripada {} pada masa unix {}).\nSekarang ({}):\n{}Selepas pemulihan ({}):\n{}Jadual semasa disandarkan dahulu.
+
+= the backup was taken from a disk of a different size
+> sandaran diambil daripada cakera bersaiz berbeza
+
+= the backup was taken from a disk with a different sector size
+> sandaran diambil daripada cakera dengan saiz sektor berbeza
+
+= type 0x{id:02X}
+> jenis 0x{id:02X}
+
+= size not understood (try 20G, 512M or max)
+> saiz tidak difahami (cuba 20G, 512M atau max)
+
+= no such partition
+> tiada petak sedemikian
+
+= size must be greater than zero
+> saiz mesti lebih besar daripada sifar
+
+= image must be at least 4 MiB
+> imej mestilah sekurang-kurangnya 4 MiB
+
+= Create a new empty {} partition table (removes all partitions from the table)
+> Cipta jadual petak {} baharu yang kosong (membuang semua petak daripada jadual)
+
+= Create {} {} partition at sector {}
+> Cipta petak {} {} pada sektor {}
+
+=  named "{name}"
+>  bernama "{name}"
+
+= Delete partition #{number}
+> Padam petak #{number}
+
+= Grow partition #{number}: {} → {} (filesystem must be grown separately)
+> Besarkan petak #{number}: {} → {} (sistem fail mesti dibesarkan secara berasingan)
+
+= Rename partition #{number} to "{name}"
+> Namakan semula petak #{number} kepada "{name}"
+
+= Change type of partition #{number} to {}
+> Tukar jenis petak #{number} kepada {}
+
+= {} boot flag on partition #{number}
+> {} bendera but pada petak #{number}
+
+= Set
+> Tetapkan
+
+= Clear
+> Kosongkan
+
+= Write a new {} partition table to list the recovered partitions
+> Tulis jadual petak {} baharu untuk menyenaraikan petak yang dipulihkan
+
+= Restore {} {} partition at sector {start} ({}, type {})
+> Pulihkan petak {} {} pada sektor {start} ({}, jenis {})
+
+= kept at its original, unaligned position
+> dikekalkan pada kedudukan asalnya yang tidak sejajar
+
+= this table is read-only: {r}
+> jadual ini baca sahaja: {r}
+
+= the disk has no partition table yet — create one first
+> cakera belum mempunyai jadual petak — cipta satu dahulu
+
+= refusing to overwrite sector 0: {r}
+> enggan menulis ganti sektor 0: {r}
+
+= MBR can only address {}; use GPT for this disk
+> MBR hanya boleh mengalamatkan {}; gunakan GPT untuk cakera ini
+
+= MBR cannot address this whole disk; use GPT
+> MBR tidak dapat mengalamatkan seluruh cakera ini; gunakan GPT
+
+= {} type does not fit a {} table
+> jenis {} tidak sesuai untuk jadual {}
+
+= the partition lies outside the usable area of the disk
+> petak terletak di luar kawasan cakera yang boleh digunakan
+
+= it overlaps partition #{}
+> ia bertindih dengan petak #{}
+
+= MBR partitions cannot have names
+> petak MBR tidak boleh mempunyai nama
+
+= no free partition slots (MBR allows 4)
+> tiada slot petak kosong (MBR membenarkan 4)
+
+= {} is not available on {}
+> {} tidak tersedia pada {}
+
+= start must be aligned to 1 MiB
+> permulaan mesti sejajar dengan 1 MiB
+
+= a partition must be at least 1 MiB
+> petak mestilah sekurang-kurangnya 1 MiB
+
+= the partition does not fit in free space
+> petak tidak muat dalam ruang kosong
+
+= name is longer than 36 characters
+> nama melebihi 36 aksara
+
+= shrinking is not supported: it would cut off data at the end
+> pengecilan tidak disokong: ia akan memotong data di hujung
+
+= the new size is the same as the current size
+> saiz baharu sama dengan saiz semasa
+
+= not enough free space after the partition (it can grow to {} at most)
+> ruang kosong selepas petak tidak mencukupi (ia boleh membesar kepada {} paling banyak)
+
+= the boot flag only exists on MBR disks
+> bendera but hanya wujud pada cakera MBR
+
+= Dry run for {} ({}).\n
+> Larian percubaan untuk {} ({}).\n
+
+= Resulting table:\n
+> Jadual yang terhasil:\n
+
+=   (no partitions)\n
+>   (tiada petak)\n
+
+= The current table area is backed up to {} before writing.
+> Kawasan jadual semasa disandarkan ke {} sebelum menulis.
+
+= the image file changed size since it was opened
+> fail imej berubah saiz sejak dibuka
+
+= image file not usable: {e}
+> fail imej tidak boleh digunakan: {e}
+
+= the disk is no longer present
+> cakera tidak lagi wujud
+
+= the disk size changed since it was opened
+> saiz cakera berubah sejak dibuka
+
+= {} holds the running operating system
+> {} memegang sistem pengendalian yang sedang berjalan
+
+= {} is mounted at {m} — unmount it first
+> {} dilekapkan di {m} — nyahlekapnya dahulu
+
+= {label} is in use by {} (LVM / LUKS / RAID) — close it first
+> {label} sedang digunakan oleh {} (LVM / LUKS / RAID) — tutupnya dahulu
+
+= Would create {} and reserve {} ({} bytes).\nFree space: {} → {} of {}.
+> Akan mencipta {} dan menempah {} ({} bait).\nRuang kosong: {} → {} daripada {}.
+
+= a file already exists at that path (it is never overwritten)
+> fail sudah wujud di laluan itu (ia tidak sekali-kali ditulis ganti)
+
+= folder {} is not usable: {e}
+> folder {} tidak boleh digunakan: {e}
+
+= not enough free space (keeps at least {} free)
+> ruang kosong tidak mencukupi (sentiasa mengekalkan sekurang-kurangnya {} kosong)
+
+= Reads as zeros: the data is gone (erased by the SSD's TRIM, or wiped). Recovering it gives an empty file.
+> Dibaca sebagai sifar: data sudah hilang (dipadam oleh TRIM SSD, atau dilap). Memulihkannya memberikan fail kosong.
+
+= Starts like a real {t} file: very likely intact.
+> Bermula seperti fail {t} sebenar: kemungkinan besar utuh.
+
+= Does not start like a {t} file: its clusters were reused or erased (on BitLocker, erased data reads as noise). Recovering it probably gives a damaged file.
+> Tidak bermula seperti fail {t}: kelompoknya telah diguna semula atau dipadam (pada BitLocker, data yang dipadam dibaca sebagai hingar). Memulihkannya mungkin memberikan fail yang rosak.
+
+= Readable text.
+> Teks yang boleh dibaca.
+
+= No way to tell from the content whether it is intact.
+> Tiada cara untuk mengetahui daripada kandungan sama ada ia utuh.
+
+= offset too large
+> ofset terlalu besar
+
+= read past end of volume
+> bacaan melepasi hujung volum
+
+= read past end of partition
+> bacaan melepasi hujung petak
+
+= Good
+> Baik
+
+= Partly overwritten ({p}%)
+> Sebahagian ditimpa ({p}%)
+
+= Overwritten
+> Ditimpa
+
+= Empty
+> Kosong
+
+= Incomplete
+> Tidak lengkap
+
+= Not supported ({w})
+> Tidak disokong ({w})
+
+= (lost folder {idx})
+> (folder hilang {idx})
+
+= the volume bitmap could not be read
+> peta bit volum tidak dapat dibaca
+
+= no NTFS, FAT or exFAT filesystem here
+> tiada sistem fail NTFS, FAT atau exFAT di sini
+
+= The volume bitmap could not be read, so it is unknown whether deleted files were overwritten.
+> Peta bit volum tidak dapat dibaca, jadi tidak diketahui sama ada fail yang dipadam telah ditimpa.
+
+= $MFT has no data runs
+> $MFT tiada larian data
+
+= Recovered {} file(s), {}, to {}
+> {} fail dipulihkan, {}, ke {}
+
+=  · {} with damaged parts
+>  · {} dengan bahagian rosak
+
+=  · {} failed
+>  · {} gagal
+
+= its cluster list is incomplete
+> senarai kelompoknya tidak lengkap
+
+= no such file
+> tiada fail sedemikian
+
+= {} · {} · {} · BitLocker, unlocked
+> {} · {} · {} · BitLocker, dibuka
+
+= Whole disk {} · {} · {} (search by content)
+> Seluruh cakera {} · {} · {} (cari mengikut kandungan)
+
+= whole image, {}
+> seluruh imej, {}
+
+= partition {}, {}
+> petak {}, {}
+
+= whole image (search by content)
+> seluruh imej (cari mengikut kandungan)
+
+= choose a folder to save the recovered files in
+> pilih folder untuk menyimpan fail yang dipulihkan
+
+= that folder's drive does not exist
+> pemacu folder itu tidak wujud
+
+= {} is on {sd}, the disk you are recovering from. Saving there can overwrite the very files you want back: choose another drive (a USB stick or external disk).
+> {} berada pada {sd}, cakera yang sedang anda pulihkan. Menyimpan di situ boleh menimpa fail yang anda mahu dapatkan semula: pilih pemacu lain (pemacu USB atau cakera luaran).
+
+= not enough free space: {} needed, {} free
+> ruang kosong tidak mencukupi: {} diperlukan, {} kosong
+
+= Found by content, so names and folders are lost (photos and videos are named by the time they were taken); each file is assumed to be stored in one piece (true for most camera and phone files).{} {incomplete} more start(s) had no readable end and were left out.
+> Ditemui mengikut kandungan, jadi nama dan folder hilang (foto dan video dinamakan mengikut masa ia diambil); setiap fail dianggap disimpan dalam satu bahagian (benar bagi kebanyakan fail kamera dan telefon).{} {incomplete} lagi permulaan tiada penghujung yang boleh dibaca dan ditinggalkan.
+
+=  Only free space was searched: files that still exist were skipped.
+>  Hanya ruang kosong yang dicari: fail yang masih wujud dilangkau.
+
+=  The map of used space could not be read, so everything was searched: files that still exist are found too.
+>  Peta ruang yang digunakan tidak dapat dibaca, jadi semuanya dicari: fail yang masih wujud juga ditemui.
+
+= not a FAT volume
+> bukan volum FAT
+
+= FAT does not keep the cluster list of a deleted file: it is read as one piece from its first cluster, which holds for most files written in one go.
+> FAT tidak menyimpan senarai kelompok fail yang dipadam: ia dibaca sebagai satu bahagian daripada kelompok pertamanya, yang benar bagi kebanyakan fail yang ditulis sekali gus.
+
+= not an exFAT volume
+> bukan volum exFAT
+
+= unusual exFAT geometry
+> geometri exFAT luar biasa
+
+= The allocation bitmap could not be read, so it is unknown whether deleted files were overwritten.
+> Peta bit peruntukan tidak dapat dibaca, jadi tidak diketahui sama ada fail yang dipadam telah ditimpa.
+
+= the allocation bitmap could not be read
+> peta bit peruntukan tidak dapat dibaca
+
+= fast NTFS scan not used: {e}
+> imbasan NTFS pantas tidak digunakan: {e}
+
+= This is a virtual disk: it has no SMART data. That is normal in a virtual machine.
+> Ini cakera maya: ia tiada data SMART. Itu normal dalam mesin maya.
+
+= This USB drive does not pass SMART data through: most flash drives and many USB enclosures don't. That is normal, not a fault.
+> Pemacu USB ini tidak menghantar data SMART: kebanyakan pemacu kilat dan banyak kepungan USB tidak berbuat demikian. Itu normal, bukan kerosakan.
+
+= This drive or its controller does not answer SMART queries.
+> Pemacu ini atau pengawalnya tidak menjawab pertanyaan SMART.
+
+= available spare below threshold
+> ruang simpanan tersedia di bawah ambang
+
+= temperature outside safe range
+> suhu di luar julat selamat
+
+= reliability degraded by media errors
+> kebolehpercayaan merosot akibat ralat media
+
+= drive is in read-only mode
+> pemacu dalam mod baca sahaja
+
+= volatile memory backup failed
+> sandaran memori meruap gagal
+
+= rated endurance used up
+> ketahanan terkadar sudah habis
+
+= {media_errors} media/integrity errors
+> {media_errors} ralat media/integriti
+
+= {spare}% (threshold {spare_thresh}%)
+> {spare}% (ambang {spare_thresh}%)
+
+= {} below threshold
+> {} di bawah ambang
+
+= NVMe status 0x{r:x}
+> Status NVMe 0x{r:x}
+
+= ATA commands not available (device or USB bridge does not pass them through)
+> Arahan ATA tidak tersedia (peranti atau jambatan USB tidak menghantarnya)
+
+= short NVMe response
+> respons NVMe terlalu pendek
+
+= SMART not available
+> SMART tidak tersedia
+
+= not read
+> tidak dibaca
+
+= read error
+> ralat bacaan
+
+= internal error (see log)
+> ralat dalaman (lihat log)
+
+= Move to trash: {}\n{} in {} file(s). Recoverable from the trash.
+> Alih ke tong sampah: {}\n{} dalam {} fail. Boleh dipulihkan daripada tong sampah.
+
+= refusing to trash a filesystem root
+> enggan membuang akar sistem fail ke tong sampah
+
+= refusing to trash your home folder
+> enggan membuang folder rumah anda ke tong sampah
+
+= path no longer exists
+> laluan tidak lagi wujud
+
+= under a minute left
+> kurang daripada seminit lagi
+
+= about {} min left
+> kira-kira {} min lagi
+
+= about {} h {} min left
+> kira-kira {} j {} min lagi
+
+= not written yet
+> belum ditulis
+
+= wrong data
+> data salah
+
+= write error
+> ralat tulis
+
+= Writes {} of test files ({} × up to 1 GiB) into a new folder\n  {}\nthen reads all of it back and checks every byte. The files are deleted at the end.\nExisting files are not touched. {} of {} free space is used.
+> Menulis {} dalam fail ujian ({} × sehingga 1 GiB) ke dalam folder baharu\n  {}\nkemudian membaca semuanya semula dan menyemak setiap bait. Fail dipadam pada akhirnya.\nFail sedia ada tidak disentuh. {} daripada {} ruang kosong digunakan.
+
+= this folder is on a RAM disk (tmpfs), not a drive
+> folder ini berada pada cakera RAM (tmpfs), bukan pemacu
+
+= this is the boot partition; filling it could stop the computer from starting. Test another drive.
+> ini petak but; mengisinya boleh menghalang komputer daripada dimulakan. Uji pemacu lain.
+
+= not enough free space to test ({} free, a safety margin is kept)
+> ruang kosong tidak mencukupi untuk diuji ({} kosong, margin keselamatan dikekalkan)
+
+= This is the system drive: filling it can make programs fail until the test ends. Consider testing a set amount instead.
+> Ini pemacu sistem: mengisinya boleh menyebabkan program gagal sehingga ujian tamat. Pertimbangkan untuk menguji jumlah tertentu sahaja.
+
+= Writing {} uses a little of this SSD's write endurance.
+> Menulis {} menggunakan sedikit ketahanan tulis SSD ini.
+
+= SMART reports this drive as failing: writing to it can make things worse. Copy your data off first.
+> SMART melaporkan pemacu ini semakin rosak: menulis padanya boleh memburukkan keadaan. Salin data anda keluar dahulu.
+
+= SMART reports problems with this drive: back up its data before a write test.
+> SMART melaporkan masalah dengan pemacu ini: sandarkan datanya sebelum ujian tulis.
+
+= FAKE OR FAILING DRIVE: data is only correct for the first {}. Everything written after that was lost or wrong. The drive is probably much smaller than it claims; do not store anything on it beyond that.
+> PEMACU PALSU ATAU ROSAK: data hanya betul untuk {} yang pertama. Semua yang ditulis selepas itu hilang atau salah. Pemacu itu mungkin jauh lebih kecil daripada yang didakwa; jangan simpan apa-apa padanya melebihi had itu.
+
+= PROBLEMS FOUND: {} verified, {} came back wrong, {} could not be read, {} could not be written. Back up anything on this drive and stop using it.
+> MASALAH DITEMUI: {} disahkan, {} kembali salah, {} tidak dapat dibaca, {} tidak dapat ditulis. Sandarkan apa-apa pada pemacu ini dan berhenti menggunakannya.
+
+= Stopped: {} verified, no errors so far.
+> Dihentikan: {} disahkan, tiada ralat setakat ini.
+
+= PASSED: all {} written and read back without a single wrong byte.
+> LULUS: semua {} ditulis dan dibaca semula tanpa satu bait pun yang salah.
+
+= Deleting test files
+> Memadam fail ujian
+
+= Finished
+> Selesai
+
+= cannot create files in {} (permission denied); choose a folder you own
+> tidak dapat mencipta fail dalam {} (kebenaran ditolak); pilih folder milik anda
+
+= cannot create files in {}: {e}
+> tidak dapat mencipta fail dalam {}: {e}
+
+= Writing
+> Menulis
+
+= writing stopped at {}: {e}
+> penulisan berhenti di {}: {e}
+
+= Checking
+> Menyemak
+
+= {v} is in use and could not be locked ({e})
+> {v} sedang digunakan dan tidak dapat dikunci ({e})
+
+= {v} could not be dismounted ({e})
+> {v} tidak dapat dinyahlekap ({e})
+
+=  · {} free
+>  · {} kosong
+
+= custom folder
+> folder tersuai
+
+= no mounted drive
+> tiada pemacu dilekapkan
+
+= or folder
+> atau folder
+
+= any folder on the drive to test
+> mana-mana folder pada pemacu untuk diuji
+
+= Speed test
+> Ujian kelajuan
+
+= Fill & verify
+> Isi & sahkan
+
+= Measures how fast the drive reads and writes, with a temporary test file. It runs sequential and random reads and writes, bypassing the system cache. Only the test file is written; it is deleted at the end.
+> Mengukur sepantas mana pemacu membaca dan menulis, dengan fail ujian sementara. Ia menjalankan bacaan dan tulisan berjujukan dan rawak, memintas cache sistem. Hanya fail ujian yang ditulis; ia dipadam pada akhirnya.
+
+= Test file size
+> Saiz fail ujian
+
+= larger shows when an SSD's fast cache runs out
+> lebih besar menunjukkan bila cache pantas SSD kehabisan
+
+= Stop
+> Henti
+
+= Start speed test
+> Mulakan ujian kelajuan
+
+= The test failed
+> Ujian gagal
+
+= · this filesystem does not allow bypassing the cache: read results may be too high
+> · sistem fail ini tidak membenarkan cache dipintas: keputusan bacaan mungkin terlalu tinggi
+
+= Sequential write speed over the test file
+> Kelajuan tulis berjujukan sepanjang fail ujian
+
+= Speed dropped from about {}/s to {}/s: the drive's fast write cache filled up. That is normal for many SSDs and USB sticks.
+> Kelajuan turun daripada kira-kira {}/s kepada {}/s: cache tulis pantas pemacu sudah penuh. Itu normal bagi banyak SSD dan pemacu USB.
+
+= Fills free space with test files, reads everything back and checks every byte. Catches fake-capacity USB sticks and SD cards, bad areas and data that changes after writing. Existing files are not touched; the test files are deleted at the end.
+> Mengisi ruang kosong dengan fail ujian, membaca semuanya semula dan menyemak setiap bait. Mengesan pemacu USB dan kad SD berkapasiti palsu, kawasan rosak dan data yang berubah selepas ditulis. Fail sedia ada tidak disentuh; fail ujian dipadam pada akhirnya.
+
+= Amount
+> Jumlah
+
+= all free space
+> semua ruang kosong
+
+= e.g. 8G; empty = all free space (a small safety margin is kept)
+> cth. 8G; kosong = semua ruang kosong (margin keselamatan kecil dikekalkan)
+
+= Keep the test files afterwards (to check them again later)
+> Simpan fail ujian selepas itu (untuk menyemaknya semula kemudian)
+
+= Start fill & verify
+> Mulakan isi & sahkan
+
+= Amount not understood (try 8G or 500M).
+> Jumlah tidak difahami (cuba 8G atau 500M).
+
+=  · write {}/s
+>  · tulis {}/s
+
+=  · read {}/s
+>  · baca {}/s
+
+= {} written · {} checked{speeds} · {}
+> {} ditulis · {} disemak{speeds} · {}
+
+= 1 square ≈ {}
+> 1 segi empat ≈ {}
+
+= Test files kept in {}
+> Fail ujian disimpan dalam {}
+
+=  · {n} partition{}
+>  · {n} petak
+
+=  · {} used
+>  · {} digunakan
+
+= Step {} of 3
+> Langkah {} daripada 3
+
+= Which drive should be copied?
+> Pemacu mana yang patut disalin?
+
+= It is only read. Unreadable spots are retried, then skipped and reported.
+> Ia hanya dibaca. Tempat yang tidak boleh dibaca dicuba semula, kemudian dilangkau dan dilaporkan.
+
+= Reports that it is failing: copy it soon.
+> Melaporkan bahawa ia semakin rosak: salinnya segera.
+
+= Reports a health warning.
+> Melaporkan amaran kesihatan.
+
+= Running the operating system now, so it keeps changing. To copy it, start the computer from a live USB (copying the running system is planned).
+> Sedang menjalankan sistem pengendalian, jadi ia terus berubah. Untuk menyalinnya, mulakan komputer daripada USB langsung (menyalin sistem yang sedang berjalan sedang dirancang).
+
+= {}  Or an image file
+> {}  Atau fail imej
+
+= Puts a copy made with Image disk back onto a drive.
+> Meletakkan salinan yang dibuat dengan Buat imej cakera kembali ke pemacu.
+
+= path to a .img file
+> laluan ke fail .img
+
+= Use
+> Guna
+
+= Copy it onto which drive?
+> Salin ke pemacu mana?
+
+= Everything on that drive is replaced.
+> Semua pada pemacu itu akan diganti.
+
+= {}  Copying {}
+> {}  Menyalin {}
+
+= Holds the running operating system: never a target.
+> Memegang sistem pengendalian yang sedang berjalan: tidak sekali-kali menjadi sasaran.
+
+= Uses {}-byte sectors, the source {}: partitions would land in the wrong place.
+> Menggunakan sektor {} bait, sumbernya {}: petak akan berada di tempat yang salah.
+
+=  · smaller than the source ({}): fits only if its partitions end in time
+>  · lebih kecil daripada sumber ({}): muat hanya jika petaknya berakhir tepat pada masanya
+
+= Reports that it is failing.
+> Melaporkan bahawa ia semakin rosak.
+
+= Has partitions: they will be erased.
+> Mempunyai petak: ia akan dipadam.
+
+= Connect the new drive
+> Sambungkan pemacu baharu
+
+= No other drive is connected. Plug in the drive to copy onto; it shows up here.
+> Tiada pemacu lain disambungkan. Pasang pemacu untuk disalin ke atasnya; ia akan muncul di sini.
+
+= Check the plan
+> Semak pelan
+
+= Read it once. Nothing is written until you confirm below.
+> Bacanya sekali. Tiada apa-apa ditulis sehingga anda mengesahkan di bawah.
+
+= Reading the partition table and how much space each partition uses…
+> Membaca jadual petak dan berapa banyak ruang yang digunakan setiap petak…
+
+= Check again
+> Semak semula
+
+= Read both drives again (after plugging, unmounting or closing something)
+> Baca kedua-dua pemacu semula (selepas memasang, menyahlekap atau menutup sesuatu)
+
+= Grow the last partition to fill the new drive (when it is safe to)
+> Besarkan petak terakhir untuk memenuhi pemacu baharu (apabila selamat)
+
+= Afterwards
+> Selepas itu
+
+= {}  Everything on {model} will be replaced
+> {}  Semua pada {model} akan diganti
+
+= Type its name to confirm:
+> Taip namanya untuk mengesahkan:
+
+= Confirmation
+> Pengesahan
+
+= {}  Erase {model} and copy
+> {}  Padam {model} dan salin
+
+= Type the new drive's name above first
+> Taip nama pemacu baharu di atas dahulu
+
+= Copying
+> Menyalin
+
+= {} of {} · {}/s{}
+> {} daripada {} · {}/s{}
+
+= Copy
+> Salin
+
+= Check (read back from the new drive)
+> Semak (dibaca semula daripada pemacu baharu)
+
+= {} of {} {left}
+> {} daripada {} {left}
+
+= waiting for the copy
+> menunggu salinan
+
+= No unreadable spots so far
+> Tiada tempat yang tidak boleh dibaca setakat ini
+
+= {errs} read error(s) so far
+> {errs} ralat bacaan setakat ini
+
+= The copy keeps going and comes back to them: first per sector, then once more. What stays unreadable is written as zeros and listed at the end.
+> Salinan diteruskan dan kembali kepadanya: mula-mula sektor demi sektor, kemudian sekali lagi. Apa yang kekal tidak boleh dibaca ditulis sebagai sifar dan disenaraikan pada akhirnya.
+
+= Keep both drives connected
+> Pastikan kedua-dua pemacu bersambung
+
+= Unplugging either one ends the copy. Stopping is safe: the new drive is then left empty (no partition table).
+> Mencabut salah satu daripadanya menamatkan salinan. Berhenti adalah selamat: pemacu baharu kemudiannya dibiarkan kosong (tiada jadual petak).
+
+= Stopping…
+> Menghentikan…
+
+= {} min
+> {} min
+
+= The copy is complete and checked
+> Salinan lengkap dan telah disemak
+
+= {} copied onto {} in {took}, and read back without a difference.
+> {} disalin ke {} dalam {took}, dan dibaca semula tanpa sebarang perbezaan.
+
+= • {} at {} ({})
+> • {} di {} ({})
+
+= • and {} more
+> • dan {} lagi
+
+= Copied, but {} could not be read
+> Disalin, tetapi {} tidak dapat dibaca
+
+= Those spots are zeros on the new drive. Files that used them are damaged there; the rest is fine. Check the filesystem before using the new drive (Windows: chkdsk /f; Linux: fsck).\n{}
+> Tempat itu ialah sifar pada pemacu baharu. Fail yang menggunakannya rosak di situ; selebihnya baik. Semak sistem fail sebelum menggunakan pemacu baharu (Windows: chkdsk /f; Linux: fsck).\n{}
+
+= The new partitions show up after a restart
+> Petak baharu muncul selepas mula semula
+
+= What to do now
+> Apa yang perlu dilakukan sekarang
+
+= The copy failed
+> Salinan gagal
+
+= {}  Copy another drive
+> {}  Salin pemacu lain
+
+= {} items selected
+> {} item dipilih
+
+= …and {} more
+> …dan {} lagi
+
+= Move {} items to trash…
+> Alih {} item ke tong sampah…
+
+= Ctrl+click a tile to add or remove it.
+> Ctrl+klik jubin untuk menambah atau membuangnya.
+
+= {:.1}% of {}
+> {:.1}% daripada {}
+
+= {} files
+> {} fail
+
+= changed {}
+> diubah {}
+
+= What's inside
+> Apa yang ada di dalam
+
+= Largest files
+> Fail terbesar
+
+= Open
+> Buka
+
+= Show in {}
+> Tunjukkan dalam {}
+
+= Trash…
+> Tong sampah…
+
+= Click a tile for its details.
+> Klik jubin untuk butirannya.
+
+= {}  Restart as administrator
+> {}  Mula semula sebagai pentadbir
+
+= Opens a new window with administrator rights on the same page
+> Membuka tetingkap baharu dengan hak pentadbir pada halaman yang sama
+
+= Needs administrator rights: {}
+> Memerlukan hak pentadbir: {}
+
+= Not supported on this system
+> Tidak disokong pada sistem ini
+
+= Not restarted: permission was not given.
+> Tidak dimulakan semula: kebenaran tidak diberikan.
+
+= The administrator window closed before it opened ({s}).
+> Tetingkap pentadbir ditutup sebelum ia dibuka ({s}).
+
+= Not restarted: the administrator prompt was declined.
+> Tidak dimulakan semula: gesaan pentadbir ditolak.
+
+= Could not restart as administrator: {e}
+> Tidak dapat dimulakan semula sebagai pentadbir: {e}
+
+= Could not restart as administrator.
+> Tidak dapat dimulakan semula sebagai pentadbir.
+
+= Waiting for permission…
+> Menunggu kebenaran…
+
+= Answer the Windows administrator prompt.
+> Jawab gesaan pentadbir Windows.
+
+= Enter your password in the system dialog.
+> Masukkan kata laluan anda dalam dialog sistem.
+
+= {how} A new diskscope window opens on this page, and this one closes.
+> {how} Tetingkap diskscope baharu dibuka pada halaman ini, dan yang ini ditutup.
+
+= No answer yet? The dialog may be behind other windows.
+> Belum ada jawapan? Dialog mungkin berada di belakang tetingkap lain.
+
+= {}  Search file names
+> {}  Cari nama fail
+
+= All types
+> Semua jenis
+
+= {} matching files · {} · showing the largest {}
+> {} fail sepadan · {} · menunjukkan {} yang terbesar
+
+= {} matching files · {}
+> {} fail sepadan · {}
+
+= No files match.
+> Tiada fail sepadan.
+
+= {}\n{} · {} · modified {}
+> {}\n{} · {} · diubah suai {}
+
+= {}  Show in treemap
+> {}  Tunjukkan dalam peta pokok
+
+= {}  Show in {}
+> {}  Tunjukkan dalam {}
+
+= {}  Move to trash…
+> {}  Alih ke tong sampah…
+
+= All tools
+> Semua alat
+
+= The full app, with every tool
+> Aplikasi penuh, dengan setiap alat
+
+= Step 2 of 2
+> Langkah 2 daripada 2
+
+= What would you like to do?
+> Apa yang anda mahu lakukan?
+
+= Nothing is changed on your drives until you say so.
+> Tiada apa-apa diubah pada pemacu anda sehingga anda berkata demikian.
+
+= Get deleted files back
+> Dapatkan semula fail yang dipadam
+
+= Photos, documents, a formatted card or USB stick.
+> Foto, dokumen, kad atau pemacu USB yang telah diformat.
+
+= Check a drive's health
+> Periksa kesihatan pemacu
+
+= Is it safe to trust? What does it report about itself?
+> Bolehkah ia dipercayai? Apa yang dilaporkannya tentang dirinya?
+
+= Free up space
+> Kosongkan ruang
+
+= See what fills a drive, biggest first.
+> Lihat apa yang memenuhi pemacu, yang terbesar dahulu.
+
+= Move to a new drive
+> Pindah ke pemacu baharu
+
+= Copy a whole drive onto another one, e.g. before the old one fails.
+> Salin seluruh pemacu ke pemacu lain, cth. sebelum yang lama rosak.
+
+= Show this screen when diskscope opens
+> Tunjukkan skrin ini apabila diskscope dibuka
+
+= Where were the files?
+> Di manakah fail itu?
+
+= Pick the drive, card or USB stick they were on. It is only read.
+> Pilih pemacu, kad atau pemacu USB tempat ia berada. Ia hanya dibaca.
+
+= No drives to read
+> Tiada pemacu untuk dibaca
+
+= No NTFS, FAT or exFAT volume or readable disk was found. Reading whole disks may need admin.
+> Tiada volum NTFS, FAT atau exFAT atau cakera yang boleh dibaca ditemui. Membaca seluruh cakera mungkin memerlukan hak pentadbir.
+
+= No readable file list here: search it by content (slower; names are lost).
+> Tiada senarai fail yang boleh dibaca di sini: cari mengikut kandungan (lebih perlahan; nama hilang).
+
+= Read its file list: deleted files with their names, in seconds.
+> Baca senarai failnya: fail yang dipadam dengan namanya, dalam beberapa saat.
+
+= SSD: deleted files are often already erased.
+> SSD: fail yang dipadam selalunya sudah dipadam sepenuhnya.
+
+= Which drive?
+> Pemacu mana?
+
+= Health is read from the drive itself. Nothing is written.
+> Kesihatan dibaca daripada pemacu itu sendiri. Tiada apa-apa ditulis.
+
+=  · this computer's system drive
+>  · pemacu sistem komputer ini
+
+= Where should we look?
+> Di mana kita patut mencari?
+
+= Your own files, or a whole drive. Scanning only reads.
+> Fail anda sendiri, atau seluruh pemacu. Imbasan hanya membaca.
+
+= Your files
+> Fail anda
+
+= {} free of {}
+> {} kosong daripada {}
+
+= A reading is saved each time health is read here, at most once an hour unless something changed. Reading SMART needs administrator rights.
+> Satu bacaan disimpan setiap kali kesihatan dibaca di sini, paling kerap sejam sekali melainkan sesuatu berubah. Membaca SMART memerlukan hak pentadbir.
+
+= {}  No worrying trends: error counters are flat.
+> {}  Tiada trend yang membimbangkan: pembilang ralat mendatar.
+
+= Show
+> Tunjukkan
+
+= Latest readings
+> Bacaan terkini
+
+= When (UTC)
+> Bila (UTC)
+
+= Status
+> Status
+
+= Power-on hours
+> Jam hidup
+
+= No values for this yet
+> Belum ada nilai untuk ini
+
+= Automatic checks
+> Semakan automatik
+
+= Turn off
+> Matikan
+
+= Turn on daily checks
+> Hidupkan semakan harian
+
+= Daily checks turned off.
+> Semakan harian dimatikan.
+
+= Daily checks turned on.
+> Semakan harian dihidupkan.
+
+= Turning this on or off needs administrator rights.
+> Menghidupkan atau mematikan ini memerlukan hak pentadbir.
+
+= Reading drive details…
+> Membaca butiran pemacu…
+
+= Reading the partition table…
+> Membaca jadual petak…
+
+= {} table
+> Jadual {}
+
+= disk ID {id}
+> ID cakera {id}
+
+= {} unallocated
+> {} tidak diperuntukkan
+
+= Showing only what the system lists
+> Menunjukkan hanya apa yang disenaraikan sistem
+
+= Filesystem details need admin ({}).
+> Butiran sistem fail memerlukan hak pentadbir ({}).
+
+= Unallocated space
+> Ruang tidak diperuntukkan
+
+= Whole disk
+> Seluruh cakera
+
+= Partition {n}
+> Petak {n}
+
+= starts at {}
+> bermula di {}
+
+= name "{}"
+> nama "{}"
+
+= filesystem size {}
+> saiz sistem fail {}
+
+= Find lost partitions on this disk
+> Cari petak yang hilang pada cakera ini
+
+= Something looks missing or damaged: a scan only reads the disk.
+> Sesuatu kelihatan hilang atau rosak: imbasan hanya membaca cakera.
+
+= diskscope could not open its window.\n\n{}\n\nThis usually means the graphics driver is missing or too old. Updating the GPU driver normally fixes it.\n\nLog: {}
+> diskscope tidak dapat membuka tetingkapnya.\n\n{}\n\nIni biasanya bermakna pemacu grafik tiada atau terlalu lama. Mengemas kini pemacu GPU biasanya membetulkannya.\n\nLog: {}
+
+= Tests
+> Ujian
+
+= Check how a drive reads, writes and performs.
+> Periksa bagaimana pemacu membaca, menulis dan berprestasi.
+
+= Surface scan (read-only)
+> Imbasan permukaan (baca sahaja)
+
+= Speed
+> Kelajuan
+
+= {} admin
+> {} pentadbir
+
+= {} user
+> {} pengguna
+
+= Restart as admin
+> Mula sbg admin
+
+= Health, surface scan, partitions and recovery need administrator rights
+> Kesihatan, imbasan permukaan, petak dan pemulihan memerlukan hak pentadbir
+
+= Running as administrator
+> Berjalan sebagai pentadbir
+
+= Running as a normal user: health, surface scan and partitions need admin. Click to restart as administrator.
+> Berjalan sebagai pengguna biasa: kesihatan, imbasan permukaan dan petak memerlukan pentadbir. Klik untuk mula semula sebagai pentadbir.
+
+= Appearance
+> Penampilan
+
+= Administrator
+> Pentadbir
+
+= Normal user
+> Pengguna biasa
+
+= Start screen: what would you like to do?
+> Skrin mula: apa yang anda mahu lakukan?
+
+= Appearance: theme and layout
+> Penampilan: tema dan susun atur
+
+= {} can be cleaned up
+> {} boleh dibersihkan
+
+= · {} items: {}
+> · {} item: {}
+
+= Review
+> Semak
+
+= Cleanup suggestions
+> Cadangan pembersihan
+
+= Caches, temp files, build output and old downloads. Selected items are moved to the trash, so they can be restored.
+> Cache, fail sementara, output binaan dan muat turun lama. Item yang dipilih dialihkan ke tong sampah, jadi ia boleh dipulihkan.
+
+= Select all
+> Pilih semua
+
+= {} selected · {}
+> {} dipilih · {}
+
+= Close
+> Tutup
+
+= Move selected to trash…
+> Alih yang dipilih ke tong sampah…
+
+= {}  Drop a folder to scan it
+> {}  Lepaskan folder untuk mengimbasnya
+
+= Theme
+> Tema
+
+= Match system light/dark mode
+> Ikut mod cerah/gelap sistem
+
+= Dark mode uses {}, light mode uses {}. Pick one dark and one light theme.
+> Mod gelap menggunakan {}, mod cerah menggunakan {}. Pilih satu tema gelap dan satu tema cerah.
+
+= Language
+> Bahasa
+
+= System ({})
+> Sistem ({})
+
+= Sidebar
+> Bar sisi
+
+= Icon rail (opens on hover)
+> Rel ikon (terbuka apabila dilegar)
+
+= Full sidebar
+> Bar sisi penuh
+
+= Top tabs
+> Tab atas
+
+= Density
+> Ketumpatan
+
+= Comfortable
+> Selesa
+
+= Compact
+> Padat
+
+= Accent
+> Warna aksen
+
+= Theme colour
+> Warna tema
+
+= Any colour
+> Sebarang warna
+
+= Text size
+> Saiz teks
+
+= Reset
+> Set semula
+
+= Usage
+> Penggunaan
+
+= Details panel beside the treemap
+> Panel butiran di sebelah peta pokok
+
+= What is using the space, largest first.
+> Apa yang menggunakan ruang, yang terbesar dahulu.
+
+= Parent folder
+> Folder induk
+
+= Folder or drive to scan, e.g. C:\ or /home
+> Folder atau pemacu untuk diimbas, cth. C:\ atau /home
+
+= Scan
+> Imbas
+
+= Preallocate…
+> Prapuntukkan…
+
+= Choose a drive to scan
+> Pilih pemacu untuk diimbas
+
+= {}  {}   {:.0}% used
+> {}  {}   {:.0}% digunakan
+
+= Scanning…  {} files · {}
+> Mengimbas…  {} fail · {}
+
+= Cancel
+> Batal
+
+= Couldn't scan {}
+> Tidak dapat mengimbas {}
+
+= {} files · {} take the most: {}
+> {} fail · {} paling banyak menggunakan ruang: {}
+
+= {} fast NTFS scan
+> {} imbasan NTFS pantas
+
+=   · some folders unreadable
+>   · sesetengah folder tidak boleh dibaca
+
+= {}  Treemap
+> {}  Peta pokok
+
+= {}  List
+> {}  Senarai
+
+= {}  Files
+> {}  Fail
+
+= {}  Open
+> {}  Buka
+
+= {} drive(s) · {} total
+> {} pemacu · {} kesemuanya
+
+= Overview
+> Ikhtisar
+
+= Refresh
+> Muat semula
+
+= {bad} drive{} failing
+> {bad} pemacu semakin rosak
+
+= {warn} drive{} need{} attention
+> {warn} pemacu perlu perhatian
+
+= Your drive is OK
+> Pemacu anda OK
+
+= {n} drives OK
+> {n} pemacu OK
+
+= 1 drive
+> 1 pemacu
+
+= {n} drives
+> {n} pemacu
+
+= {} free of {} on mounted volumes.
+> {} kosong daripada {} pada volum yang dilekapkan.
+
+= {} in all.
+> {} kesemuanya.
+
+= {line} Health not read for {}.
+> {line} Kesihatan tidak dibaca untuk {}.
+
+= any drive
+> mana-mana pemacu
+
+= {} of them
+> {} daripadanya
+
+= not mounted
+> tidak dilekapkan
+
+= {} removable
+> {} boleh tanggal
+
+= {} · {} · {} B sectors
+> {} · {} · sektor {} B
+
+= {} health needs admin
+> {} kesihatan memerlukan pentadbir
+
+= reading health…
+> membaca kesihatan…
+
+= {m} · {} free
+> {m} · {} kosong
+
+= {}  Scan usage
+> {}  Imbas penggunaan
+
+= {}  Preallocate here…
+> {}  Prapuntukkan di sini…
+
+= Surface
+> Permukaan
+
+= Partitions
+> Petak
+
+= What the drive reports about itself, and how it is laid out. Read-only.
+> Apa yang dilaporkan pemacu tentang dirinya, dan bagaimana ia disusun. Baca sahaja.
+
+= Read again
+> Baca semula
+
+= History
+> Sejarah
+
+= Not read yet.
+> Belum dibaca.
+
+= No SMART data from this drive
+> Tiada data SMART daripada pemacu ini
+
+= SMART data not available
+> Data SMART tidak tersedia
+
+= No problems reported.
+> Tiada masalah dilaporkan.
+
+=  {l}% life left.
+>  {l}% hayat berbaki.
+
+= Powered on
+> Masa hidup
+
+= Written
+> Ditulis
+
+= Spare
+> Simpanan
+
+= {icon}  Trend: {}
+> {icon}  Trend: {}
+
+= History (+{more} more)
+> Sejarah (+{more} lagi)
+
+= Attributes
+> Atribut
+
+= Attribute
+> Atribut
+
+= Value
+> Nilai
+
+= Worst
+> Terburuk
+
+= Threshold
+> Ambang
+
+= Raw
+> Mentah
+
+= {}: {} of {} read in {}, {} block(s) with read errors, {} slow (>200 ms)
+> {}: {} daripada {} dibaca dalam {}, {} blok dengan ralat bacaan, {} perlahan (>200 ms)
+
+= Unreadable LBAs ({}): {}
+> LBA yang tidak boleh dibaca ({}): {}
+
+= Reads the whole disk and maps how fast each part answers, so weak or failing areas show up. Every 1 MiB block is read and timed; failed blocks are re-read per sector. Nothing is written.
+> Membaca seluruh cakera dan memetakan sepantas mana setiap bahagian menjawab, supaya kawasan yang lemah atau rosak kelihatan. Setiap blok 1 MiB dibaca dan dimasa; blok yang gagal dibaca semula sektor demi sektor. Tiada apa-apa ditulis.
+
+= {}  Start scan
+> {}  Mulakan imbasan
+
+= The scan failed
+> Imbasan gagal
+
+= Scanning…
+> Mengimbas…
+
+= Done — no read errors
+> Selesai — tiada ralat bacaan
+
+= Done — {bad} block(s) with read errors
+> Selesai — {bad} blok dengan ralat bacaan
+
+=  · {} left
+>  · {} lagi
+
+= {} of {} · {}/s · {}
+> {} daripada {} · {}/s · {}
+
+= {} unreadable sector(s)
+> {} sektor tidak boleh dibaca
+
+= Move {} items to trash?
+> Alih {} item ke tong sampah?
+
+= {} in total. Everything can be restored from the trash.
+> {} kesemuanya. Semuanya boleh dipulihkan daripada tong sampah.
+
+= Can't move these to the trash
+> Tidak dapat mengalihkan ini ke tong sampah
+
+= {}  Move to trash
+> {}  Alih ke tong sampah
+
+= Moved {ok} items to trash · {} freed
+> {ok} item dialihkan ke tong sampah · {} dibebaskan
+
+= Moved {ok}, {} failed: {}
+> {ok} dialihkan, {} gagal: {}
+
+= Move to trash?
+> Alih ke tong sampah?
+
+= Move to trash
+> Alih ke tong sampah
+
+= Moved to trash: {}
+> Dialihkan ke tong sampah: {}
+
+= Trash failed: {e}
+> Gagal mengalih ke tong sampah: {e}
+
+= Preallocate
+> Prapuntukkan
+
+= Reserve disk blocks for a new file. You see a dry run before anything is created.
+> Tempah blok cakera untuk fail baharu. Anda melihat larian percubaan sebelum apa-apa dicipta.
+
+= Path
+> Laluan
+
+= Size
+> Saiz
+
+= Dry run
+> Larian percubaan
+
+= Preview
+> Pratonton
+
+= Size not understood (try 10G or 512M).
+> Saiz tidak difahami (cuba 10G atau 512M).
+
+= Create file
+> Cipta fail
+
+= Reserved {} at {}
+> {} ditempah di {}
+
+= Preallocate failed: {e}
+> Prapuntukan gagal: {e}
+
+= Restore queued from the lost-partition scan. Review the result, then Write.
+> Pemulihan dibariskan daripada imbasan petak yang hilang. Semak hasilnya, kemudian Tulis.
+
+= no disk selected
+> tiada cakera dipilih
+
+= Queued: {desc}
+> Dibariskan: {desc}
+
+= Changes are queued as a dry run. Nothing is written until you review and confirm.
+> Perubahan dibariskan sebagai larian percubaan. Tiada apa-apa ditulis sehingga anda menyemak dan mengesahkan.
+
+= Reload
+> Muat semula
+
+= {}  Disk image
+> {}  Imej cakera
+
+= Back to disks
+> Kembali ke cakera
+
+= This disk's partition table can't be read here
+> Jadual petak cakera ini tidak dapat dibaca di sini
+
+= Want to practise?
+> Mahu berlatih?
+
+= Open a disk-image file above: changes to an image never touch a real disk.
+> Buka fail imej cakera di atas: perubahan pada imej tidak sekali-kali menyentuh cakera sebenar.
+
+= No partition table
+> Tiada jadual petak
+
+= {} · {} B sectors · {} partition(s){}
+> {} · sektor {} B · {} petak{}
+
+=  · image file
+>  · fail imej
+
+= Read-only
+> Baca sahaja
+
+= Changes allowed
+> Perubahan dibenarkan
+
+= Still a dry run: nothing is written until you review and confirm.
+> Masih larian percubaan: tiada apa-apa ditulis sehingga anda menyemak dan mengesahkan.
+
+= Changes are locked on this disk
+> Perubahan dikunci pada cakera ini
+
+= New table…
+> Jadual baharu…
+
+= Undo
+> Buat asal
+
+= Clear all
+> Kosongkan semua
+
+= Restore backup…
+> Pulihkan sandaran…
+
+= {}  Review & write…
+> {}  Semak & tulis…
+
+= Start
+> Mula
+
+= End
+> Tamat
+
+= Name
+> Nama
+
+= Grow…
+> Besarkan…
+
+= Change type…
+> Tukar jenis…
+
+= Rename…
+> Namakan semula…
+
+= Toggle boot flag
+> Togol bendera but
+
+= Delete
+> Padam
+
+= free space
+> ruang kosong
+
+= {} New partition
+> {} Petak baharu
+
+= No partition table: use "New table…" to create one.
+> Tiada jadual petak: gunakan "Jadual baharu…" untuk menciptanya.
+
+= No pending changes.
+> Tiada perubahan tertunda.
+
+= Pending changes (dry run, nothing written yet)
+> Perubahan tertunda (larian percubaan, belum ada apa-apa ditulis)
+
+= New partition table
+> Jadual petak baharu
+
+= Replaces the table with a new, empty one. Data stays on the disk, but no partition will be listed any more.
+> Menggantikan jadual dengan yang baharu dan kosong. Data kekal pada cakera, tetapi tiada petak akan disenaraikan lagi.
+
+= This is only queued; nothing is written until you review and confirm.
+> Ini hanya dibariskan; tiada apa-apa ditulis sehingga anda menyemak dan mengesahkan.
+
+= GPT (recommended)
+> GPT (disyorkan)
+
+= MBR (old BIOS, ≤ 2 TiB)
+> MBR (BIOS lama, ≤ 2 TiB)
+
+= New partition
+> Petak baharu
+
+= Grow partition #{n}
+> Besarkan petak #{n}
+
+= Rename partition #{n}
+> Namakan semula petak #{n}
+
+= Type of partition #{n}
+> Jenis petak #{n}
+
+= Free space: {}. "max" uses all of it.
+> Ruang kosong: {}. "max" menggunakan kesemuanya.
+
+= Now {}; can grow to {} ("max"). Shrinking is not offered — it would cut off data. Grow the filesystem afterwards too.
+> Sekarang {}; boleh membesar kepada {} ("max"). Pengecilan tidak ditawarkan — ia akan memotong data. Besarkan sistem fail selepas itu juga.
+
+= Queue change (dry run)
+> Barisan perubahan (larian percubaan)
+
+= no partition table loaded
+> tiada jadual petak dimuatkan
+
+= Write partition table?
+> Tulis jadual petak?
+
+= Write now
+> Tulis sekarang
+
+= The new partition table was written and verified.
+> Jadual petak baharu telah ditulis dan disahkan.
+
+= Restore backup
+> Pulihkan sandaran
+
+= Backup file (.ptbak) to restore onto the current disk or image:
+> Fail sandaran (.ptbak) untuk dipulihkan ke cakera atau imej semasa:
+
+= Preview (dry run)
+> Pratonton (larian percubaan)
+
+= Restore partition table?
+> Pulihkan jadual petak?
+
+= Restore now
+> Pulihkan sekarang
+
+= Restored
+> Dipulihkan
+
+= The partition table was restored and verified.
+> Jadual petak telah dipulihkan dan disahkan.
+
+= {ok}\nThe previous table was backed up to {}
+> {ok}\nJadual sebelumnya telah disandarkan ke {}
+
+= \nThe OS has re-read the table.
+> \nOS telah membaca semula jadual.
+
+= {title}: failed
+> {title}: gagal
+
+= {}  Recover this file
+> {}  Pulihkan fail ini
+
+= Copies just this file to the Save to folder
+> Menyalin fail ini sahaja ke folder Simpan ke
+
+= Reading…
+> Membaca…
+
+= Could not read it: {e}
+> Tidak dapat membacanya: {e}
+
+= Some parts could not be read and show as zeros.
+> Sesetengah bahagian tidak dapat dibaca dan ditunjukkan sebagai sifar.
+
+= First {} read from the disk; nothing is written.
+> {} pertama dibaca daripada cakera; tiada apa-apa ditulis.
+
+= Can't save there
+> Tidak boleh simpan di situ
+
+= File recovery
+> Pemulihan fail
+
+= Recovery
+> Pemulihan
+
+= Careful, read-only tools for getting data back. Nothing here writes to the disk you are rescuing.
+> Alat baca sahaja yang berhati-hati untuk mendapatkan semula data. Tiada apa-apa di sini menulis ke cakera yang sedang anda selamatkan.
+
+= Assistant
+> Pembantu
+
+= Image disk
+> Imej cakera
+
+= Lost partitions
+> Petak hilang
+
+= Clone
+> Klon
+
+= Report
+> Laporan
+
+= What happened?
+> Apa yang berlaku?
+
+= ← All situations
+> ← Semua situasi
+
+= Drive:
+> Pemacu:
+
+= Copies a disk to an image file, so you can rescue files from the copy instead of the failing drive. Readable areas are copied first, then bad areas sector by sector. Stop at any time; starting again with the same file resumes. The map file works with GNU ddrescue too.
+> Menyalin cakera ke fail imej, supaya anda boleh menyelamatkan fail daripada salinan dan bukannya pemacu yang rosak. Kawasan yang boleh dibaca disalin dahulu, kemudian kawasan rosak sektor demi sektor. Berhenti pada bila-bila masa; bermula semula dengan fail yang sama akan menyambung. Fail peta juga berfungsi dengan GNU ddrescue.
+
+= Copy from
+> Salin daripada
+
+= Save image as
+> Simpan imej sebagai
+
+= on a different drive, e.g. E:\rescue\disk.img
+> pada pemacu lain, cth. E:\rescue\disk.img
+
+= Suggest
+> Cadangkan
+
+= Retries for bad sectors
+> Cubaan semula untuk sektor rosak
+
+= Start imaging
+> Mulakan pengimejan
+
+= Connect another drive first
+> Sambungkan pemacu lain dahulu
+
+= The image needs a drive to be saved on, and it must not be the disk being copied.
+> Imej memerlukan pemacu untuk disimpan, dan ia tidak boleh cakera yang sedang disalin.
+
+= Imaging failed
+> Pengimejan gagal
+
+= Done: every sector copied
+> Selesai: setiap sektor disalin
+
+= Stopped: start again with the same file to resume
+> Dihentikan: mulakan semula dengan fail yang sama untuk menyambung
+
+= Done, with unreadable areas
+> Selesai, dengan kawasan yang tidak boleh dibaca
+
+= {} · {}/s · {} · {} read errors
+> {} · {}/s · {} · {} ralat bacaan
+
+= Find lost partitions in the image
+> Cari petak yang hilang dalam imej
+
+= Recover files from the image
+> Pulihkan fail daripada imej
+
+= Disk imaging
+> Pengimejan cakera
+
+= Finds partitions that vanished from the disk's table, so a missing drive letter can come back. It looks at the backup GPT, filesystem headers at every 1 MiB and old cylinder boundaries, and NTFS backup boot sectors. The scan only reads.
+> Mencari petak yang hilang daripada jadual cakera, supaya huruf pemacu yang hilang boleh kembali. Ia melihat GPT sandaran, pengepala sistem fail pada setiap 1 MiB dan sempadan silinder lama, serta sektor but sandaran NTFS. Imbasan hanya membaca.
+
+= Disk image file
+> Fail imej cakera
+
+= path to a .img made with Image disk
+> laluan ke fail .img yang dibuat dengan Buat imej cakera
+
+= Deep scan: also look inside filesystems that were found (slower; finds partitions hidden by a stale header)
+> Imbasan mendalam: juga lihat di dalam sistem fail yang ditemui (lebih perlahan; menemui petak yang tersembunyi oleh pengepala lapuk)
+
+= Can't scan this
+> Tidak boleh mengimbas ini
+
+= Scanning… {} of {} · {}
+> Mengimbas… {} daripada {} · {}
+
+= Nothing found.
+> Tiada apa-apa ditemui.
+
+= {} partition(s) found, all already in the table.
+> {} petak ditemui, semuanya sudah ada dalam jadual.
+
+= {} partition(s) found, {missing} missing from the table.
+> {} petak ditemui, {missing} tiada dalam jadual.
+
+= The current table can't be changed here
+> Jadual semasa tidak boleh diubah di sini
+
+= Filesystem
+> Sistem fail
+
+= Label
+> Label
+
+= Found by
+> Ditemui melalui
+
+= Choose partition {}
+> Pilih petak {}
+
+= in table
+> dalam jadual
+
+= backup only
+> sandaran sahaja
+
+= Restore
+> Pulihkan
+
+= Partition table:
+> Jadual petak:
+
+= a new table is written that lists the chosen partitions
+> jadual baharu ditulis yang menyenaraikan petak yang dipilih
+
+= missing partitions are added to the current table
+> petak yang hilang ditambah pada jadual semasa
+
+= The chosen partitions overlap
+> Petak yang dipilih bertindih
+
+= Untick one of each overlapping pair.
+> Nyahtanda satu daripada setiap pasangan yang bertindih.
+
+= Next you see the change in the partition editor as a dry run. The current table area is backed up before anything is written, and can be restored from there.
+> Seterusnya anda melihat perubahan dalam penyunting petak sebagai larian percubaan. Kawasan jadual semasa disandarkan sebelum apa-apa ditulis, dan boleh dipulihkan dari situ.
+
+= Review restore in partition editor…
+> Semak pemulihan dalam penyunting petak…
+
+= Lost partition scan
+> Imbasan petak hilang
+
+= No NTFS, FAT or exFAT volume found in {}
+> Tiada volum NTFS, FAT atau exFAT ditemui dalam {}
+
+= Change
+> Tukar
+
+= Stop the running task first
+> Hentikan tugas yang sedang berjalan dahulu
+
+= no NTFS, FAT or exFAT volume found
+> tiada volum NTFS, FAT atau exFAT ditemui
+
+= Look for drives again
+> Cari pemacu semula
+
+= or an image file
+> atau fail imej
+
+= disk or partition image
+> imej cakera atau petak
+
+= Add
+> Tambah
+
+= Quick: read the file list
+> Pantas: baca senarai fail
+
+= Recently deleted files, with their names. Seconds.
+> Fail yang baru dipadam, dengan namanya. Beberapa saat.
+
+= This source has no readable filesystem here: use the deep search.
+> Sumber ini tiada sistem fail yang boleh dibaca di sini: gunakan carian mendalam.
+
+= Deep: search by content
+> Mendalam: cari mengikut kandungan
+
+= After formatting or a RAW drive. Finds photos, videos and documents; names are lost. Slower.
+> Selepas memformat atau pemacu RAW. Menemui foto, video dan dokumen; nama hilang. Lebih perlahan.
+
+= Free space only (faster; skips files that still exist)
+> Ruang kosong sahaja (lebih pantas; melangkau fail yang masih wujud)
+
+= How does this work?
+> Bagaimana ini berfungsi?
+
+= Quick reads the filesystem's own table (NTFS, FAT or exFAT): every file it still describes, deleted ones included, with names and folders. Deep reads the whole drive looking for the start of photos, videos and documents, so it works after formatting or on a "RAW" drive, but names are lost and it takes as long as reading the drive. Either way the drive is only read; you copy what you pick to another drive.
+> Pantas membaca jadual sistem fail itu sendiri (NTFS, FAT atau exFAT): setiap fail yang masih diterangkannya, termasuk yang dipadam, dengan nama dan folder. Mendalam membaca seluruh pemacu untuk mencari permulaan foto, video dan dokumen, jadi ia berfungsi selepas memformat atau pada pemacu "RAW", tetapi nama hilang dan ia mengambil masa selama membaca pemacu itu. Walau apa pun, pemacu hanya dibaca; anda menyalin apa yang anda pilih ke pemacu lain.
+
+= Keep current results
+> Kekalkan hasil semasa
+
+= Searching by content… {} of {} · {} found{eta}
+> Mencari mengikut kandungan… {} daripada {} · {} ditemui{eta}
+
+= Reading the file table… {} records
+> Membaca jadual fail… {} rekod
+
+= This is an SSD: deleted files may already be erased
+> Ini SSD: fail yang dipadam mungkin sudah dipadam sepenuhnya
+
+= TRIM wipes them soon after deletion: they read back as zeros (on BitLocker, as random bytes) even when rated Good. Check recovered files before relying on them.
+> TRIM memadamnya tidak lama selepas pemadaman: ia dibaca semula sebagai sifar (pada BitLocker, sebagai bait rawak) walaupun dinilai Baik. Periksa fail yang dipulihkan sebelum bergantung padanya.
+
+= Got it
+> Faham
+
+= Couldn't read this drive
+> Tidak dapat membaca pemacu ini
+
+= 1 file looks intact
+> 1 fail kelihatan utuh
+
+= {good} files look intact
+> {good} fail kelihatan utuh
+
+= of {} deleted files found
+> daripada {} fail dipadam yang ditemui
+
+=  · {gone} erased or overwritten
+>  · {gone} dipadam atau ditimpa
+
+=  · still checking ({done} of {})
+>  · masih menyemak ({done} daripada {})
+
+= {}  Grid
+> {}  Grid
+
+= Thumbnails: see which photos are worth recovering
+> Lakaran kecil: lihat foto mana yang berbaloi dipulihkan
+
+= {}  Options
+> {}  Pilihan
+
+= Include existing files
+> Sertakan fail sedia ada
+
+= Hide unrecoverable
+> Sembunyikan yang tidak boleh dipulihkan
+
+= Select all {what}
+> Pilih semua {what}
+
+= Leaves out files the content check found erased or overwritten
+> Mengecualikan fail yang didapati dipadam atau ditimpa oleh semakan kandungan
+
+= Select none
+> Nyahpilih semua
+
+= {}  Filter by name or folder
+> {}  Tapis mengikut nama atau folder
+
+= All {total}
+> Semua {total}
+
+= Checking contents… {done} of {}
+> Menyemak kandungan… {done} daripada {}
+
+= {} damaged
+> {} rosak
+
+= {gone} erased or overwritten
+> {gone} dipadam atau ditimpa
+
+= Hide them
+> Sembunyikannya
+
+= About this filesystem
+> Tentang sistem fail ini
+
+= Sort by
+> Isih mengikut
+
+= Best
+> Terbaik
+
+= Date
+> Tarikh
+
+= Modified
+> Diubah suai
+
+= Recover {}
+> Pulihkan {}
+
+= {}\n{} · {}\nClick to preview
+> {}\n{} · {}\nKlik untuk pratonton
+
+=  · modified {}
+>  · diubah suai {}
+
+= No deleted files are recorded here
+> Tiada fail dipadam direkodkan di sini
+
+= No files match
+> Tiada fail sepadan
+
+= Try the deep search: it finds photos and documents by their content.
+> Cuba carian mendalam: ia menemui foto dan dokumen mengikut kandungannya.
+
+= Clear the filter or pick another kind.
+> Kosongkan penapis atau pilih jenis lain.
+
+= Click a picture to preview it; tick it to recover.
+> Klik gambar untuk pratonton; tandakannya untuk dipulihkan.
+
+= Click a name to preview it before recovering.
+> Klik nama untuk pratonton sebelum memulihkan.
+
+= {} file(s) saved to {}
+> {} fail disimpan ke {}
+
+= {} saved, {} could not be read
+> {} disimpan, {} tidak dapat dibaca
+
+=  Damaged parts were filled with zeros in: {}.
+>  Bahagian rosak diisi dengan sifar dalam: {}.
+
+=  Not saved: {}.
+>  Tidak disimpan: {}.
+
+= Recover more
+> Pulihkan lagi
+
+= Open folder
+> Buka folder
+
+= {} selected
+> {} dipilih
+
+= Save to
+> Simpan ke
+
+= a folder on a different drive
+> folder pada pemacu lain
+
+= {} different drive
+> {} pemacu lain
+
+= Copying… {} of {}
+> Menyalin… {} daripada {}
+
+= Recover {} file{}
+> Pulihkan {} fail
+
+= Recovery failed
+> Pemulihan gagal
+
+= One HTML file with every drive's health, details and storage map, to keep or send to someone helping you. It also has the SMART attributes and the scans run in this session. It includes serial numbers; share it only with people you trust.
+> Satu fail HTML dengan kesihatan, butiran dan peta storan setiap pemacu, untuk disimpan atau dihantar kepada seseorang yang membantu anda. Ia juga mengandungi atribut SMART dan imbasan yang dijalankan dalam sesi ini. Ia termasuk nombor siri; kongsikan hanya dengan orang yang anda percayai.
+
+= Save as
+> Simpan sebagai
+
+= Also includes: {}
+> Juga termasuk: {}
+
+= Reading every drive…
+> Membaca setiap pemacu…
+
+= Create report
+> Cipta laporan
+
+= Report saved
+> Laporan disimpan
+
+= Couldn't create the report
+> Tidak dapat mencipta laporan
+
+= Sort by this; click again to reverse
+> Isih mengikut ini; klik sekali lagi untuk menterbalikkan
+
+= Pick the drive
+> Pilih pemacu
+
+= Find files
+> Cari fail
+
+= Save them
+> Simpannya
+
+= Erased
+> Dipadam
+
+= Damaged
+> Rosak
+
+= Unsupported
+> Tidak disokong
+
+= Erased or overwritten
+> Dipadam atau ditimpa
+
+= No preview
+> Tiada pratonton
+
+= Tick to recover
+> Tanda untuk dipulihkan
+
+= Nothing left to recover
+> Tiada lagi untuk dipulihkan
+
+= Preview {}
+> Pratonton {}
+
+= {}\n{}\nClick to preview
+> {}\n{}\nKlik untuk pratonton
+
+= diskscope stopped because of an internal error:\n\n{info}\n\nDetails were saved to {}
+> diskscope berhenti kerana ralat dalaman:\n\n{info}\n\nButiran telah disimpan ke {}
+
+= Midnight
+> Tengah malam
+
+= Graphite
+> Grafit
+
+= Frost
+> Fros
+
+= Paper
+> Kertas
+
+= Aurora
+> Aurora
+
+= Ocean
+> Lautan
+
+= Forest
+> Hutan
+
+= Ember
+> Bara
+
+= Sand
+> Pasir
+
+= Mint
+> Pudina
+
+= {shown_files} files
+> {shown_files} fail
+
+= {shown_files} deleted files
+> {shown_files} fail dipadam
+
+= shown
+> yang ditunjukkan
+
+= High contrast
+> Kontras tinggi
+
+= Can't start yet
+> Belum boleh bermula
+
+= Before you start
+> Sebelum anda bermula
+
+= Empty folder
+> Folder kosong
+
+= {n} smaller items
+> {n} item lebih kecil
+
+= Folder · mostly {}
+> Folder · kebanyakannya {}
+
+= {}\n{} · {pct:.1}% of this folder\n{} file(s) · {}
+> {}\n{} · {pct:.1}% daripada folder ini\n{} fail · {}
+
+= \nClick to open · Ctrl+click to select
+> \nKlik untuk buka · Ctrl+klik untuk pilih
+
+= \nCtrl+click to select more
+> \nCtrl+klik untuk pilih lagi
+
+= {}  Move {} items to trash…
+> {}  Alih {} item ke tong sampah…
+
+= unknown filesystem
+> sistem fail tidak diketahui
+
+= \nmounted at {mount}
+> \ndilekapkan di {mount}
+
+= #{} {}\n{} · sectors {}–{}
+> #{} {}\n{} · sektor {}–{}
+
+= Free space · {}
+> Ruang kosong · {}
+
+= Any age
+> Sebarang usia
+
+= Not changed in 1 month
+> Tidak diubah dalam 1 bulan
+
+= Not changed in 6 months
+> Tidak diubah dalam 6 bulan
+
+= Not changed in 1 year
+> Tidak diubah dalam 1 tahun
+
+= Not changed in 3 years
+> Tidak diubah dalam 3 tahun
+
+= Raw read error rate
+> Kadar ralat bacaan mentah
+
+= Spin-up time
+> Masa putaran naik
+
+= Start/stop count
+> Kiraan mula/henti
+
+= Reallocated sectors
+> Sektor diperuntukkan semula
+
+= Seek error rate
+> Kadar ralat carian
+
+= Spin retry count
+> Kiraan cubaan semula putaran
+
+= Power cycle count
+> Kiraan kitaran kuasa
+
+= Available reserved space
+> Ruang simpanan tersedia
+
+= Program fail count
+> Kiraan kegagalan program
+
+= Erase fail count
+> Kiraan kegagalan padam
+
+= Wear leveling count
+> Kiraan perataan kehausan
+
+= Unexpected power loss
+> Kehilangan kuasa tanpa dijangka
+
+= Wear range delta
+> Delta julat kehausan
+
+= Used reserved blocks
+> Blok simpanan digunakan
+
+= Runtime bad blocks
+> Blok rosak masa jalan
+
+= End-to-end error
+> Ralat hujung ke hujung
+
+= Reported uncorrectable
+> Tidak boleh dibetulkan dilaporkan
+
+= Command timeout
+> Tamat masa arahan
+
+= High fly writes
+> Tulisan terbang tinggi
+
+= Airflow temperature
+> Suhu aliran udara
+
+= G-sense error rate
+> Kadar ralat deria-G
+
+= Power-off retract count
+> Kiraan tarik balik semasa kuasa dimatikan
+
+= Load cycle count
+> Kiraan kitaran muat
+
+= Hardware ECC recovered
+> ECC perkakasan dipulihkan
+
+= Reallocation events
+> Peristiwa peruntukan semula
+
+= Pending sectors
+> Sektor belum selesai
+
+= Offline uncorrectable
+> Tidak boleh dibetulkan luar talian
+
+= UDMA CRC errors
+> Ralat CRC UDMA
+
+= Write error rate
+> Kadar ralat tulis
+
+= SSD life left
+> Baki hayat SSD
+
+= Endurance remaining
+> Baki ketahanan
+
+= Media wearout indicator
+> Penunjuk kehausan media
+
+= Good block count
+> Kiraan blok baik
+
+= Head flying hours
+> Jam terbang kepala
+
+= Total LBAs written
+> Jumlah LBA ditulis
+
+= Total LBAs read
+> Jumlah LBA dibaca
+
+= Vendor specific
+> Khusus vendor
+
+= Uncorrectable
+> Tidak boleh dibetulkan
+
+= Media errors
+> Ralat media
+
+= Error log entries
+> Entri log ralat
+
+= Unsafe shutdowns
+> Penutupan tidak selamat
+
+= Power cycles
+> Kitaran kuasa
+
+= Data read
+> Data dibaca
+
+= Critical warning
+> Amaran kritikal
+
+= Warning
+> Amaran
+
+= Failing
+> Semakin rosak
+
+= {}/day
+> {}/hari
+
+= deleted
+> dipadam
+
+= exists
+> wujud
+
+= {} {fs} at {} ({})
+> {} {fs} di {} ({})
+
+= used
+> diguna
+
+= system
+> sistem
+
+= run as Administrator
+> jalankan sebagai Pentadbir
+
+= run with sudo
+> jalankan dengan sudo

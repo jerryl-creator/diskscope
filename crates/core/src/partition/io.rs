@@ -61,8 +61,7 @@ impl Window {
                 return Ok(&mut buf[rel..rel + len]);
             }
         }
-        Err(io::Error::other(format!(
-            "access at byte {off} is outside the partition-table areas (unusual layout)"
+        Err(io::Error::other(crate::tf!("access at byte {off} is outside the partition-table areas (unusual layout)"
         )))
     }
 
@@ -108,7 +107,7 @@ impl Seek for Window {
             SeekFrom::Current(d) => self.pos as i128 + d as i128,
         };
         if p < 0 {
-            return Err(io::Error::other("seek before start"));
+            return Err(io::Error::other(crate::t!("seek before start")));
         }
         self.pos = p as u64;
         Ok(self.pos)
@@ -150,7 +149,7 @@ fn write_all_at(f: &File, buf: &[u8], off: u64) -> io::Result<()> {
 
 fn denied(e: io::Error) -> io::Error {
     if e.kind() == io::ErrorKind::PermissionDenied {
-        io::Error::new(e.kind(), format!("permission denied ({})", crate::ELEVATE_HINT))
+        io::Error::new(e.kind(), crate::tf!("permission denied ({})", crate::elevate_hint()))
     } else {
         e
     }
@@ -192,17 +191,17 @@ pub fn parse(w: &Window, sector: u64) -> Table {
             let backup_lba = if gpt.header.is_primary() { gpt.header.backup_lba } else { gpt.header.primary_lba };
             if backup_lba != total_sectors - 1 || t.last_usable > expect_last {
                 t.read_only = Some(
-                    "the GPT does not end at the end of the disk (cloned to a different-size disk?)".into(),
+                    crate::t!("the GPT does not end at the end of the disk (cloned to a different-size disk?)").into(),
                 );
             } else if !gpt.header.is_primary() {
-                t.read_only = Some("the primary GPT header is damaged (only the backup is readable)".into());
+                t.read_only = Some(crate::t!("the primary GPT header is damaged (only the backup is readable)").into());
             }
             return t;
         }
         Err(gptman::Error::InvalidSignature) => {}
         Err(e) if s0[450] == 0xEE || s0[466] == 0xEE => {
             let mut t = Table::blank(Some(Style::Gpt), sector, total_sectors);
-            t.read_only = Some(format!("GPT is unreadable: {e}"));
+            t.read_only = Some(crate::tf!("GPT is unreadable: {e}"));
             return t;
         }
         Err(_) => {}
@@ -216,7 +215,7 @@ pub fn parse(w: &Window, sector: u64) -> Table {
     let mut t = Table::blank(None, sector, total_sectors);
     if s0.iter().any(|&b| b != 0) {
         t.read_only = Some(
-            "sector 0 holds data that is not a partition table (a filesystem written to the whole disk?)".into(),
+            crate::t!("sector 0 holds data that is not a partition table (a filesystem written to the whole disk?)").into(),
         );
     }
     t
@@ -242,10 +241,10 @@ fn parse_mbr(s0: &[u8; 512], sector: u64, total: u64) -> Option<Table> {
             return None;
         }
         if id == 0xEE {
-            t.read_only = Some("protective MBR found but the GPT behind it is missing".into());
+            t.read_only = Some(crate::t!("protective MBR found but the GPT behind it is missing").into());
         }
         if EXTENDED.contains(&id) {
-            t.read_only = Some("has extended / logical partitions (editing those is not supported)".into());
+            t.read_only = Some(crate::t!("has extended / logical partitions (editing those is not supported)").into());
         }
         t.entries.push(Entry {
             number: n + 1,
@@ -316,7 +315,7 @@ pub fn render(w: &mut Window, before: &Table, after: &Table) -> io::Result<()> {
             }
             for e in &after.entries {
                 let PartType::Gpt(ty) = e.ptype else {
-                    return Err(io::Error::other("MBR type on a GPT disk"));
+                    return Err(io::Error::other(crate::t!("MBR type on a GPT disk")));
                 };
                 gpt[e.number] = gptman::GPTPartitionEntry {
                     partition_type_guid: ty,
@@ -336,7 +335,7 @@ pub fn render(w: &mut Window, before: &Table, after: &Table) -> io::Result<()> {
             s0[446..510].fill(0);
             for e in &after.entries {
                 let PartType::Mbr(id) = e.ptype else {
-                    return Err(io::Error::other("GPT type on an MBR disk"));
+                    return Err(io::Error::other(crate::t!("GPT type on an MBR disk")));
                 };
                 let o = 446 + 16 * (e.number as usize - 1);
                 s0[o] = if e.bootable { 0x80 } else { 0 };
@@ -349,13 +348,13 @@ pub fn render(w: &mut Window, before: &Table, after: &Table) -> io::Result<()> {
             s0[510] = 0x55;
             s0[511] = 0xAA;
         }
-        None => return Err(io::Error::other("no partition table style")),
+        None => return Err(io::Error::other(crate::t!("no partition table style"))),
     }
 
     // Self-check before anything reaches the disk.
     let got = parse(w, ss);
     if !same(&got, after) {
-        return Err(io::Error::other("internal check failed: rendered table differs from the plan"));
+        return Err(io::Error::other(crate::t!("internal check failed: rendered table differs from the plan")));
     }
     Ok(())
 }
@@ -445,7 +444,7 @@ pub struct Backup {
 
 pub fn read_backup(file: &Path) -> io::Result<Backup> {
     let data = std::fs::read(file)?;
-    let bad = || io::Error::other("not a diskscope partition-table backup (or damaged)");
+    let bad = || io::Error::other(crate::t!("not a diskscope partition-table backup (or damaged)"));
     let mut p = 0usize;
     let mut take = |n: usize| -> io::Result<&[u8]> {
         let s = data.get(p..p + n).ok_or_else(bad)?;
@@ -498,7 +497,7 @@ pub(crate) fn open_rw(path: &str) -> io::Result<File> {
     }
     o.open(path).map_err(|e| {
         if e.raw_os_error() == Some(16) && cfg!(target_os = "linux") {
-            io::Error::other("the disk is busy (in use by a mount, swap, LVM or another program)")
+            io::Error::other(crate::t!("the disk is busy (in use by a mount, swap, LVM or another program)"))
         } else {
             denied(e)
         }
@@ -517,8 +516,7 @@ pub(crate) fn reload_disk(f: &File) -> Result<(), String> {
         use std::os::fd::AsRawFd;
         const BLKRRPART: libc::c_ulong = 0x125F;
         if unsafe { libc::ioctl(f.as_raw_fd(), BLKRRPART as _, 0) } != 0 {
-            return Err(format!(
-                "the kernel could not re-read the table ({}); reboot to use the new layout",
+            return Err(crate::tf!("the kernel could not re-read the table ({}); reboot to use the new layout",
                 io::Error::last_os_error()
             ));
         }
@@ -530,7 +528,7 @@ pub(crate) fn reload_disk(f: &File) -> Result<(), String> {
         const IOCTL_DISK_UPDATE_PROPERTIES: u32 = 0x0007_0140;
         crate::win::ioctl_raw(f.as_raw_handle() as _, IOCTL_DISK_UPDATE_PROPERTIES, &[], 0)
             .map(|_| ())
-            .map_err(|e| format!("Windows could not refresh the disk ({e}); reboot to use the new layout"))
+            .map_err(|e| crate::tf!("Windows could not refresh the disk ({e}); reboot to use the new layout"))
     }
     #[cfg(not(any(target_os = "linux", windows)))]
     {
@@ -556,7 +554,7 @@ pub fn apply(plan: &WritePlan) -> Result<Report, String> {
         return Err(blockers.join("; "));
     }
     if plan.changes.is_empty() {
-        return Err("there are no changes to write".into());
+        return Err(crate::t!("there are no changes to write").into());
     }
     write_window(&plan.target, &plan.before, |w| {
         render(w, &plan.before, &plan.after)
@@ -573,22 +571,21 @@ fn write_window(
     change: impl FnOnce(&mut Window) -> Result<Table, String>,
 ) -> Result<Report, String> {
     let f = open_rw(&target.path).map_err(|e| e.to_string())?;
-    let mut w = Window::load(&f, target.size).map_err(|e| format!("read failed: {e}"))?;
+    let mut w = Window::load(&f, target.size).map_err(|e| crate::tf!("read failed: {e}"))?;
     if !same(&parse(&w, target.sector), expect_before) {
-        return Err("the partition table on disk changed since it was read — reopen the disk".into());
+        return Err(crate::t!("the partition table on disk changed since it was read — reopen the disk").into());
     }
-    let backup = write_backup(target, &w).map_err(|e| format!("backup failed, nothing written: {e}"))?;
+    let backup = write_backup(target, &w).map_err(|e| crate::tf!("backup failed, nothing written: {e}"))?;
     let expect_after = change(&mut w)?;
     w.store(&f)
-        .map_err(|e| format!("WRITE FAILED: {e}. Restore from {}", backup.display()))?;
+        .map_err(|e| crate::tf!("WRITE FAILED: {e}. Restore from {}", backup.display()))?;
     let reloaded = reload(&f, target);
     drop(f);
 
     let f = File::open(&target.path).map_err(|e| e.to_string())?;
     let check = Window::load(&f, target.size).map_err(|e| e.to_string())?;
     if !same(&parse(&check, target.sector), &expect_after) {
-        return Err(format!(
-            "verification failed: the disk does not show the expected table. Restore from {}",
+        return Err(crate::tf!("verification failed: the disk does not show the expected table. Restore from {}",
             backup.display()
         ));
     }
@@ -615,15 +612,14 @@ impl RestorePlan {
     pub fn describe(&self) -> String {
         let list = |t: &Table| {
             if t.entries.is_empty() {
-                return "    (no partitions)\n".to_string();
+                return crate::t!("    (no partitions)\n").to_string();
             }
             let mut e = t.entries.clone();
             e.sort_by_key(|e| e.start);
             e.iter().map(|e| format!("    {}\n", t.describe_entry(e))).collect()
         };
-        let style = |t: &Table| t.style.map_or("no table", Style::label);
-        let mut s = format!(
-            "Restore {} from backup {}\n(taken from {} at unix time {}).\nNow ({}):\n{}After restore ({}):\n{}The current table is backed up first.",
+        let style = |t: &Table| t.style.map_or(crate::t!("no table"), Style::label);
+        let mut s = crate::tf!("Restore {} from backup {}\n(taken from {} at unix time {}).\nNow ({}):\n{}After restore ({}):\n{}The current table is backed up first.",
             self.target.path,
             self.backup.file.display(),
             self.backup.source_path,
@@ -647,10 +643,10 @@ pub fn restore_plan(file: &Path, target: &Target) -> io::Result<RestorePlan> {
     let restored = parse(&backup.window, backup.sector);
     let mut blockers = super::safety::blockers(target);
     if backup.window.total != target.size {
-        blockers.push("the backup was taken from a disk of a different size".into());
+        blockers.push(crate::t!("the backup was taken from a disk of a different size").into());
     }
     if backup.sector != target.sector {
-        blockers.push("the backup was taken from a disk with a different sector size".into());
+        blockers.push(crate::t!("the backup was taken from a disk with a different sector size").into());
     }
     Ok(RestorePlan { target: target.clone(), backup, current, restored, blockers })
 }

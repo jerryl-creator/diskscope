@@ -198,7 +198,7 @@ pub fn scan(root: &Path, opts: &ScanOptions, progress: &Progress) -> std::io::Re
             Ok(None) => {}
             Err(e) if e.kind() == std::io::ErrorKind::Interrupted => return Err(e),
             Err(e) => {
-                *progress.note.lock().unwrap() = Some(format!("fast NTFS scan not used: {e}"));
+                *progress.note.lock().unwrap() = Some(crate::tf!("fast NTFS scan not used: {e}"));
                 progress.files.store(0, Relaxed);
                 progress.bytes.store(0, Relaxed);
             }
@@ -219,7 +219,7 @@ pub fn scan(root: &Path, opts: &ScanOptions, progress: &Progress) -> std::io::Re
         file_node(name, &meta, &ctx)
     };
     if progress.cancelled() {
-        return Err(std::io::Error::new(std::io::ErrorKind::Interrupted, "scan cancelled"));
+        return Err(std::io::Error::new(std::io::ErrorKind::Interrupted, crate::t!("scan cancelled")));
     }
     node.sort_by_size();
     Ok(node)

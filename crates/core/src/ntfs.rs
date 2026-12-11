@@ -15,7 +15,7 @@ use std::sync::atomic::Ordering::Relaxed;
 pub use crate::rawio::Volume;
 
 pub(crate) fn bad(msg: &str) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, format!("NTFS: {msg}"))
+    io::Error::new(io::ErrorKind::InvalidData, crate::tf!("NTFS: {msg}"))
 }
 
 pub(crate) fn u16_at(b: &[u8], o: usize) -> Option<u16> {
@@ -39,7 +39,7 @@ pub(crate) struct Boot {
 
 pub(crate) fn parse_boot(b: &[u8]) -> io::Result<Boot> {
     if b.get(3..11) != Some(b"NTFS    ") {
-        return Err(bad("not an NTFS volume"));
+        return Err(bad(crate::t!("not an NTFS volume")));
     }
     let sector = u16_at(b, 0x0B).unwrap_or(0) as usize;
     // Damaged boot sectors hold any value here: every step is checked, and
@@ -55,10 +55,10 @@ pub(crate) fn parse_boot(b: &[u8]) -> io::Result<Boot> {
         (cpr as usize).checked_mul(cluster as usize).unwrap_or(0)
     };
     if !(256..=4096).contains(&sector) || !sector.is_power_of_two() || cluster == 0 || cluster > 2 << 20 {
-        return Err(bad("unusual sector or cluster size"));
+        return Err(bad(crate::t!("unusual sector or cluster size")));
     }
     if !(256..=65536).contains(&record) || record % sector != 0 || mft_lcn == 0 || mft_lcn >= MAX_CLUSTERS {
-        return Err(bad("unusual MFT record size"));
+        return Err(bad(crate::t!("unusual MFT record size")));
     }
     Ok(Boot { sector, cluster, mft_lcn, record })
 }
@@ -119,7 +119,7 @@ pub(crate) const MAX_CLUSTERS: u64 = 1 << 32;
 /// Data runs of a non-resident attribute: (first cluster, cluster count),
 /// with `None` as the first cluster for sparse runs (holes).
 pub(crate) fn runs(a: &[u8]) -> io::Result<Vec<(Option<u64>, u64)>> {
-    let mut p = u16_at(a, 0x20).ok_or_else(|| bad("bad data runs"))? as usize;
+    let mut p = u16_at(a, 0x20).ok_or_else(|| bad(crate::t!("bad data runs")))? as usize;
     let mut lcn: i64 = 0;
     let mut out = Vec::new();
     while let Some(&h) = a.get(p) {
@@ -128,14 +128,14 @@ pub(crate) fn runs(a: &[u8]) -> io::Result<Vec<(Option<u64>, u64)>> {
         }
         let (nl, no) = ((h & 0x0F) as usize, (h >> 4) as usize);
         if nl == 0 || nl > 8 || no > 8 || p + 1 + nl + no > a.len() {
-            return Err(bad("bad data run"));
+            return Err(bad(crate::t!("bad data run")));
         }
         let mut len: u64 = 0;
         for i in 0..nl {
             len |= (a[p + 1 + i] as u64) << (8 * i);
         }
         if len > MAX_CLUSTERS {
-            return Err(bad("data run too long"));
+            return Err(bad(crate::t!("data run too long")));
         }
         if no == 0 {
             out.push((None, len));
@@ -147,12 +147,12 @@ pub(crate) fn runs(a: &[u8]) -> io::Result<Vec<(Option<u64>, u64)>> {
             if a[p + nl + no] & 0x80 != 0 && no < 8 {
                 delta |= -1i64 << (8 * no); // sign-extend
             }
-            lcn = lcn.checked_add(delta).ok_or_else(|| bad("bad data run"))?;
+            lcn = lcn.checked_add(delta).ok_or_else(|| bad(crate::t!("bad data run")))?;
             if lcn < 0 {
-                return Err(bad("negative cluster in data run"));
+                return Err(bad(crate::t!("negative cluster in data run")));
             }
             if lcn as u64 + len > MAX_CLUSTERS {
-                return Err(bad("data run beyond the end of any NTFS volume"));
+                return Err(bad(crate::t!("data run beyond the end of any NTFS volume")));
             }
             out.push((Some(lcn as u64), len));
         }
@@ -265,21 +265,21 @@ pub(crate) fn walk_mft(
     let mut rec0 = vec![0u8; b.record];
     vol.read_at(b.mft_lcn * b.cluster, &mut rec0)?;
     if !fixup(&mut rec0, b.sector) {
-        return Err(bad("$MFT record is damaged"));
+        return Err(bad(crate::t!("$MFT record is damaged")));
     }
     let data = attributes(&rec0)
         .find(|(ty, nonres, name_len, _)| *ty == 0x80 && *nonres && *name_len == 0)
         .map(|(_, _, _, a)| a.to_vec())
-        .ok_or_else(|| bad("$MFT has no data runs (very fragmented MFT)"))?;
+        .ok_or_else(|| bad(crate::t!("$MFT has no data runs (very fragmented MFT)")))?;
     let mft_bytes = u64_at(&data, 0x30).unwrap_or(0);
     let runs = data_runs(&data)?;
     let total = mft_bytes / b.record as u64;
     if total < 16 || runs.is_empty() {
-        return Err(bad("MFT too small"));
+        return Err(bad(crate::t!("MFT too small")));
     }
     let run_bytes = runs.iter().fold(0u64, |a, r| a.saturating_add(r.1 * b.cluster));
     if run_bytes < mft_bytes {
-        return Err(bad("MFT data runs are incomplete (attribute list not supported)"));
+        return Err(bad(crate::t!("MFT data runs are incomplete (attribute list not supported)")));
     }
 
     // The reads, in record order: (volume offset, bytes), whole records.
@@ -312,7 +312,7 @@ pub(crate) fn walk_mft(
         let mut next = chunks.iter().copied();
         let mut pending: std::collections::VecDeque<_> = next.by_ref().take(READ_AHEAD).map(|c| spawn(c, Vec::new())).collect();
         while let Some(read) = pending.pop_front() {
-            let mut buf = read.join().map_err(|_| io::Error::other("MFT read thread failed"))??;
+            let mut buf = read.join().map_err(|_| io::Error::other(crate::t!("MFT read thread failed")))??;
             if !progress(recno) {
                 return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
             }
@@ -356,9 +356,9 @@ fn read_mft(vol: &(impl Volume + ?Sized), progress: &Progress) -> io::Result<Vec
             read_record(rec, recno, sector, &mut entries);
         },
     )
-    .map_err(|e| if e.kind() == io::ErrorKind::Interrupted { io::Error::new(io::ErrorKind::Interrupted, "scan cancelled") } else { e })?;
+    .map_err(|e| if e.kind() == io::ErrorKind::Interrupted { io::Error::new(io::ErrorKind::Interrupted, crate::t!("scan cancelled")) } else { e })?;
     if !entries.get(ROOT as usize).is_some_and(|e| e.in_use && e.is_dir) {
-        return Err(bad("root folder record missing"));
+        return Err(bad(crate::t!("root folder record missing")));
     }
     Ok(entries)
 }
@@ -443,7 +443,7 @@ pub fn try_scan(path: &std::path::Path, progress: &Progress) -> io::Result<Optio
         .open(format!(r"\\.\{letter}:"))?;
     let whole = scan_volume(&vol, root.clone(), progress)?;
     let components: Vec<String> = s[3..].split('\\').filter(|c| !c.is_empty()).map(str::to_string).collect();
-    let node = subtree(whole, &components, s.clone()).ok_or_else(|| bad("folder not found in the MFT"))?;
+    let node = subtree(whole, &components, s.clone()).ok_or_else(|| bad(crate::t!("folder not found in the MFT")))?;
     progress.files.store(node.files, Relaxed);
     progress.bytes.store(node.size, Relaxed);
     Ok(Some(node))

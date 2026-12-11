@@ -1,5 +1,6 @@
 //! Health tab → History: trend alerts and a chart of one value over time.
 
+use diskscope_core::{t, tf};
 use crate::icons;
 use crate::theme::{GREEN, RED, YELLOW, card, pal};
 use diskscope_core::drives::Disk;
@@ -64,13 +65,13 @@ pub fn view(ui: &mut egui::Ui, st: &mut HistoryUi, disk: &Disk) {
             ui.label(RichText::new(history::summary(&samples)).strong());
         });
         ui.label(
-            RichText::new("A reading is saved each time health is read here, at most once an hour unless something changed. Reading SMART needs administrator rights.")
+            RichText::new(t!("A reading is saved each time health is read here, at most once an hour unless something changed. Reading SMART needs administrator rights."))
                 .small()
                 .color(p.weak),
         );
         ui.add_space(6.0);
         if samples.len() >= 2 && alerts.is_empty() {
-            ui.label(RichText::new(format!("{}  No worrying trends: error counters are flat.", icons::SHIELD_CHECK)).color(GREEN));
+            ui.label(RichText::new(tf!("{}  No worrying trends: error counters are flat.", icons::SHIELD_CHECK)).color(GREEN));
         }
         for a in &alerts {
             let (c, icon) = level_style(a.level);
@@ -98,7 +99,7 @@ pub fn view(ui: &mut egui::Ui, st: &mut HistoryUi, disk: &Disk) {
     });
     card(ui, |ui| {
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Show").color(p.weak));
+            ui.label(RichText::new(t!("Show")).color(p.weak));
             egui::ComboBox::from_id_salt("history-metric").selected_text(metric.label()).width(220.0).show_ui(ui, |ui| {
                 for m in &metrics {
                     ui.selectable_value(&mut metric, *m, m.label());
@@ -111,11 +112,11 @@ pub fn view(ui: &mut egui::Ui, st: &mut HistoryUi, disk: &Disk) {
     });
     ui.add_space(12.0);
     card(ui, |ui| {
-        ui.label(RichText::new("Latest readings").strong());
+        ui.label(RichText::new(t!("Latest readings")).strong());
         // The charted value gets its own column unless it is already one.
         let extra = metric != Metric::Temperature;
         egui::Grid::new("history-rows").striped(true).num_columns(5).spacing([24.0, 6.0]).show(ui, |ui| {
-            for h in ["When (UTC)", "Status", "Temperature", "Power-on hours"] {
+            for h in [t!("When (UTC)"), t!("Status"), t!("Temperature"), t!("Power-on hours")] {
                 ui.label(RichText::new(h).color(p.weak));
             }
             if extra {
@@ -125,7 +126,7 @@ pub fn view(ui: &mut egui::Ui, st: &mut HistoryUi, disk: &Disk) {
             for s in samples.iter().rev().take(8) {
                 let (c, _) = level_style(s.status);
                 ui.label(diskscope_core::report::utc(s.t));
-                ui.colored_label(c, s.status.label());
+                ui.colored_label(c, s.status.text());
                 ui.label(s.temp.map_or("-".into(), |t| format!("{t} °C")));
                 ui.label(s.hours.map_or("-".into(), |h| h.to_string()));
                 if extra {
@@ -145,7 +146,7 @@ fn chart(ui: &mut egui::Ui, pts: &[(u64, f64)], metric: Metric) {
     let plot = egui::Rect::from_min_max(rect.min + vec2(64.0, 10.0), rect.max - vec2(12.0, 26.0));
     painter.rect_filled(plot, 6.0, p.bg);
     let Some((&(t0, _), &(t1, _))) = pts.first().zip(pts.last()) else {
-        painter.text(plot.center(), Align2::CENTER_CENTER, "No values for this yet", FontId::proportional(13.0), p.weak);
+        painter.text(plot.center(), Align2::CENTER_CENTER, t!("No values for this yet"), FontId::proportional(13.0), p.weak);
         return;
     };
     let (mut lo, mut hi) = pts.iter().fold((f64::MAX, f64::MIN), |(a, b), (_, v)| (a.min(*v), b.max(*v)));
@@ -205,22 +206,22 @@ fn auto_card(ui: &mut egui::Ui, st: &mut HistoryUi) {
     card(ui, |ui| {
         ui.horizontal(|ui| {
             ui.label(RichText::new(icons::CLOCK_COUNTER_CLOCKWISE).size(18.0).color(if on { GREEN } else { p.weak }));
-            ui.label(RichText::new("Automatic checks").strong());
+            ui.label(RichText::new(t!("Automatic checks")).strong());
         });
         ui.label(RichText::new(autocheck::describe()).color(p.weak));
         ui.add_space(4.0);
         if diskscope_core::is_elevated() == Some(true) {
-            let label = if on { "Turn off" } else { "Turn on daily checks" };
+            let label = if on { t!("Turn off") } else { t!("Turn on daily checks") };
             if ui.button(label).clicked() {
                 let r = if on { autocheck::remove() } else { autocheck::install() };
                 st.auto_msg = Some(match r {
-                    Ok(()) => (true, if on { "Daily checks turned off.".into() } else { "Daily checks turned on.".into() }),
+                    Ok(()) => (true, if on { t!("Daily checks turned off.").into() } else { t!("Daily checks turned on.").into() }),
                     Err(e) => (false, e.to_string()),
                 });
                 st.auto = None;
             }
         } else {
-            ui.label(RichText::new("Turning this on or off needs administrator rights.").small().color(p.weak));
+            ui.label(RichText::new(t!("Turning this on or off needs administrator rights.")).small().color(p.weak));
             crate::elevation::button(ui);
         }
         if let Some((ok, m)) = &st.auto_msg {

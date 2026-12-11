@@ -108,7 +108,7 @@ impl Fat {
             n => n as u64,
         };
         if !bps.is_power_of_two() || !(512..=4096).contains(&bps) || !spc.is_power_of_two() || reserved == 0 || nfats == 0 || fatsz == 0 {
-            return Err(bad("not a FAT volume"));
+            return Err(bad(crate::t!("not a FAT volume")));
         }
         let root_sectors = (root_entries * 32).div_ceil(bps);
         let data_sector = reserved + nfats * fatsz + root_sectors;
@@ -320,7 +320,7 @@ pub(super) fn list_fat(vol: &(impl Volume + ?Sized)) -> io::Result<Listing> {
         cluster: fat.cluster,
         base: fat.data,
         note: (deleted > 0).then(|| {
-            "FAT does not keep the cluster list of a deleted file: it is read as one piece from its first cluster, which holds for most files written in one go.".into()
+            crate::t!("FAT does not keep the cluster list of a deleted file: it is read as one piece from its first cluster, which holds for most files written in one go.").into()
         }),
         items,
     })
@@ -404,11 +404,11 @@ fn open_exfat(vol: &(impl Volume + ?Sized)) -> io::Result<(ExFat, Vec<u8>)> {
     let mut b = [0u8; 512];
     vol.read_at(0, &mut b)?;
     if &b[3..11] != b"EXFAT   " {
-        return Err(bad("not an exFAT volume"));
+        return Err(bad(crate::t!("not an exFAT volume")));
     }
     let (bps_shift, spc_shift) = (b[108] as u32, b[109] as u32);
     if !(9..=12).contains(&bps_shift) || bps_shift + spc_shift > 25 {
-        return Err(bad("unusual exFAT geometry"));
+        return Err(bad(crate::t!("unusual exFAT geometry")));
     }
     let sector = 1u64 << bps_shift;
     let cluster = sector << spc_shift;
@@ -440,7 +440,7 @@ pub(super) fn list_exfat(vol: &(impl Volume + ?Sized)) -> io::Result<Listing> {
         deleted,
         cluster: x.cluster,
         base: x.heap,
-        note: x.bitmap.is_empty().then(|| "The allocation bitmap could not be read, so it is unknown whether deleted files were overwritten.".into()),
+        note: x.bitmap.is_empty().then(|| crate::t!("The allocation bitmap could not be read, so it is unknown whether deleted files were overwritten.").into()),
         items,
     })
 }
@@ -449,7 +449,7 @@ pub(super) fn list_exfat(vol: &(impl Volume + ?Sized)) -> io::Result<Listing> {
 pub(super) fn used_exfat(vol: &(impl Volume + ?Sized)) -> io::Result<Used> {
     let (x, _) = open_exfat(vol)?;
     if x.bitmap.is_empty() {
-        return Err(bad("the allocation bitmap could not be read"));
+        return Err(bad(crate::t!("the allocation bitmap could not be read")));
     }
     Ok(Used { start: x.heap, cluster: x.cluster, bits: x.bitmap })
 }
