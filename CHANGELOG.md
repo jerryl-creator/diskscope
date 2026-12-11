@@ -53,8 +53,8 @@ follow [Semantic Versioning](https://semver.org/).
 - The Recovery assistant's "What happened?" cards have an icon each and an
   arrow.
 - A guided start: diskscope opens on "What would you like to do?" with
-  three big choices (get deleted files back, check a drive's health, free
-  up space). One more question (which drive or folder) leads straight into
+  four big choices (get deleted files back, check a drive's health, free
+  up space, move to a new drive). One more question (which drive or folder) leads straight into
   the right page with the work started. "All tools" opens the full app at
   any point, the diskscope name in the sidebar comes back here, and "Show
   this screen when diskscope opens" turns it off.
