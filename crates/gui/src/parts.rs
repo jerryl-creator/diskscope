@@ -169,11 +169,13 @@ impl PartsUi {
         let ed = match &self.editor {
             Some(Ok(ed)) => ed,
             Some(Err(e)) => {
-                ui.colored_label(YELLOW, format!("{}  Cannot read the partition table: {e}", icons::LOCK_SIMPLE));
+                let mut body = e.to_string();
                 for b in &self.blockers {
-                    ui.colored_label(RED, format!("✗ {b}"));
+                    body += &format!("\n• {b}");
                 }
-                ui.label(RichText::new("You can open a disk-image file above to practise safely.").weak());
+                theme::note(ui, YELLOW, icons::LOCK_SIMPLE, "This disk's partition table can't be read here", &body);
+                ui.add_space(8.0);
+                theme::note(ui, p.accent, icons::LIGHTBULB, "Want to practise?", "Open a disk-image file above: changes to an image never touch a real disk.");
                 return;
             }
             None => return,
@@ -199,14 +201,13 @@ impl PartsUi {
         widgets::layout_bar(ui, &widgets::segs_from_table(t, &ed.original), 30.0);
         ui.add_space(8.0);
         if let Some(r) = &t.read_only {
-            ui.colored_label(YELLOW, format!("{}  Read-only: {r}", icons::WARNING));
+            theme::note(ui, YELLOW, icons::WARNING, "Read-only", r);
+            ui.add_space(6.0);
         }
         if self.blockers.is_empty() {
-            ui.colored_label(GREEN, format!("{}  Writing allowed — still a dry run until you confirm", icons::CHECK_CIRCLE));
+            theme::note(ui, GREEN, icons::CHECK_CIRCLE, "Changes allowed", "Still a dry run: nothing is written until you review and confirm.");
         } else {
-            for b in &self.blockers {
-                ui.colored_label(RED, format!("{}  {b}", icons::LOCK_SIMPLE));
-            }
+            theme::note(ui, RED, icons::LOCK_SIMPLE, "Changes are locked on this disk", &self.blockers.join("\n"));
         }
         });
         ui.add_space(12.0);
@@ -317,10 +318,8 @@ impl PartsUi {
             ui.label(RichText::new("No pending changes.").color(p.weak));
         } else {
             card(ui, |ui| {
-                ui.colored_label(YELLOW, RichText::new(format!("{}  Pending changes — dry run, nothing written yet", icons::CLOCK_COUNTER_CLOCKWISE)).strong());
-                for (i, o) in ops.iter().enumerate() {
-                    ui.colored_label(YELLOW, format!("{}. {o}", i + 1));
-                }
+                let list: Vec<String> = ops.iter().enumerate().map(|(i, o)| format!("{}. {o}", i + 1)).collect();
+                theme::note(ui, YELLOW, icons::CLOCK_COUNTER_CLOCKWISE, "Pending changes (dry run, nothing written yet)", &list.join("\n"));
             });
         }
         if let Some(m) = &self.message {

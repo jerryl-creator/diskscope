@@ -83,12 +83,15 @@ impl InfoCache {
     }
 }
 
+/// Notes about a drive as callouts: "Title: detail" splits into both.
+/// TRIM is worth knowing, not a fault, so it is shown as information.
 fn notes(ui: &mut egui::Ui, notes: &[String]) {
+    let p = pal(ui);
     for n in notes {
-        ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new(icons::WARNING).color(YELLOW));
-            ui.label(RichText::new(n).color(YELLOW));
-        });
+        let (title, body) = n.split_once(": ").unwrap_or((n.as_str(), ""));
+        let info = title.starts_with("TRIM");
+        theme::note(ui, if info { p.accent } else { YELLOW }, if info { icons::INFO } else { icons::WARNING }, title, body);
+        ui.add_space(6.0);
     }
 }
 
@@ -111,7 +114,7 @@ pub fn identity_view(ui: &mut egui::Ui, cache: &mut InfoCache, d: &Disk, h: Opti
     };
     egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         if !id.notes.is_empty() {
-            card(ui, |ui| notes(ui, &id.notes));
+            notes(ui, &id.notes);
             ui.add_space(12.0);
         }
         let cols = if ui.available_width() > 900.0 { 2 } else { 1 };
@@ -203,17 +206,22 @@ pub fn map_view(ui: &mut egui::Ui, cache: &mut InfoCache, d: &Disk) -> Option<In
             widgets::fill_gaps(&mut segs, d.size, (d.size / 200).max(16 << 20));
             widgets::layout_bar(ui, &segs, 26.0);
             for w in &m.warnings {
-                ui.add_space(4.0);
-                ui.colored_label(YELLOW, format!("{}  {w}", icons::WARNING));
+                ui.add_space(6.0);
+                let (title, body) = w.split_once(": ").unwrap_or((w.as_str(), ""));
+                theme::note(ui, YELLOW, icons::WARNING, title, body);
             }
             if !m.detailed {
-                ui.add_space(4.0);
-                ui.label(
-                    RichText::new(format!("Only what the system lists is shown. Filesystem details need admin ({}).", diskscope_core::ELEVATE_HINT))
-                        .small()
-                        .color(p.weak),
+                ui.add_space(6.0);
+                theme::callout(
+                    ui,
+                    p.accent,
+                    icons::LOCK_SIMPLE,
+                    "Showing only what the system lists",
+                    &format!("Filesystem details need admin ({}).", diskscope_core::ELEVATE_HINT),
+                    |ui| {
+                        crate::elevation::button(ui);
+                    },
                 );
-                crate::elevation::button(ui);
             }
         });
         ui.add_space(12.0);

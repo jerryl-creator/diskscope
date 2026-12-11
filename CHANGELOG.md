@@ -21,6 +21,19 @@ follow [Semantic Versioning](https://semver.org/).
   the select buttons moved into Options.
 - The save bar says "different drive" once Save to is usable, and a
   finished recovery shows a card with Open folder and Recover more.
+- The same look across the app: warnings, errors and notes are tinted
+  cards with a short title instead of coloured lines (Health, Drive info,
+  Storage map, Partitions, Tests, Image disk, Lost partitions, Report,
+  Usage); "TRIM is supported" and "no SMART data" on USB or virtual drives
+  are shown as information, not warnings; Restart as administrator sits in
+  the card that needs it.
+- Tool pages open with one sentence on what the tool is for; the details
+  fold under "How does this work?" (Image disk, Lost partitions, Report,
+  Surface scan, Speed).
+- The Recovery assistant's "What happened?" cards have an icon each and an
+  arrow.
+- Dry-run plans (imaging, speed test, fill and verify, cleanup) show their
+  steps in a quiet box, with blocking problems and cautions as cards.
 
 ### Fixed
 - The tick mark in ticked grid tiles showed as "{E182}" (a broken icon

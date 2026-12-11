@@ -101,17 +101,7 @@ fn chosen_dir(vols: &[Vol], sel: usize, custom: &str) -> Option<PathBuf> {
 }
 
 fn plan_lines(ui: &mut egui::Ui, text: &str) {
-    egui::Frame::group(ui.style()).show(ui, |ui| {
-        for l in text.lines() {
-            if l.starts_with('✗') {
-                ui.colored_label(RED, l);
-            } else if l.starts_with('!') {
-                ui.colored_label(YELLOW, l);
-            } else {
-                ui.label(l);
-            }
-        }
-    });
+    theme::plan(ui, text);
 }
 
 fn start_button(ui: &mut egui::Ui, enabled: bool, text: &str) -> bool {
@@ -153,8 +143,7 @@ impl ChecksUi {
         let vols = volumes(disks);
         let running = self.bench.as_ref().is_some_and(|b| !b.is_finished());
         card(ui, |ui| {
-            ui.label(RichText::new("Measures sequential and random read/write speed with a temporary test file, bypassing the system cache. Only the test file is written; it is deleted at the end.").color(p.weak));
-            ui.add_space(8.0);
+            theme::intro(ui, "speed", "Measures how fast the drive reads and writes, with a temporary test file. It runs sequential and random reads and writes, bypassing the system cache. Only the test file is written; it is deleted at the end.");
             ui.add_enabled_ui(!running, |ui| {
                 if vol_picker(ui, "bvol", &vols, &mut self.b_vol, &mut self.b_custom) {
                     self.b_plan = None;
@@ -194,7 +183,8 @@ impl ChecksUi {
         let Some(b) = self.bench.clone() else { return };
         card(ui, |ui| {
             if let Some(e) = b.error.lock().unwrap().clone() {
-                ui.colored_label(RED, format!("Test failed: {e}"));
+                theme::note(ui, RED, icons::X_CIRCLE, "The test failed", &e);
+                ui.add_space(6.0);
             }
             ui.horizontal(|ui| {
                 if !b.is_finished() {

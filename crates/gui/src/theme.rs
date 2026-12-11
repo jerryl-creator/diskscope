@@ -7,6 +7,7 @@ use eframe::egui::{
 };
 use diskscope_core::category::Category;
 use std::sync::{Arc, RwLock};
+use egui::Sense;
 
 pub const GREEN: Color32 = Color32::from_rgb(0x34, 0xc7, 0x59);
 pub const YELLOW: Color32 = Color32::from_rgb(0xe8, 0xa3, 0x17);
@@ -536,5 +537,104 @@ pub fn part_color(label: &str) -> Color32 {
         rgb(0x22, 0xc5, 0x5e)
     } else {
         rgb(0xf9, 0x73, 0x16)
+    }
+}
+
+/// A big clickable choice: icon, title, one line. Returns true when picked.
+pub fn choice_card(ui: &mut egui::Ui, icon: &str, title: &str, body: &str, enabled: bool, why_not: &str) -> bool {
+    let p = pal(ui);
+    let id = ui.scope_id().with(("choice", title));
+    let hovered = enabled && ui.ctx().read_response(id).is_some_and(|r| r.hovered());
+    let resp = egui::Frame::new()
+        .fill(if hovered { p.accent.gamma_multiply(0.10) } else { p.card })
+        .stroke(egui::Stroke::new(if hovered { 1.5 } else { 1.0 }, if hovered { p.accent } else { p.border }))
+        .corner_radius(12)
+        .inner_margin(egui::Margin::symmetric(14, 12))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.set_min_height(58.0);
+            // Left-aligned text: the columns' justified layout would space words out.
+            ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                let tc = if enabled { p.text } else { p.weak };
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(icon).size(20.0).color(if enabled { p.accent } else { p.weak }));
+                    ui.label(RichText::new(title).strong().color(tc));
+                });
+                ui.label(RichText::new(if enabled || why_not.is_empty() { body } else { why_not }).small().color(p.weak));
+            });
+        })
+        .response;
+    let r = ui.interact(resp.rect, id, if enabled { Sense::click() } else { Sense::hover() });
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, title));
+    r.on_hover_cursor(if enabled { egui::CursorIcon::PointingHand } else { egui::CursorIcon::NotAllowed }).clicked()
+}
+
+/// A tinted note: icon, bold title, one or two lines, buttons on the right.
+pub fn callout(ui: &mut egui::Ui, color: Color32, icon: &str, title: &str, body: &str, buttons: impl FnOnce(&mut egui::Ui)) {
+    let p = pal(ui);
+    egui::Frame::new()
+        .fill(color.gamma_multiply(0.12))
+        .stroke(egui::Stroke::new(1.0, color.gamma_multiply(0.35)))
+        .corner_radius(12)
+        .inner_margin(egui::Margin::symmetric(14, 10))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            // Light themes: a darker shade, so yellow and green titles stay readable.
+            let ink = if p.dark { color } else { color.lerp_to_gamma(Color32::BLACK, 0.35) };
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(icon).size(18.0).color(ink));
+                let text_w = (ui.available_width() - 110.0).max(200.0);
+                ui.vertical(|ui| {
+                    ui.set_max_width(text_w);
+                    ui.label(RichText::new(title).strong().color(ink));
+                    ui.label(RichText::new(body).small().color(p.text));
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), buttons);
+            });
+        });
+}
+
+/// A short note in a callout's colour, without buttons.
+pub fn note(ui: &mut egui::Ui, color: Color32, icon: &str, title: &str, body: &str) {
+    callout(ui, color, icon, title, body, |_| {});
+}
+
+/// A tool's explanation: the first sentence shown, the rest folded under
+/// "How does this work?".
+pub fn intro(ui: &mut egui::Ui, id: &str, text: &str) {
+    let p = pal(ui);
+    let (first, rest) = match text.find(". ") {
+        Some(i) => (&text[..=i], text[i + 2..].trim()),
+        None => (text, ""),
+    };
+    ui.label(RichText::new(first).color(p.weak));
+    if !rest.is_empty() {
+        egui::CollapsingHeader::new(RichText::new("How does this work?").small().color(p.weak)).id_salt(("intro", id)).show(ui, |ui| {
+            ui.label(RichText::new(rest).small().color(p.weak));
+        });
+    }
+    ui.add_space(6.0);
+}
+
+/// A dry-run plan from core (`describe()`): its plain lines in a quiet box,
+/// then lines starting with ✗ (blocking) and ! (caution) as callouts.
+pub fn plan(ui: &mut egui::Ui, text: &str) {
+    let p = pal(ui);
+    let clean = |l: &str| l.trim_start_matches(['✗', '!', ' ']).to_string();
+    let bad: Vec<String> = text.lines().filter(|l| l.starts_with('✗')).map(clean).collect();
+    let warn: Vec<String> = text.lines().filter(|l| l.starts_with('!')).map(clean).collect();
+    egui::Frame::new().fill(p.track).corner_radius(10).inner_margin(12).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        for line in text.lines().filter(|l| !l.starts_with('✗') && !l.starts_with('!')) {
+            ui.label(line);
+        }
+    });
+    if !bad.is_empty() {
+        ui.add_space(6.0);
+        note(ui, RED, crate::icons::X_CIRCLE, "Can't start yet", &bad.join("\n"));
+    }
+    if !warn.is_empty() {
+        ui.add_space(6.0);
+        note(ui, YELLOW, crate::icons::WARNING, "Before you start", &warn.join("\n"));
     }
 }

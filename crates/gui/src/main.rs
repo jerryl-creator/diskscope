@@ -1484,7 +1484,7 @@ impl App {
             return;
         }
         if let Some(e) = &self.scan_error {
-            ui.colored_label(RED, format!("Could not scan {}: {e}", self.root_path.display()));
+            theme::note(ui, RED, icons::X_CIRCLE, &format!("Couldn't scan {}", self.root_path.display()), &e.to_string());
             return;
         }
         self.cleanup_banner(ui);
@@ -1961,11 +1961,13 @@ impl App {
                 ui.label(RichText::new("Not read yet.").color(p.weak));
             }
             Some(Err(e)) => {
-                card(ui, |ui| {
-                    ui.label(RichText::new(format!("{}  SMART unavailable", icons::LOCK_SIMPLE)).strong().color(YELLOW));
-                    ui.label(RichText::new(e).color(p.weak));
-                    ui.add_space(6.0);
-                    elevation::button(ui);
+                // "Normal" cases (USB enclosures, virtual disks) are information, not a warning.
+                let normal = e.contains("normal");
+                let (c, title) = if normal { (p.accent, "No SMART data from this drive") } else { (YELLOW, "SMART data not available") };
+                theme::callout(ui, c, if normal { icons::INFO } else { icons::LOCK_SIMPLE }, title, e, |ui| {
+                    if !normal {
+                        elevation::button(ui);
+                    }
                 });
             }
             Some(Ok(h)) => {
@@ -2111,8 +2113,7 @@ impl App {
     fn surface_view(&mut self, ui: &mut egui::Ui) {
         let p = pal(ui);
         let running = self.surface.as_ref().is_some_and(|s| !s.is_finished());
-        ui.label(RichText::new("Read-only: every 1 MiB block of the whole disk is read and timed; failed blocks are re-read per sector. Nothing is written.").color(p.weak));
-        ui.add_space(8.0);
+        theme::intro(ui, "surface", "Reads the whole disk and maps how fast each part answers, so weak or failing areas show up. Every 1 MiB block is read and timed; failed blocks are re-read per sector. Nothing is written.");
         ui.horizontal(|ui| {
             if self.disk_picker(ui, !running) {
                 self.surface = None;
@@ -2133,7 +2134,7 @@ impl App {
         let Some(s) = self.surface.clone() else { return };
 
         if let Some(e) = s.error.lock().unwrap().clone() {
-            ui.colored_label(RED, format!("Failed: {e}"));
+            theme::note(ui, RED, icons::X_CIRCLE, "The scan failed", &e);
             return;
         }
         let bad = s.count(Cell::Error);
@@ -2190,7 +2191,8 @@ impl App {
         let bad = s.bad.lock().unwrap();
         if !bad.is_empty() {
             let list: Vec<String> = bad.iter().take(20).map(u64::to_string).collect();
-            ui.colored_label(RED, format!("Unreadable LBAs ({}): {}", bad.len(), list.join(", ")));
+            ui.add_space(6.0);
+            theme::note(ui, RED, icons::WARNING, &format!("{} unreadable sector(s)", bad.len()), &format!("LBA {}{}", list.join(", "), if bad.len() > list.len() { ", …" } else { "" }));
         }
     }
 
@@ -2224,8 +2226,8 @@ impl App {
                             });
                         }
                     });
-                    for pr in &problems {
-                        ui.colored_label(RED, format!("✗ {pr}"));
+                    if !problems.is_empty() {
+                        theme::note(ui, RED, icons::X_CIRCLE, "Can't move these to the trash", &problems.join("\n"));
                     }
                     ui.add_space(10.0);
                     ui.horizontal(|ui| {
@@ -2371,13 +2373,7 @@ impl App {
 }
 
 fn plan_text(ui: &mut egui::Ui, text: &str) {
-    for line in text.lines() {
-        if line.starts_with('✗') {
-            ui.colored_label(RED, line);
-        } else {
-            ui.label(line);
-        }
-    }
+    theme::plan(ui, text);
 }
 
 fn cell_color(c: Cell, ui: &egui::Ui) -> Color32 {
