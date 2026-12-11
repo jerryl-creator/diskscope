@@ -220,6 +220,8 @@ struct Walk<'a, V: Volume + ?Sized> {
 
 impl<V: Volume + ?Sized> Walk<'_, V> {
     fn dir(&mut self, bytes: &[u8], folder: &str, depth: usize, parent_deleted: bool) {
+        // One copy of the folder's path for all its files.
+        let here: std::sync::Arc<str> = folder.into();
         let mut lfn: Vec<[u8; 32]> = Vec::new();
         for e in bytes.as_chunks::<32>().0 {
             if e[0] == 0 || self.items.len() >= MAX_ITEMS {
@@ -288,7 +290,7 @@ impl<V: Volume + ?Sized> Walk<'_, V> {
             self.items.push(Item {
                 record: self.items.len() as u64,
                 name,
-                folder: folder.to_string(),
+                folder: here.clone(),
                 size,
                 modified,
                 deleted,
@@ -463,6 +465,8 @@ fn exfat_dir(
     items: &mut Vec<Item>,
     seen: &mut HashSet<u32>,
 ) {
+    // One copy of the folder's path for all its files.
+    let here: std::sync::Arc<str> = folder.into();
     let entries: Vec<&[u8]> = bytes.as_chunks::<32>().0.iter().map(|e| e.as_slice()).collect();
     let mut i = 0;
     while i < entries.len() && items.len() < MAX_ITEMS {
@@ -529,7 +533,7 @@ fn exfat_dir(
         items.push(Item {
             record: items.len() as u64,
             name,
-            folder: folder.to_string(),
+            folder: here.clone(),
             size,
             modified,
             deleted,
@@ -633,9 +637,10 @@ mod tests {
                 assert!(!damaged);
                 assert_eq!(&got, data, "FAT{bits}: {name} bytes");
             }
-            assert_eq!(l.items[find("_MG_0001.JPG")].folder, "Camera");
+            assert_eq!(&*l.items[find("_MG_0001.JPG")].folder, "Camera");
             let keep = find("keep.bin");
             assert!(!l.items[keep].deleted);
+            assert!(std::sync::Arc::ptr_eq(&l.items[keep].folder, &l.items[find("Holiday photo 2025.jpg")].folder), "FAT{bits}: one copy of a folder's path for its files");
             assert_eq!(read_item(vol.as_slice(), &l, keep, u64::MAX).unwrap().0, files[2].1);
 
             // A new file takes the freed clusters: the old photo is gone now.

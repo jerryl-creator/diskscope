@@ -64,6 +64,11 @@ follow [Semantic Versioning](https://semver.org/).
   Recover files shows how many files look intact once checked.
 - Dry-run plans (imaging, speed test, fill and verify, cleanup) show their
   steps in a quiet box, with blocking problems and cautions as cards.
+- Uses less memory on big jobs: the Recover files photo grid keeps at most
+  300 thumbnails (was 1500, up to ~380 MB of graphics memory, which
+  integrated graphics take from normal RAM) and drops only those off screen;
+  Recover files keeps one copy of each folder's path instead of one per file;
+  Usage trims leftover room from its file tree (~12% less on a full disk).
 
 ### Fixed
 - The tick mark in ticked grid tiles showed as "{E182}" (a broken icon

@@ -416,6 +416,8 @@ pub fn search_free(vol: &(impl Volume + ?Sized), total: u64, used: Option<&super
     let mut cur = Cursor::new(dynvol, total);
     let mut items: Vec<Item> = Vec::new();
     let mut names: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    // One copy of each kind's folder name for all its finds.
+    let mut folders: std::collections::HashMap<&'static str, std::sync::Arc<str>> = std::collections::HashMap::new();
     let mut incomplete = 0usize;
     let mut pos = 0u64;
     // Bytes up to here belong to a file already found: no headers inside.
@@ -474,7 +476,7 @@ pub fn search_free(vol: &(impl Volume + ?Sized), total: u64, used: Option<&super
                             items.push(Item {
                                 record: n as u64,
                                 name,
-                                folder: kind.folder.to_string(),
+                                folder: folders.entry(kind.folder).or_insert_with(|| kind.folder.into()).clone(),
                                 size: len,
                                 modified: taken.unwrap_or(0).clamp(0, u32::MAX as i64) as u32,
                                 deleted: true,

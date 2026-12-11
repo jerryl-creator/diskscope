@@ -12,8 +12,10 @@ use std::sync::Arc;
 const SIDE: u32 = 256;
 /// Pictures larger than this are not read for a thumbnail.
 const READ_MAX: u64 = 48 << 20;
-/// Thumbnails kept in memory before the cache starts over (~260 KiB each).
-const KEEP: usize = 1500;
+/// Pictures kept in (graphics) memory, ~260 KiB each: a few screens' worth
+/// of tiles. Past this, those not on screen are dropped and read again if
+/// scrolled back to. (Integrated graphics use normal RAM for them.)
+const KEEP: usize = 300;
 /// Thumbnails read per background task.
 const BATCH: usize = 8;
 
@@ -86,8 +88,10 @@ impl Thumbs {
         if todo.is_empty() {
             return;
         }
-        if self.cache.len() + todo.len() > KEEP {
-            self.cache.clear();
+        let pictures = self.cache.values().filter(|t| matches!(t, Thumb::Image(_))).count();
+        if pictures + todo.len() > KEEP {
+            let on_screen: std::collections::HashSet<usize> = want.iter().copied().collect();
+            self.cache.retain(|i, t| !matches!(t, Thumb::Image(_)) || on_screen.contains(i));
         }
         for &i in &todo {
             self.cache.insert(i, Thumb::Loading);

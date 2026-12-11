@@ -109,7 +109,7 @@ pub struct Item {
     pub record: u64,
     pub name: String,
     /// Folder path from the volume root, `/`-separated.
-    pub folder: String,
+    pub folder: std::sync::Arc<str>,
     pub size: u64,
     pub modified: u32,
     pub deleted: bool,
@@ -598,6 +598,9 @@ fn ntfs_bitmap(vol: &(impl Volume + ?Sized), b: &ntfs::Boot, recs: &[Rec]) -> Op
 
 fn build_items(b: &ntfs::Boot, recs: &[Rec], bitmap: Option<Vec<u8>>, note: Option<String>) -> Listing {
     let mut items = Vec::new();
+    // Folder paths by parent reference: worked out once per folder, and
+    // one copy shared by all its files.
+    let mut folders: std::collections::HashMap<u64, std::sync::Arc<str>> = std::collections::HashMap::new();
     for (recno, r) in recs.iter().enumerate() {
         let recno = recno as u64;
         if !r.used || r.is_dir || recno < 16 {
@@ -645,7 +648,7 @@ fn build_items(b: &ntfs::Boot, recs: &[Rec], bitmap: Option<Vec<u8>>, note: Opti
         items.push(Item {
             record: recno,
             name: name.clone(),
-            folder: folder_of(recs, r.parent),
+            folder: folders.entry(r.parent).or_insert_with(|| folder_of(recs, r.parent).into()).clone(),
             size,
             modified: r.modified,
             deleted: !r.in_use,
@@ -1170,13 +1173,13 @@ mod tests {
         let l = list(vol.as_slice(), |_, _| true).unwrap();
         let get = |n: &str| l.items.iter().find(|i| i.name == n).unwrap_or_else(|| panic!("{n} missing"));
         assert_eq!(get("report.txt").condition, Condition::Good);
-        assert_eq!(get("report.txt").folder, "Docs");
+        assert_eq!(&*get("report.txt").folder, "Docs");
         assert!(get("report.txt").deleted);
         assert_eq!(get("report.txt").size, 6000);
         assert_eq!(get("old.jpg").condition, Condition::Overwritten);
-        assert_eq!(get("pic.png").folder, "Trip", "deleted folders keep their name");
+        assert_eq!(&*get("pic.png").folder, "Trip", "deleted folders keep their name");
         assert!(!get("keep.txt").deleted);
-        assert_eq!(get("orphan.bin").folder, "(lost folder 30)");
+        assert_eq!(&*get("orphan.bin").folder, "(lost folder 30)");
         assert_eq!(get("sparse.dat").condition, Condition::Good);
         assert_eq!(get("half.mp4").condition, Condition::Partial(50));
         assert!(!l.items.iter().any(|i| i.name.starts_with('$')));

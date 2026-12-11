@@ -33,6 +33,8 @@ pub struct Node {
 impl Node {
     /// A file entry.
     pub fn file(name: String, size: u64, modified: u32) -> Node {
+        let mut name = name;
+        name.shrink_to_fit();
         Node {
             name,
             size,
@@ -47,8 +49,12 @@ impl Node {
 
     /// A folder from its children: totals, category sizes and newest
     /// modified time are summed up, children sorted largest first.
-    pub fn dir(name: String, mut children: Vec<Node>, partial: bool) -> Node {
+    pub fn dir(mut name: String, mut children: Vec<Node>, partial: bool) -> Node {
         children.sort_by_key(|c| std::cmp::Reverse(c.size));
+        // A big scan keeps every entry: no spare room left over from
+        // growing the list while the folder was read (up to half of it).
+        children.shrink_to_fit();
+        name.shrink_to_fit();
         let mut n = Node {
             name,
             size: 0,
