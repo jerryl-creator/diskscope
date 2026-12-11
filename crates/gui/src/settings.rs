@@ -29,6 +29,8 @@ pub struct Settings {
     pub zoom: Option<String>,
     /// Recover files: the last Save to folder.
     pub recover_dest: Option<String>,
+    /// "guide": open on "What would you like to do?"; "tools": the full app.
+    pub start: Option<String>,
 }
 
 /// The user's config folder, also when running as administrator.
@@ -57,6 +59,7 @@ impl Settings {
                     "accent" => s.accent = Some(v),
                     "zoom" => s.zoom = Some(v),
                     "recover_dest" if !v.is_empty() => s.recover_dest = Some(v),
+                    "start" => s.start = Some(v),
                     _ => {}
                 }
             }
@@ -99,6 +102,9 @@ impl Settings {
         }
         if let Some(p) = &self.recover_dest {
             out.push_str(&format!("recover_dest={}\n", p.replace('\n', "")));
+        }
+        if let Some(v) = &self.start {
+            out.push_str(&format!("start={v}\n"));
         }
         // Written as the user even when running as administrator.
         let _ = diskscope_core::userdirs::write(&dir.join("settings"), out.as_bytes());

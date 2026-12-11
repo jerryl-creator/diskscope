@@ -867,6 +867,25 @@ impl RecoveryUi {
         self.rec_carving = true;
     }
 
+    /// From the guided start: Recover files on `src`, its file list read
+    /// (or searched by content when it has no filesystem).
+    pub fn start_from(&mut self, src: recover::Source, disks: &[Disk]) {
+        self.page = Page::Files;
+        self.rec_picker_open = false;
+        let list = self.rec_sources.insert(all_sources(disks));
+        self.rec_sel = match list.iter().position(|s| *s == src) {
+            Some(i) => i,
+            None => {
+                list.push(src.clone());
+                list.len() - 1
+            }
+        };
+        if self.rec_list.is_some() || self.rec_job.is_some() {
+            return; // something is running: leave the choice on the page
+        }
+        if src.raw { self.start_carve(src) } else { self.start_list(src) }
+    }
+
     /// `--recover-image FILE`: Recover files on that image, its file list
     /// read (or searched by content when it has no filesystem).
     pub fn open_recover_image(&mut self, path: &Path, disks: &[Disk]) {
@@ -1479,7 +1498,7 @@ fn disk_combo(ui: &mut egui::Ui, id: &str, disks: &[Disk], sel: &mut usize) {
 }
 
 /// Volumes with a filesystem first, then whole disks for a content search.
-fn all_sources(disks: &[Disk]) -> Vec<recover::Source> {
+pub fn all_sources(disks: &[Disk]) -> Vec<recover::Source> {
     let mut v = recover::sources(disks);
     v.extend(recover::disk_sources(disks));
     v

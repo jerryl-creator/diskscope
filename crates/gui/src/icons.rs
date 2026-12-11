@@ -13,6 +13,7 @@ pub const FILE: &str = "\u{E230}";
 pub const HEARTBEAT: &str = "\u{E2AC}";
 pub const GRID_FOUR: &str = "\u{E296}";
 pub const SQUARES_FOUR: &str = "\u{E464}";
+pub const ARROW_LEFT: &str = "\u{E058}";
 pub const ARROW_UP: &str = "\u{E08E}";
 pub const ARROW_CLOCKWISE: &str = "\u{E036}";
 pub const MAGNIFYING_GLASS: &str = "\u{E30C}";

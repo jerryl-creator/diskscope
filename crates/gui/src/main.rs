@@ -6,6 +6,7 @@ mod checks;
 mod details;
 mod elevation;
 mod files_view;
+mod guide;
 mod history_view;
 mod icons;
 mod info;
@@ -55,7 +56,9 @@ fn main() {
         std::process::exit(diskscope_core::autocheck::main());
     }
     // diskscope-gui [PATH] [--tab usage|health|drive-info|storage-map|surface|partitions|
-    //                       tests|speed|verify|recovery|image|lost|files|report]
+    //                       tests|speed|verify|recovery|image|lost|files|report|
+    //                       start|start-recover|start-health|start-space]
+    // With no arguments it opens on the guided start (unless turned off).
     //               [--image FILE] [--renderer wgpu|glow]
     //               [--theme midnight|graphite|frost|paper]
     let mut root = None;
@@ -171,6 +174,7 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
             if let Some(z) = saved.zoom.as_deref().and_then(|z| z.parse::<f32>().ok()) {
                 cc.egui_ctx.set_zoom_factor(z.clamp(ZOOM_MIN, ZOOM_MAX));
             }
+            let plain = s.page.is_none() && s.root.is_none() && s.image.is_none() && s.recover_image.is_none();
             let mut app = App::new(s.root);
             app.zoom_seen = cc.egui_ctx.zoom_factor();
             app.theme_dark = saved.theme_dark.filter(|t| t.palette().dark).unwrap_or(theme::ThemeName::Aurora);
@@ -212,6 +216,8 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
                 app.settings.save();
             }
             app.tab = s.tab;
+            // A plain launch opens on the guided start, unless turned off.
+            app.guiding = plain && app.settings.start.as_deref() != Some("tools");
             if let Some(img) = s.image {
                 app.parts.set_image(img);
             }
@@ -233,6 +239,15 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
                 Some("files") => app.recovery.page = recovery::Page::Files,
                 Some("report") => app.recovery.page = recovery::Page::Report,
                 Some("appearance") => app.appearance_open = true,
+                Some("start") => app.guiding = true,
+                Some(g @ ("start-recover" | "start-health" | "start-space")) => {
+                    app.guiding = true;
+                    app.guide.goal = Some(match g {
+                        "start-recover" => guide::Goal::Recover,
+                        "start-health" => guide::Goal::Health,
+                        _ => guide::Goal::Space,
+                    });
+                }
                 _ => {}
             }
             if s.tab == Tab::Partitions && app.disk_sel == 0 {
@@ -313,6 +328,10 @@ struct Running {
 }
 
 struct App {
+    /// The guided start ("What would you like to do?"), shown full-window
+    /// while `guiding`.
+    guide: guide::Guide,
+    guiding: bool,
     tab: Tab,
     modal: Option<Modal>,
     toast: Option<(String, Instant)>,
@@ -418,6 +437,8 @@ impl App {
             disk_error: None,
             disk_sel: 0,
             health: HashMap::new(),
+            guide: Default::default(),
+            guiding: false,
             health_rx: None,
             health_pending: 0,
             surface: None,
@@ -699,6 +720,11 @@ impl eframe::App for App {
         }
 
         let p = pal(ui);
+        if self.guiding {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::new().fill(p.bg).inner_margin(egui::Margin::symmetric(28, 18)))
+                .show(ui, |ui| self.guided(ui));
+        } else {
         match self.sidebar {
             Sidebar::Rail => {
                 // The panel only reserves the 64 px; the rail itself is an
@@ -790,6 +816,7 @@ impl eframe::App for App {
             }
         });
 
+        } // not guiding
         self.modal(ui.ctx());
         self.appearance(ui.ctx());
         self.cleanup_dialog(ui.ctx());
@@ -969,10 +996,17 @@ impl App {
     /// Full sidebar with labels.
     fn nav_panel(&mut self, ui: &mut egui::Ui) {
         let p = pal(ui);
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(icons::HARD_DRIVES).size(22.0).color(p.accent));
-            ui.label(RichText::new("diskscope").size(19.0).strong().color(p.text));
-        });
+        // The name doubles as the way back to the guided start.
+        let logo = ui
+            .horizontal(|ui| {
+                ui.label(RichText::new(icons::HARD_DRIVES).size(22.0).color(p.accent));
+                ui.label(RichText::new("diskscope").size(19.0).strong().color(p.text));
+            })
+            .response;
+        let logo = ui.interact(logo.rect, egui::Id::unique("nav-logo"), Sense::click()).on_hover_text("Start screen: what would you like to do?");
+        if logo.clicked() {
+            self.guiding = true;
+        }
         ui.add_space(22.0);
         for (t, icon, label) in NAV {
             if nav_item(ui, self.tab == t, icon, label).clicked() {
@@ -986,6 +1020,37 @@ impl App {
                 self.appearance_open = true;
             }
         });
+    }
+
+    /// The guided start, full window; hands over to a page when a path ends.
+    fn guided(&mut self, ui: &mut egui::Ui) {
+        let sources = recovery::all_sources(&self.disks);
+        let mut at_start = self.settings.start.as_deref() != Some("tools");
+        let out = self.guide.show(ui, &self.disks, &sources, home_dir(), &mut at_start);
+        if at_start != (self.settings.start.as_deref() != Some("tools")) {
+            self.settings.start = Some(if at_start { "guide" } else { "tools" }.into());
+            self.settings.save();
+        }
+        let Some(out) = out else { return };
+        self.guiding = false;
+        match out {
+            guide::Out::AllTools => {}
+            guide::Out::Recover(src) => {
+                self.tab = Tab::Recovery;
+                self.recovery.start_from(src, &self.disks);
+            }
+            guide::Out::Health(i) => {
+                self.disk_sel = i;
+                self.health_page = HealthPage::Smart;
+                self.tab = Tab::Health;
+                self.load_health(false);
+            }
+            guide::Out::Space(path) => {
+                self.tab = Tab::Usage;
+                self.path_input = path.display().to_string();
+                self.scan_path(path);
+            }
+        }
     }
 
     /// Navigation as tabs along the top.
