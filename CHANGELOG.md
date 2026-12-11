@@ -6,6 +6,26 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Recover files has a friendlier layout: three steps (pick the drive, find
+  files, save them) shown at the top; the drive folds into one line with
+  Change once files are listed; **Quick** (read the file list) and **Deep**
+  (search by content) are two cards that say what each is for, with the
+  long explanation under "How does this work?".
+- Warnings and notes are tinted cards with a title (the SSD warning can be
+  dismissed with Got it); each file carries a Good / Damaged / Erased /
+  Overwritten pill in the list and the grid, and the content check sums up
+  in the same pills.
+- Grid tiles show their tick box on hover (or when ticked) and an accent
+  outline when ticked; "Include existing files", "Hide unrecoverable" and
+  the select buttons moved into Options.
+- The save bar says "different drive" once Save to is usable, and a
+  finished recovery shows a card with Open folder and Recover more.
+
+### Fixed
+- The tick mark in ticked grid tiles showed as "{E182}" (a broken icon
+  code).
+
 ## [0.5.0] - 2026-12-11
 
 ### Added
