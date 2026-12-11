@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-11
+
 ### Added
 - Recover files (GUI): a **photo grid** with thumbnails, read in the
   background for the tiles on screen; erased photos show as such. Picking
@@ -29,8 +31,8 @@ follow [Semantic Versioning](https://semver.org/).
   scanned a block at a time. Same files found, same sizes.
 - NTFS (Recover files' Read file list, and Disk usage on Windows): the MFT
   is read with four reads in flight and parsed while the next ones load.
-  On a BitLocker system drive the self-test showed 4.0 s of 5.9 s spent
-  reading 906 MB of MFT at 228 MB/s, under the disk's 440 MB/s.
+  A BitLocker system drive with 589,000 files lists in 4.6 s instead of
+  5.9 s.
 - Recover files: the list is rebuilt in one pass (half the time on large
   volumes), and the content-check totals no longer scan every file each
   frame.
@@ -177,7 +179,8 @@ First release (withdrawn; use 0.1.1).
 - TUI: the same tabs, keyboard-driven, with five colour themes.
 - Fuzz tests for every parser that reads from a disk.
 
-[Unreleased]: https://github.com/jerryl-creator/diskscope/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/jerryl-creator/diskscope/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/jerryl-creator/diskscope/releases/tag/v0.5.0
 [0.4.1]: https://github.com/jerryl-creator/diskscope/releases/tag/v0.4.1
 [0.4.0]: https://github.com/jerryl-creator/diskscope/releases/tag/v0.4.0
 [0.3.0]: https://github.com/jerryl-creator/diskscope/releases/tag/v0.3.0
