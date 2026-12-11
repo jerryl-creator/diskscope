@@ -41,6 +41,11 @@ follow [Semantic Versioning](https://semver.org/).
 - Self-test: the NTFS file list line says where the time went (MFT read
   and its speed, records parsed, volume bitmap, list built).
 
+### Fixed
+- Drive health and the self-test in a virtual machine (VirtualBox, VMware,
+  QEMU, Hyper-V): a virtual disk is reported as having no SMART data
+  instead of a failure ("I/O device error").
+
 ## [0.4.1] - 2026-12-08
 
 ### Fixed

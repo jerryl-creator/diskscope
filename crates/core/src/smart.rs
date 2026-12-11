@@ -91,15 +91,26 @@ pub fn read(disk: &Disk) -> io::Result<Health> {
 pub fn unsupported(disk: &Disk, e: io::Error) -> io::Error {
     let not_supported = matches!(e.raw_os_error(), Some(50 | 1 | 25)) // ERROR_NOT_SUPPORTED, ERROR_INVALID_FUNCTION / ENOTTY
         || e.kind() == io::ErrorKind::Unsupported;
-    if e.kind() == io::ErrorKind::PermissionDenied || !(disk.bus == Bus::Usb || not_supported) {
+    let virt = disk.bus == Bus::Virtual || is_virtual(&disk.model);
+    if e.kind() == io::ErrorKind::PermissionDenied || !(disk.bus == Bus::Usb || virt || not_supported) {
         return e;
     }
-    let what = if disk.bus == Bus::Usb {
+    let what = if virt {
+        // VirtualBox answers with "I/O device error" (1117), others vary.
+        "This is a virtual disk: it has no SMART data. That is normal in a virtual machine."
+    } else if disk.bus == Bus::Usb {
         "This USB drive does not pass SMART data through: most flash drives and many USB enclosures don't. That is normal, not a fault."
     } else {
         "This drive or its controller does not answer SMART queries."
     };
     io::Error::new(io::ErrorKind::Unsupported, format!("{what} ({e})"))
+}
+
+/// Disks emulated by a virtual machine (VirtualBox, VMware, QEMU/KVM,
+/// Hyper-V, Parallels, Xen), told by the model string they report.
+pub fn is_virtual(model: &str) -> bool {
+    let m = model.to_ascii_lowercase();
+    ["vbox", "vmware", "qemu", "virtual disk", "virtual hd", "virtio", "msft virtual", "parallels", "xen "].iter().any(|v| m.contains(v))
 }
 
 /// Raw NVMe Identify data (4096 bytes): `cns` 1 = controller, 0 = namespace.
@@ -646,6 +657,40 @@ mod imp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn disk(model: &str, bus: Bus) -> Disk {
+        Disk {
+            name: "PhysicalDrive0".into(),
+            path: String::new(),
+            model: model.into(),
+            serial: None,
+            bus,
+            size: 80 << 30,
+            logical_sector: 512,
+            physical_sector: 512,
+            rotational: None,
+            removable: false,
+            is_system: true,
+            partitions: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn virtual_disks_have_no_smart_rather_than_a_fault() {
+        for m in ["VBOX HARDDISK", "VMware Virtual NVMe Disk", "QEMU HARDDISK", "Msft Virtual Disk", "Virtual HD"] {
+            assert!(is_virtual(m), "{m}");
+            let e = unsupported(&disk(m, Bus::Sata), io::Error::from_raw_os_error(1117));
+            assert_eq!(e.kind(), io::ErrorKind::Unsupported, "{m}");
+            assert!(e.to_string().starts_with("This is a virtual disk"), "{e}");
+        }
+        // A real SATA drive with an I/O error is a fault worth showing.
+        let real = disk("KINGSTON SM2280S3G2240G", Bus::Sata);
+        assert!(!is_virtual(&real.model));
+        assert_ne!(unsupported(&real, io::Error::from_raw_os_error(1117)).kind(), io::ErrorKind::Unsupported);
+        // Access denied stays access denied, so the app can ask for admin.
+        let denied = io::Error::from(io::ErrorKind::PermissionDenied);
+        assert_eq!(unsupported(&disk("VBOX HARDDISK", Bus::Sata), denied).kind(), io::ErrorKind::PermissionDenied);
+    }
 
     #[test]
     fn nvme_healthy_and_failing() {
