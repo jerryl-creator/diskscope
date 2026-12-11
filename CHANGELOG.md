@@ -6,6 +6,23 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Clone** (Recovery → Clone, or "Move to a new drive" on the start
+  screen): copies a whole drive, or an Image disk file, onto another drive.
+  Partitions keep their place; NTFS, FAT, exFAT and ext2/3/4 partitions copy
+  only their used space, others are copied whole. The partition table is
+  written fresh for the new drive's size, and the last partition can grow
+  into the extra room (not a recovery or EFI partition).
+- Clone is careful about errors: unreadable sectors are retried
+  (ddrescue-style), then written as zeros and listed by partition; a write
+  error or an unplugged drive stops it with a clear message; everything
+  written is read back from the new drive and compared, which also catches
+  fake-capacity drives. The new drive's partition table is cleared first and
+  written last, so a stopped or failed copy never looks usable.
+- Clone checks first: not the running system, not onto itself, same sector
+  size, enough room, the new drive not mounted or failing, and the new drive's
+  name typed to confirm. Windows locks the new drive's volumes and stays
+  awake during the copy.
 ### Changed
 - Recover files has a friendlier layout: three steps (pick the drive, find
   files, save them) shown at the top; the drive folds into one line with

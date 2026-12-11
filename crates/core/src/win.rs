@@ -191,3 +191,22 @@ pub fn message_box(title: &str, body: &str) {
         MessageBoxW(null_mut(), b.as_ptr(), t.as_ptr(), MB_OK | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND);
     }
 }
+
+/// Locks and dismounts the volumes `mounts` ("D:\\" or "D:") so their
+/// disk can be written raw. The locks hold until the handles are dropped.
+pub fn lock_volumes(mounts: &[String]) -> io::Result<Vec<Handle>> {
+    const FSCTL_LOCK_VOLUME: u32 = 0x0009_0018;
+    const FSCTL_DISMOUNT_VOLUME: u32 = 0x0009_0020;
+    let mut out = Vec::new();
+    for m in mounts {
+        let v = m.trim_end_matches('\\');
+        if v.len() != 2 || !v.ends_with(':') {
+            continue; // folder mount points: the disk-level wipe drops them
+        }
+        let h = Handle::open_rw(&format!(r"\\.\{v}"))?;
+        h.ioctl(FSCTL_LOCK_VOLUME, &[], 0).map_err(|e| io::Error::other(format!("{v} is in use and could not be locked ({e})")))?;
+        h.ioctl(FSCTL_DISMOUNT_VOLUME, &[], 0).map_err(|e| io::Error::other(format!("{v} could not be dismounted ({e})")))?;
+        out.push(h);
+    }
+    Ok(out)
+}

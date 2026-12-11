@@ -32,6 +32,8 @@ pub enum Out {
     Health(usize),
     /// Scan this folder in Usage.
     Space(PathBuf),
+    /// Recovery → Clone.
+    Clone,
     /// Leave for the full app.
     AllTools,
 }
@@ -84,7 +86,7 @@ impl Guide {
                 });
             });
         });
-        if matches!(out, Some(Out::Recover(_) | Out::Health(_) | Out::Space(_))) {
+        if matches!(out, Some(Out::Recover(_) | Out::Health(_) | Out::Space(_) | Out::Clone)) {
             self.goal = None; // the next visit starts at the beginning
         }
         out
@@ -104,7 +106,10 @@ impl Guide {
             }
             ui.add_space(10.0);
         }
-        ui.add_space(6.0);
+        if option(ui, icons::COPY, YELLOW, "Move to a new drive", "Copy a whole drive onto another one, e.g. before the old one fails.", None).clicked() {
+            return Some(Out::Clone);
+        }
+        ui.add_space(16.0);
         ui.vertical_centered(|ui| {
             ui.checkbox(show_at_start, RichText::new("Show this screen when diskscope opens").color(p.weak));
         });
@@ -178,7 +183,7 @@ fn space(ui: &mut egui::Ui, disks: &[Disk], home: PathBuf) -> Option<Out> {
 }
 
 /// The screen's question, large and centred, with one line under it.
-fn question(ui: &mut egui::Ui, q: &str, sub: &str) {
+pub(crate) fn question(ui: &mut egui::Ui, q: &str, sub: &str) {
     let p = pal(ui);
     ui.vertical_centered(|ui| {
         ui.label(RichText::new(q).size(26.0).strong().color(p.text));
@@ -190,7 +195,7 @@ fn question(ui: &mut egui::Ui, q: &str, sub: &str) {
 
 /// A big button card: tinted icon square, title, one line, a caret; it
 /// lifts a little under the mouse.
-fn option(ui: &mut egui::Ui, icon: &str, color: Color32, title: &str, desc: &str, warn: Option<&str>) -> egui::Response {
+pub(crate) fn option(ui: &mut egui::Ui, icon: &str, color: Color32, title: &str, desc: &str, warn: Option<&str>) -> egui::Response {
     let p = pal(ui);
     let id = ui.next_auto_id();
     let hovered = ui.ctx().read_response(id).is_some_and(|r| r.hovered());
@@ -231,7 +236,7 @@ fn option(ui: &mut egui::Ui, icon: &str, color: Color32, title: &str, desc: &str
 }
 
 /// Progress dots, the current one drawn as a short bar.
-fn dots(ui: &mut egui::Ui, current: usize, n: usize) {
+pub(crate) fn dots(ui: &mut egui::Ui, current: usize, n: usize) {
     let p = pal(ui);
     let w = n as f32 * 14.0 + 12.0;
     ui.vertical_centered(|ui| {

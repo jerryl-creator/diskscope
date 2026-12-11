@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod checks;
+mod clone_view;
 mod details;
 mod elevation;
 mod files_view;
@@ -56,7 +57,7 @@ fn main() {
         std::process::exit(diskscope_core::autocheck::main());
     }
     // diskscope-gui [PATH] [--tab usage|health|drive-info|storage-map|surface|partitions|
-    //                       tests|speed|verify|recovery|image|lost|files|report|
+    //                       tests|speed|verify|recovery|image|lost|files|clone|report|
     //                       start|start-recover|start-health|start-space]
     // With no arguments it opens on the guided start (unless turned off).
     //               [--image FILE] [--renderer wgpu|glow]
@@ -84,7 +85,7 @@ fn main() {
             tab = Some(match v.as_deref() {
                 Some("drive-info" | "storage-map" | "history") => Tab::Health,
                 Some("speed" | "verify" | "tests") => Tab::Surface,
-                Some("image" | "lost" | "files" | "report" | "assistant") => Tab::Recovery,
+                Some("image" | "lost" | "files" | "clone" | "report" | "assistant") => Tab::Recovery,
                 Some("usage") => Tab::Usage,
                 Some("health") => Tab::Health,
                 Some("surface") => Tab::Surface,
@@ -237,6 +238,7 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
                 Some("image") => app.recovery.page = recovery::Page::Image,
                 Some("lost") => app.recovery.page = recovery::Page::Lost,
                 Some("files") => app.recovery.page = recovery::Page::Files,
+                Some("clone") => app.recovery.page = recovery::Page::Clone,
                 Some("report") => app.recovery.page = recovery::Page::Report,
                 Some("appearance") => app.appearance_open = true,
                 Some("start") => app.guiding = true,
@@ -1044,6 +1046,10 @@ impl App {
                 self.health_page = HealthPage::Smart;
                 self.tab = Tab::Health;
                 self.load_health(false);
+            }
+            guide::Out::Clone => {
+                self.tab = Tab::Recovery;
+                self.recovery.page = recovery::Page::Clone;
             }
             guide::Out::Space(path) => {
                 self.tab = Tab::Usage;

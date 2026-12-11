@@ -23,6 +23,12 @@ pub struct Window {
 }
 
 impl Window {
+    /// From regions read some other way (the clone reads them back from
+    /// its destination).
+    pub fn from_regions(total: u64, regions: Vec<(u64, Vec<u8>)>) -> Window {
+        Window { total, regions, pos: 0 }
+    }
+
     fn layout(total: u64) -> Vec<(u64, u64)> {
         if total <= 2 * MIB {
             vec![(0, total)]
@@ -478,7 +484,7 @@ pub fn read_backup(file: &Path) -> io::Result<Backup> {
 
 // ------------------------------------------------------------------ apply
 
-fn open_rw(path: &str) -> io::Result<File> {
+pub(crate) fn open_rw(path: &str) -> io::Result<File> {
     let mut o = OpenOptions::new();
     o.read(true).write(true);
     #[cfg(target_os = "linux")]
@@ -505,7 +511,7 @@ fn reload(f: &File, target: &Target) -> Option<Result<(), String>> {
     Some(reload_disk(f))
 }
 
-fn reload_disk(f: &File) -> Result<(), String> {
+pub(crate) fn reload_disk(f: &File) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     {
         use std::os::fd::AsRawFd;

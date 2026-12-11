@@ -34,6 +34,7 @@ pub enum Page {
     Image,
     Lost,
     Files,
+    Clone,
     Report,
 }
 
@@ -45,6 +46,7 @@ pub enum Out {
 
 pub struct RecoveryUi {
     pub page: Page,
+    pub clone: crate::clone_view::CloneUi,
     situation: Option<Situation>,
 
     img_src: usize,
@@ -120,6 +122,7 @@ impl Default for RecoveryUi {
     fn default() -> Self {
         RecoveryUi {
             page: Page::Assistant,
+            clone: Default::default(),
             situation: None,
             img_src: 0,
             img_dest: String::new(),
@@ -222,6 +225,7 @@ impl RecoveryUi {
             || self.thumbs.busy()
             || self.rec_check.as_ref().is_some_and(|c| !c.task.is_finished())
             || self.rep_job.is_some()
+            || self.clone.busy()
     }
 
     pub fn stop_all(&self) {
@@ -241,6 +245,7 @@ impl RecoveryUi {
             c.task.stop();
         }
         self.thumbs.stop();
+        self.clone.stop();
     }
 
     /// Opens the lost-partition scan for the selected disk.
@@ -321,6 +326,7 @@ impl RecoveryUi {
                 (Page::Image, icons::COPY, "Image disk"),
                 (Page::Lost, icons::MAGNIFYING_GLASS, "Lost partitions"),
                 (Page::Files, icons::ARROW_U_UP_LEFT, "Recover files"),
+                (Page::Clone, icons::COPY, "Clone"),
                 (Page::Report, icons::CLIPBOARD_TEXT, "Report"),
             ],
         );
@@ -347,6 +353,10 @@ impl RecoveryUi {
                 }
                 Page::Lost => self.lost_page(ui, disks, disk_sel),
                 Page::Files => self.files_page(ui, disks),
+                Page::Clone => {
+                    self.clone.show(ui, disks, health);
+                    None
+                }
                 Page::Report => {
                     self.report_page(ui, disks, health, extras);
                     None

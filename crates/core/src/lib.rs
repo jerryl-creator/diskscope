@@ -10,6 +10,7 @@
 //! * [`identity`] – firmware, TRIM, link speed, namespaces, endurance
 //! * [`layout`]   – storage map: partitions, filesystems, alignment, stacks
 //! * [`imaging`]  – ddrescue-style disk imaging with a resumable map
+//! * [`cloning`]  – copy a whole drive onto another (used space, verified)
 //! * [`lost`]     – find partitions missing from the table
 //! * [`recover`]  – NTFS file recovery (deleted and existing files)
 //! * [`report`]   – HTML diagnostics report
@@ -19,6 +20,7 @@ pub mod assistant;
 pub mod autocheck;
 pub mod bench;
 pub mod category;
+pub mod cloning;
 pub mod cleanup;
 pub mod drives;
 pub mod elevate;
@@ -49,6 +51,26 @@ pub mod verify;
 
 #[cfg(windows)]
 mod win;
+
+/// Keeps the computer from going to sleep while the guard lives (a long
+/// copy). Windows only; elsewhere a no-op.
+pub fn keep_awake() -> impl Drop {
+    struct Awake;
+    impl Drop for Awake {
+        fn drop(&mut self) {
+            #[cfg(windows)]
+            unsafe {
+                windows_sys::Win32::System::Power::SetThreadExecutionState(windows_sys::Win32::System::Power::ES_CONTINUOUS);
+            }
+        }
+    }
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::System::Power::{ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState};
+        SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
+    }
+    Awake
+}
 
 /// True when running as root (Unix) or as Administrator (Windows).
 pub fn is_elevated() -> Option<bool> {

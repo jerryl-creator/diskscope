@@ -46,7 +46,7 @@ pub fn blockers(target: &Target) -> Vec<String> {
 
 /// Partitions claimed by device-mapper / md (LVM, LUKS, RAID).
 #[cfg(target_os = "linux")]
-fn in_use(d: &drives::Disk) -> Vec<String> {
+pub(crate) fn in_use(d: &drives::Disk) -> Vec<String> {
     let mut out = Vec::new();
     let mut check = |name: &str, label: &str| {
         let dir = format!("/sys/class/block/{name}/holders");
@@ -71,6 +71,6 @@ fn in_use(d: &drives::Disk) -> Vec<String> {
 }
 
 #[cfg(not(target_os = "linux"))]
-fn in_use(_: &drives::Disk) -> Vec<String> {
+pub(crate) fn in_use(_: &drives::Disk) -> Vec<String> {
     Vec::new()
 }

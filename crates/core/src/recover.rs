@@ -333,6 +333,53 @@ impl Used {
         }
         true
     }
+    /// Merged byte ranges in use within `[0, len)`. Everything before the
+    /// map and past its end counts as used (cloning must never skip
+    /// something it cannot account for).
+    pub fn ranges(&self, len: u64) -> Vec<(u64, u64)> {
+        let mut out: Vec<(u64, u64)> = Vec::new();
+        let mut push = |a: u64, b: u64| {
+            let (a, b) = (a.min(len), b.min(len));
+            if a >= b {
+                return;
+            }
+            match out.last_mut() {
+                Some(l) if l.0 + l.1 >= a => l.1 = l.1.max(b - l.0),
+                _ => out.push((a, b - a)),
+            }
+        };
+        push(0, self.start);
+        let c = self.cluster.max(1);
+        let mut run: Option<u64> = None; // first used cluster of the current run
+        let clusters = self.bits.len() as u64 * 8;
+        let mut i = 0u64;
+        while i < clusters {
+            let byte = self.bits[(i / 8) as usize];
+            if i.is_multiple_of(8) && (byte == 0 || byte == 0xFF) {
+                // Whole byte at once.
+                if byte == 0xFF {
+                    run.get_or_insert(i);
+                } else if let Some(r) = run.take() {
+                    push(self.start + r * c, self.start + i * c);
+                }
+                i += 8;
+                continue;
+            }
+            if byte & (1 << (i % 8)) != 0 {
+                run.get_or_insert(i);
+            } else if let Some(r) = run.take() {
+                push(self.start + r * c, self.start + i * c);
+            }
+            i += 1;
+        }
+        let end = self.start + clusters * c;
+        match run {
+            Some(r) => push(self.start + r * c, len.max(end)),
+            None => push(end, len),
+        }
+        out
+    }
+
     /// Bytes in use, for the summary.
     pub fn used_bytes(&self) -> u64 {
         self.start + self.bits.iter().map(|b| b.count_ones() as u64).sum::<u64>() * self.cluster
