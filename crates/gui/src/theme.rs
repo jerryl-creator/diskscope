@@ -478,8 +478,9 @@ pub fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let p = pal(ui);
     egui::Frame::new()
         .fill(p.card)
-        .stroke(Stroke::new(1.0, p.border))
-        .corner_radius(14)
+        .stroke(Stroke::new(1.0, p.border.gamma_multiply(0.6)))
+        .corner_radius(16)
+        .shadow(shadow(&p))
         .inner_margin(if compact() { 12 } else { 18 })
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -637,4 +638,93 @@ pub fn plan(ui: &mut egui::Ui, text: &str) {
         ui.add_space(6.0);
         note(ui, YELLOW, crate::icons::WARNING, "Before you start", &warn.join("\n"));
     }
+}
+
+/// The soft drop shadow under cards and the floating sidebar.
+pub fn shadow(p: &Palette) -> egui::Shadow {
+    egui::Shadow { offset: [0, 4], blur: 18, spread: 0, color: Color32::from_black_alpha(if p.dark { 90 } else { 20 }) }
+}
+
+/// Text in a status colour, darkened on light themes so it stays readable.
+pub fn ink(p: &Palette, color: Color32) -> Color32 {
+    if p.dark { color } else { color.lerp_to_gamma(Color32::BLACK, 0.35) }
+}
+
+/// The big answer at the top of a page: a ring (`fraction` filled) or an
+/// icon tile, a large title and one sentence, on a tint of `color`.
+/// `compact` is a slimmer version for pages that need the height.
+pub fn hero(ui: &mut egui::Ui, color: Color32, fraction: Option<f32>, icon: &str, title: &str, line: &str, compact: bool) {
+    let p = pal(ui);
+    let ink = ink(&p, color);
+    let side = if compact { 44.0 } else { 84.0 };
+    egui::Frame::new()
+        .fill(p.card.lerp_to_gamma(color, if p.dark { 0.16 } else { 0.12 }))
+        .stroke(Stroke::new(1.0, color.gamma_multiply(0.25)))
+        .corner_radius(16)
+        .shadow(shadow(&p))
+        .inner_margin(if compact { Margin::symmetric(14, 10) } else { Margin::same(18) })
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(vec2(side, side), Sense::hover());
+                let painter = ui.painter();
+                match fraction {
+                    Some(f) => {
+                        let w = if compact { 5.0 } else { 9.0 };
+                        let rad = side / 2.0 - w / 2.0 - 1.0;
+                        painter.circle_stroke(r.center(), rad, Stroke::new(w, color.gamma_multiply(0.22)));
+                        let f = f.clamp(0.0, 1.0);
+                        if f > 0.0 {
+                            let n = (f * 90.0).ceil().max(2.0) as usize;
+                            let pts: Vec<egui::Pos2> = (0..=n)
+                                .map(|k| {
+                                    let a = -std::f32::consts::FRAC_PI_2 + std::f32::consts::TAU * f * k as f32 / n as f32;
+                                    r.center() + vec2(a.cos(), a.sin()) * rad
+                                })
+                                .collect();
+                            painter.add(egui::Shape::line(pts, Stroke::new(w, color)));
+                        }
+                    }
+                    None => {
+                        painter.rect_filled(r, if compact { 12.0 } else { 20.0 }, color.gamma_multiply(0.2));
+                    }
+                }
+                painter.text(r.center(), egui::Align2::CENTER_CENTER, icon, FontId::proportional(if compact { 22.0 } else { 30.0 }), ink);
+                ui.add_space(if compact { 6.0 } else { 12.0 });
+                ui.vertical(|ui| {
+                    if !compact {
+                        ui.add_space(14.0);
+                    }
+                    ui.label(RichText::new(title).size(if compact { 19.0 } else { 26.0 }).strong().color(ink));
+                    if !line.is_empty() {
+                        ui.label(RichText::new(line).color(p.text));
+                    }
+                });
+            });
+        });
+}
+
+/// A row of small cards with an icon, a label and a big value.
+pub fn stat_tiles(ui: &mut egui::Ui, items: &[(&str, &str, String)]) {
+    if items.is_empty() {
+        return;
+    }
+    let p = pal(ui);
+    ui.columns(items.len(), |cols| {
+        for (ui, (icon, label, value)) in cols.iter_mut().zip(items) {
+            egui::Frame::new()
+                .fill(p.card)
+                .stroke(Stroke::new(1.0, p.border.gamma_multiply(0.6)))
+                .corner_radius(14)
+                .shadow(shadow(&p))
+                .inner_margin(Margin::symmetric(14, 12))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                        ui.label(RichText::new(format!("{icon}  {label}")).small().color(p.weak));
+                        ui.label(RichText::new(value).size(20.0).strong().color(p.text));
+                    });
+                });
+        }
+    });
 }

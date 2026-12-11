@@ -713,11 +713,24 @@ impl eframe::App for App {
                 self.nav_rail(ui.ctx(), rect);
             }
             Sidebar::Full => {
+                // A floating rounded panel over the page colour, with a
+                // soft shadow: the "layered" look.
                 egui::Panel::left("nav")
                     .resizable(false)
-                    .exact_size(200.0)
-                    .frame(egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(14, 18)))
-                    .show(ui, |ui| self.nav_panel(ui));
+                    .exact_size(216.0)
+                    .frame(egui::Frame::new().fill(p.bg).inner_margin(egui::Margin { left: 12, right: 0, top: 12, bottom: 12 }))
+                    .show(ui, |ui| {
+                        egui::Frame::new()
+                            .fill(if p.dark { p.sidebar } else { p.card })
+                            .stroke(egui::Stroke::new(1.0, p.border.gamma_multiply(0.6)))
+                            .corner_radius(18)
+                            .shadow(theme::shadow(&p))
+                            .inner_margin(egui::Margin::symmetric(12, 16))
+                            .show(ui, |ui| {
+                                ui.set_min_size(ui.available_size());
+                                self.nav_panel(ui);
+                            });
+                    });
             }
             Sidebar::Top => {
                 egui::Panel::top("nav")
@@ -1489,6 +1502,17 @@ impl App {
         }
         self.cleanup_banner(ui);
         let Some(node) = self.current() else { return };
+        // The big answer, slim so the treemap keeps its room.
+        {
+            let sizes = node.category_sizes();
+            let top = diskscope_core::category::Category::ALL.into_iter().filter(|c| sizes[c.index()] > 0).max_by_key(|c| sizes[c.index()]);
+            let line = match top {
+                Some(c) => format!("{} files · {} take the most: {}", thousands(node.files), c.label(), human(sizes[c.index()])),
+                None => format!("{} files", thousands(node.files)),
+            };
+            theme::hero(ui, pal(ui).accent, None, icons::CHART_PIE_SLICE, &human(node.size), &line, true);
+            ui.add_space(8.0);
+        }
 
         // Breadcrumb.
         let mut jump = None;
@@ -1505,7 +1529,6 @@ impl App {
                     jump = Some(depth + 1);
                 }
             }
-            ui.label(RichText::new(format!("   {} · {} files", human(node.size), node.files)).weak());
             if self.scan_fast {
                 theme::pill(ui, &format!("{} fast NTFS scan", icons::LIGHTNING), GREEN);
             } else if let Some(n) = &self.scan_note {
@@ -1735,8 +1758,7 @@ impl App {
     fn overview(&mut self, ui: &mut egui::Ui) {
         let p = pal(ui);
         let total: u64 = self.disks.iter().map(|d| d.size).sum();
-        let free: u64 = self.disks.iter().flat_map(|d| &d.partitions).filter_map(|x| x.fs_free).sum();
-        let subtitle = format!("{} drive(s) · {} total · {} free on mounted volumes", self.disks.len(), human(total), human(free));
+        let subtitle = format!("{} drive(s) · {} total", self.disks.len(), human(total));
         ui.horizontal(|ui| {
             ui.label(RichText::new(icons::HOUSE).size(24.0).color(p.accent));
             ui.heading(RichText::new("Overview").strong());
@@ -1749,6 +1771,41 @@ impl App {
         });
         ui.label(RichText::new(subtitle).color(p.weak));
         ui.add_space(12.0);
+        // The big answer: are the drives fine, and how full are they?
+        if !self.disks.is_empty() {
+            let (mut bad, mut warn, mut known) = (0, 0, 0);
+            for d in &self.disks {
+                if let Some(Ok(h)) = self.health.get(&d.name) {
+                    known += 1;
+                    match h.status {
+                        smart::Status::Failing => bad += 1,
+                        smart::Status::Warning => warn += 1,
+                        smart::Status::Good => {}
+                    }
+                }
+            }
+            let n = self.disks.len();
+            let (color, icon, title) = if bad > 0 {
+                (RED, icons::X_CIRCLE, format!("{bad} drive{} failing", if bad == 1 { "" } else { "s" }))
+            } else if warn > 0 {
+                (YELLOW, icons::WARNING, format!("{warn} drive{} need{} attention", if warn == 1 { "" } else { "s" }, if warn == 1 { "s" } else { "" }))
+            } else if known == n {
+                (p.accent, icons::HARD_DRIVES, if n == 1 { "Your drive is OK".to_string() } else { format!("{n} drives OK") })
+            } else {
+                // Health unknown (needs admin, or not read yet): don't claim "OK".
+                (p.accent, icons::HARD_DRIVES, if n == 1 { "1 drive".to_string() } else { format!("{n} drives") })
+            };
+            let mounted = self.disks.iter().flat_map(|d| &d.partitions).filter_map(|x| Some((x.fs_total?, x.fs_free?)));
+            let (vt, vf) = mounted.fold((0u64, 0u64), |a, (t, f)| (a.0 + t, a.1 + f));
+            let (frac, line) = if vt > 0 {
+                (Some(1.0 - vf as f32 / vt as f32), format!("{} free of {} on mounted volumes.", human(vf), human(vt)))
+            } else {
+                (None, format!("{} in all.", human(total)))
+            };
+            let line = if known < n && bad == 0 && warn == 0 { format!("{line} Health not read for {}.", if known == 0 { "any drive".to_string() } else { format!("{} of them", n - known) }) } else { line };
+            theme::hero(ui, color, frac, icon, &title, &line, false);
+            ui.add_space(14.0);
+        }
         if let Some(e) = &self.disk_error {
             ui.colored_label(RED, e);
         }
@@ -1976,19 +2033,32 @@ impl App {
                     smart::Status::Warning => (YELLOW, icons::WARNING),
                     smart::Status::Failing => (RED, icons::X_CIRCLE),
                 };
+                // The big answer first, then a few numbers, then details.
+                let life = h.life_used.map(|u| 100u32.saturating_sub(u));
+                let mut line = if h.notes.is_empty() { "No problems reported.".to_string() } else { h.notes.join(" ") };
+                if let Some(l) = life {
+                    line.push_str(&format!(" {l}% life left."));
+                }
+                theme::hero(ui, color, life.map(|l| l as f32 / 100.0), icon, h.status.label(), &line, false);
+                let mut tiles = Vec::new();
+                if let Some(t) = h.temperature_c {
+                    tiles.push((icons::THERMOMETER, "Temperature", format!("{t} °C")));
+                }
+                if let Some(hours) = h.power_on_hours {
+                    tiles.push((icons::CLOCK, "Powered on", format!("{} h", thousands(hours))));
+                }
+                if let Some(w) = h.written {
+                    tiles.push((icons::PENCIL_SIMPLE, "Written", human(w)));
+                }
+                if let Some(sp) = h.spare {
+                    tiles.push((icons::LIFEBUOY, "Spare", format!("{sp}%")));
+                }
+                if !tiles.is_empty() {
+                    ui.add_space(12.0);
+                    theme::stat_tiles(ui, &tiles);
+                }
+                ui.add_space(12.0);
                 card(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new(icon).size(40.0).color(color));
-                        ui.vertical(|ui| {
-                            ui.label(RichText::new(h.status.label()).size(24.0).strong().color(color));
-                            if h.notes.is_empty() {
-                                ui.label(RichText::new("No problems reported.").color(p.weak));
-                            }
-                            for n in &h.notes {
-                                ui.label(RichText::new(n).color(color));
-                            }
-                        });
-                    });
                     // Trends from the saved readings: a flat "Good" can hide
                     // a counter that started rising.
                     let (_, alerts) = self.history.data(d);
@@ -2006,7 +2076,9 @@ impl App {
                     }
                     ui.add_space(10.0);
                     egui::Grid::new("facts").num_columns(4).spacing([28.0, 8.0]).show(ui, |ui| {
-                        for (k, (key, v)) in h.facts.iter().enumerate() {
+                        // Temperature and hours are already in the tiles above.
+                        let shown = |k: &str| (k == "Temperature" && h.temperature_c.is_some()) || (k == "Power-on hours" && h.power_on_hours.is_some());
+                        for (k, (key, v)) in h.facts.iter().filter(|(k, _)| !shown(k)).enumerate() {
                             ui.label(RichText::new(*key).color(p.weak));
                             ui.label(RichText::new(v).strong().color(p.text));
                             if k % 2 == 1 {
@@ -2492,3 +2564,15 @@ fn window_size() -> [f32; 2] {
         .unwrap_or([1120.0, 720.0])
 }
 
+/// 6025 → "6,025".
+fn thousands(n: u64) -> String {
+    let d = n.to_string();
+    let mut out = String::new();
+    for (i, c) in d.chars().enumerate() {
+        if i > 0 && (d.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}

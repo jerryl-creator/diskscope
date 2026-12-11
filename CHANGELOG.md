@@ -32,6 +32,13 @@ follow [Semantic Versioning](https://semver.org/).
   Surface scan, Speed).
 - The Recovery assistant's "What happened?" cards have an icon each and an
   arrow.
+- A layered look: the sidebar floats as a rounded panel and cards have a
+  soft shadow.
+- Pages lead with one big answer: Health shows the status in a ring with
+  life left, then tiles for temperature, hours, data written and spare;
+  Overview says whether the drives are OK and how much space is free;
+  Usage shows the folder's size and what kind of file takes the most;
+  Recover files shows how many files look intact once checked.
 - Dry-run plans (imaging, speed test, fill and verify, cleanup) show their
   steps in a quiet box, with blocking problems and cautions as cards.
 

@@ -1089,6 +1089,23 @@ impl RecoveryUi {
             self.rec_view_key = Some(key);
         }
         ui.add_space(12.0);
+        // The big answer, once the content check has something to say.
+        if let Some(c) = &self.rec_check {
+            let (done, good, gone) = c.tally();
+            if c.planned > 0 && done > 0 {
+                let (color, icon) = if good > 0 { (GREEN, icons::SHIELD_CHECK) } else { (YELLOW, icons::WARNING) };
+                let title = if good == 1 { "1 file looks intact".to_string() } else { format!("{good} files look intact") };
+                let mut line = format!("of {} deleted files found", listing.deleted);
+                if gone > 0 {
+                    line.push_str(&format!(" · {gone} erased or overwritten"));
+                }
+                if !c.task.is_finished() {
+                    line.push_str(&format!(" · still checking ({done} of {})", c.planned));
+                }
+                theme::hero(ui, color, None, icon, &title, &line, true);
+                ui.add_space(10.0);
+            }
+        }
         card(ui, |ui| {
             ui.horizontal(|ui| {
                 let shown_files = if self.rec_all { listing.items.len() } else { listing.deleted };
@@ -1140,13 +1157,12 @@ impl RecoveryUi {
             ui.add_space(2.0);
             ui.horizontal_wrapped(|ui| {
                 if let Some(c) = &self.rec_check {
-                    let (done, good, gone) = c.tally();
+                    let (done, _, gone) = c.tally();
                     if !c.task.is_finished() {
                         ui.add(egui::Spinner::new().size(12.0));
                         ui.label(RichText::new(format!("Checking contents… {done} of {}", c.planned)).small().color(p.weak));
                     }
                     if c.planned > 0 {
-                        theme::pill(ui, &format!("{}  {good} look intact", icons::SHIELD_CHECK), GREEN);
                         if self.rec_damaged > 0 {
                             theme::pill(ui, &format!("{} damaged", self.rec_damaged), YELLOW);
                         }
