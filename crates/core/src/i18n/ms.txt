@@ -3578,3 +3578,174 @@
 
 = run with sudo
 > jalankan dengan sudo
+
+= {} unreadable sector(s) on {} are written, in {} place(s):
+> {} sektor tidak boleh dibaca pada {} akan ditulis, di {} tempat:
+
+= {} slow block(s) ({}) are read and written back unchanged.
+> {} blok perlahan ({}) dibaca dan ditulis semula tanpa diubah.
+
+= Each write is a whole {} B physical sector, goes straight to the drive and is read back to check it. Nothing else on the drive is touched.
+> Setiap tulisan ialah satu sektor fizikal {} B penuh, terus ke pemacu dan dibaca semula untuk menyemaknya. Tiada apa-apa lagi pada pemacu disentuh.
+
+= outside any partition
+> di luar mana-mana petak
+
+= {n}: {c} sector(s)
+> {n}: {c} sektor
+
+= the scan was of a different drive: scan this one first
+> imbasan itu bagi pemacu lain: imbas pemacu ini dahulu
+
+= The scan did not finish: only the sectors it found are repaired.
+> Imbasan tidak selesai: hanya sektor yang ditemuinya dibaiki.
+
+= The scan found more unreadable sectors than it lists. Repair these, then scan again.
+> Imbasan menemui lebih banyak sektor tidak boleh dibaca daripada yang disenaraikannya. Baiki yang ini, kemudian imbas semula.
+
+= nothing to repair: the scan found no unreadable sectors
+> tiada apa-apa untuk dibaiki: imbasan tidak menemui sektor yang tidak boleh dibaca
+
+= a listed sector lies past the end of the drive: scan it again
+> sektor yang disenaraikan terletak melepasi hujung pemacu: imbas semula
+
+= {} holds the running operating system: it can't be repaired while it runs. Start the computer from another drive (a live USB) to repair it.
+> {} memegang sistem pengendalian yang sedang berjalan: ia tidak boleh dibaiki semasa ia berjalan. Mulakan komputer daripada pemacu lain (USB langsung) untuk membaikinya.
+
+= {m} is taken offline during the repair: close any programs using it
+> {m} diputuskan semasa pembaikan: tutup sebarang program yang menggunakannya
+
+= {} is mounted at {m}: unmount it first
+> {} dilekapkan di {m}: nyahlekapnya dahulu
+
+= writing to a drive needs admin rights ({})
+> menulis ke pemacu memerlukan hak pentadbir ({})
+
+= This is an SSD. It remaps sectors on its own; writing them still helps, but an SSD with unreadable sectors is near the end of its life.
+> Ini SSD. Ia memeta semula sektor sendiri; menulisnya masih membantu, tetapi SSD dengan sektor tidak boleh dibaca hampir ke penghujung hayatnya.
+
+= The drive reports that it is failing. Repairing sectors does not make it reliable again: copy your data off it first (Clone or Image disk), then repair.
+> Pemacu melaporkan bahawa ia semakin rosak. Membaiki sektor tidak menjadikannya boleh dipercayai semula: salin data anda keluar dahulu (Klon atau Imej cakera), kemudian baiki.
+
+= The drive reports a health warning: copy anything important off it first.
+> Pemacu melaporkan amaran kesihatan: salin apa-apa yang penting keluar dahulu.
+
+= {} unreadable sectors is a lot: the drive is likely failing. Repairing them may not last.
+> {} sektor tidak boleh dibaca adalah banyak: pemacu itu mungkin semakin rosak. Pembaikan mungkin tidak tahan lama.
+
+= Data that can't be read is replaced with zeros. Files using those sectors stay damaged; check the filesystem afterwards (Windows: chkdsk /f; Linux: fsck).
+> Data yang tidak boleh dibaca diganti dengan sifar. Fail yang menggunakan sektor itu kekal rosak; semak sistem fail selepas itu (Windows: chkdsk /f; Linux: fsck).
+
+= {e}. Nothing was written.
+> {e}. Tiada apa-apa ditulis.
+
+= {} is no longer connected
+> {} tidak lagi bersambung
+
+= {} is not the same drive as when it was scanned
+> {} bukan pemacu yang sama seperti semasa ia diimbas
+
+= {} was mounted meanwhile: unmount it first
+> {} telah dilekapkan sementara itu: nyahlekapnya dahulu
+
+= the image file changed size
+> saiz fail imej telah berubah
+
+= the drive is in use: {e}. Close programs and windows that use it, then try again
+> pemacu sedang digunakan: {e}. Tutup program dan tetingkap yang menggunakannya, kemudian cuba lagi
+
+= the drive did not confirm the writes: {e}
+> pemacu tidak mengesahkan tulisan: {e}
+
+= read error: {e}
+> ralat bacaan: {e}
+
+= write error: {e}
+> ralat tulis: {e}
+
+= still unreadable after writing: {e}
+> masih tidak boleh dibaca selepas ditulis: {e}
+
+= reads back different data
+> data yang dibaca semula berbeza
+
+= {} sector(s) read again and kept their data
+> {} sektor dibaca semula dan mengekalkan datanya
+
+= {} sector(s) replaced with zeros ({})
+> {} sektor diganti dengan sifar ({})
+
+= {} slow block(s) refreshed
+> {} blok perlahan disegarkan
+
+= {} could not be fixed
+> {} tidak dapat dibaiki
+
+= A drive swaps an unreadable sector for a spare when the sector is written. diskscope can write them for you: sectors that still read keep their data; the rest become zeros.
+> Pemacu menukar sektor yang tidak boleh dibaca dengan sektor simpanan apabila sektor itu ditulis. diskscope boleh menulisnya untuk anda: sektor yang masih boleh dibaca mengekalkan datanya; selebihnya menjadi sifar.
+
+= Very slow blocks can be read and written back unchanged, so the drive can move weak sectors before they fail.
+> Blok yang sangat perlahan boleh dibaca dan ditulis semula tanpa diubah, supaya pemacu boleh memindahkan sektor lemah sebelum ia rosak.
+
+= Repair bad sectors
+> Baiki sektor rosak
+
+= Repair…
+> Baiki…
+
+= {}  Repair bad sectors
+> {}  Baiki sektor rosak
+
+= Also refresh {slow} very slow block(s) (read and written back unchanged)
+> Segarkan juga {slow} blok yang sangat perlahan (dibaca dan ditulis semula tanpa diubah)
+
+= Read the drive again (after unmounting or closing something)
+> Baca pemacu semula (selepas menyahlekap atau menutup sesuatu)
+
+= {}  This writes to {model}
+> {}  Ini menulis ke {model}
+
+= I understand that data in sectors that can't be read is replaced with zeros, and that I have a copy of anything important
+> Saya faham bahawa data dalam sektor yang tidak boleh dibaca diganti dengan sifar, dan saya ada salinan apa-apa yang penting
+
+= {}  Repair {model}
+> {}  Baiki {model}
+
+= Tick the box and type the drive's name above first
+> Tandakan kotak dan taip nama pemacu di atas dahulu
+
+= Writing and checking {} of {}
+> Menulis dan menyemak {} daripada {}
+
+= Keep the drive connected. Stopping is safe: sectors already done stay done.
+> Pastikan pemacu bersambung. Berhenti adalah selamat: sektor yang sudah siap kekal siap.
+
+= The repair failed
+> Pembaikan gagal
+
+= Every listed sector reads again
+> Setiap sektor yang disenaraikan boleh dibaca semula
+
+= Some sectors could not be fixed
+> Sesetengah sektor tidak dapat dibaiki
+
+= {}\nThe drive can't replace them (it may be out of spares). Copy your data off it and replace it.
+> {}\nPemacu tidak dapat menggantikannya (sektor simpanannya mungkin sudah habis). Salin data anda keluar dan gantikan pemacu itu.
+
+= What the drive reports (SMART), before → after
+> Apa yang dilaporkan pemacu (SMART), sebelum → selepas
+
+= {} sector(s) now hold zeros ({})
+> {} sektor kini mengandungi sifar ({})
+
+= LBA {}\nFiles that used them are damaged. Check the filesystem before using the drive (Windows: chkdsk /f; Linux: fsck).
+> LBA {}\nFail yang menggunakannya rosak. Semak sistem fail sebelum menggunakan pemacu (Windows: chkdsk /f; Linux: fsck).
+
+= LBA {}: {why}
+> LBA {}: {why}
+
+= Scan again
+> Imbas semula
+
+= Read the whole drive again to check the repair
+> Baca seluruh pemacu semula untuk menyemak pembaikan

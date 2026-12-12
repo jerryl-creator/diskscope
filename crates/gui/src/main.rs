@@ -15,6 +15,7 @@ mod parts;
 mod platform;
 mod preview_view;
 mod recovery;
+mod remap_view;
 mod thumbs;
 mod report;
 mod settings;
@@ -386,6 +387,7 @@ struct App {
     /// Disks whose SMART read is still running in the background.
     health_pending: usize,
     surface: Option<Arc<surface::Scan>>,
+    remap: remap_view::RemapUi,
     parts: parts::PartsUi,
     health_page: HealthPage,
     info: info::InfoCache,
@@ -446,6 +448,7 @@ impl App {
             health_rx: None,
             health_pending: 0,
             surface: None,
+            remap: Default::default(),
             parts: Default::default(),
             health_page: HealthPage::Smart,
             info: Default::default(),
@@ -716,6 +719,7 @@ impl eframe::App for App {
         let busy = self.running.is_some()
             || self.health_pending > 0
             || self.surface.as_ref().is_some_and(|s| !s.is_finished())
+            || self.remap.busy()
             || self.info.busy()
             || self.recovery.busy()
             || self.checks.busy();
@@ -790,7 +794,10 @@ impl eframe::App for App {
                     );
                     ui.add_space(10.0);
                     match self.test_page {
-                        TestPage::Surface => self.surface_view(ui),
+                        TestPage::Surface => {
+                            let h = ui.available_height();
+                            egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| self.surface_view(ui, h));
+                        }
                         TestPage::Speed => {
                             egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| self.checks.speed(ui, &self.disks));
                         }
@@ -2272,16 +2279,30 @@ impl App {
         }
     }
 
-    fn surface_view(&mut self, ui: &mut egui::Ui) {
+    /// `height`: the visible height, so the block map fits the window.
+    fn surface_view(&mut self, ui: &mut egui::Ui, height: f32) {
+        let top = ui.cursor().top();
+        // Debug builds, for screenshots: DISKSCOPE_DEMO=scan|plan|repair
+        // scans the simulated drive (see diskscope_core::fault) by itself.
+        #[cfg(debug_assertions)]
+        if self.surface.is_none()
+            && let Ok(step) = std::env::var("DISKSCOPE_DEMO")
+            && let Some(i) = self.disks.iter().position(|d| d.name == "test0")
+        {
+            self.disk_sel = i;
+            self.remap.demo = match step.as_str() { "plan" => 1, "repair" => 2, _ => 0 };
+            self.surface = Some(surface::start(&self.disks[i]));
+        }
         let p = pal(ui);
-        let running = self.surface.as_ref().is_some_and(|s| !s.is_finished());
+        let running = self.surface.as_ref().is_some_and(|s| !s.is_finished()) || self.remap.busy();
         theme::intro(ui, "surface", t!("Reads the whole disk and maps how fast each part answers, so weak or failing areas show up. Every 1 MiB block is read and timed; failed blocks are re-read per sector. Nothing is written."));
         ui.horizontal(|ui| {
             if self.disk_picker(ui, !running) {
                 self.surface = None;
+                self.remap.reset();
             }
             if running {
-                if ui.add(theme::icon_button(icons::STOP, t!("Stop"))).clicked() {
+                if !self.remap.busy() && ui.add(theme::icon_button(icons::STOP, t!("Stop"))).clicked() {
                     self.surface.as_ref().unwrap().stop();
                 }
             } else if ui
@@ -2290,6 +2311,7 @@ impl App {
                 && let Some(d) = self.disk()
             {
                 self.surface = Some(surface::start(d));
+                self.remap.reset();
             }
         });
         ui.add_space(10.0);
@@ -2330,7 +2352,8 @@ impl App {
         let gap = 2.0;
         let width = ui.available_width();
         let cols = ((width + gap) / (cell + gap)).floor().max(1.0) as usize;
-        let rows = ((ui.available_height() - 90.0) / (cell + gap)).floor().clamp(4.0, 60.0) as usize;
+        let room = height - (ui.cursor().top() - top) - if self.surface.as_ref().is_some_and(|s| !s.bad.lock().unwrap().is_empty()) { 200.0 } else { 90.0 };
+        let rows = (room / (cell + gap)).floor().clamp(4.0, 60.0) as usize;
         let per = s.chunks().div_ceil(cols * rows).max(1);
         let used_rows = s.chunks().div_ceil(per).div_ceil(cols);
         let (rect, _) = ui.allocate_exact_size(vec2(width, used_rows as f32 * (cell + gap)), Sense::hover());
@@ -2349,11 +2372,21 @@ impl App {
                 ui.label(format!("{} {}", c.label(), s.count(*c)));
             }
         });
-        let bad = s.bad.lock().unwrap();
-        if !bad.is_empty() {
-            let list: Vec<String> = bad.iter().take(20).map(u64::to_string).collect();
-            ui.add_space(6.0);
-            theme::note(ui, RED, icons::WARNING, &tf!("{} unreadable sector(s)", bad.len()), &tf!("LBA {}{}", list.join(", "), if bad.len() > list.len() { ", …" } else { "" }));
+        {
+            let bad = s.bad.lock().unwrap();
+            if !bad.is_empty() {
+                let list: Vec<String> = bad.iter().take(20).map(u64::to_string).collect();
+                ui.add_space(6.0);
+                theme::note(ui, RED, icons::WARNING, &tf!("{} unreadable sector(s)", bad.len()), &tf!("LBA {}{}", list.join(", "), if bad.len() > list.len() { ", …" } else { "" }));
+            }
+        }
+        let disk = self.disk().cloned();
+        let health = disk.as_ref().and_then(|d| self.health.get(&d.name)).and_then(|h| h.as_ref().ok()).map(|h| h.status);
+        if let remap_view::Action::ScanAgain = self.remap.show(ui, disk.as_ref(), &s, health)
+            && let Some(d) = &disk
+        {
+            self.remap.reset();
+            self.surface = Some(surface::start(d));
         }
     }
 

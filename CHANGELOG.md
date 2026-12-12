@@ -7,6 +7,17 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Repair bad sectors** (Tests → Surface scan, after a scan that found
+  unreadable sectors): writes them so the drive swaps them for spares.
+- Sectors that read on a retry keep their data; the rest become zeros,
+  and only the unreadable 512-byte sectors are touched, not their
+  neighbours in the same 4K sector.
+- Every write is read back, and the drive's SMART reallocated / pending
+  counts are shown before and after.
+- Very slow blocks can be refreshed too (read and written back unchanged).
+- Guarded like Clone: not the running system's drive, nothing mounted or
+  in use, the same drive as scanned, a tick box and the drive's name
+  typed. A failing drive gets a warning to copy the data off first.
 - **Languages**: the desktop app is now in Simplified Chinese, Traditional
   Chinese and Malay as well as English, including the messages from drive
   checks, recovery and partitions.

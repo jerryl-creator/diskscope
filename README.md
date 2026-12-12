@@ -127,6 +127,13 @@ Screenshots are made from a demo folder and disk image by
   - **Surface scan** – read-only scan of a whole disk. Each 1 MiB block is
     read uncached and timed, and failed blocks are re-read per sector to
     list bad LBAs.
+  - **Repair bad sectors** (desktop app, under a finished surface scan) –
+    writes the unreadable sectors so the drive swaps them for spares.
+    A sector that reads on a retry is written back with its own data; the
+    rest become zeros (only the unreadable 512-byte sectors, not their
+    readable neighbours in the same 4K sector). Every write is read back,
+    and SMART's reallocated / pending counts are shown before and after.
+    Optionally refreshes very slow blocks (read and written back unchanged).
   - **Speed** – sequential 1 MiB and random 4 KiB read/write (1 and 8
     threads) on a temporary test file, bypassing the OS cache, with a
     write-speed curve that shows when an SSD's fast cache runs out.
@@ -206,6 +213,12 @@ Every operation that writes is a two-step **dry run → confirm**:
   Images and recovered files must go to a different drive; this is checked
   before starting. On an SSD with TRIM, deleted files are usually gone for
   good, and diskscope says so.
+- *Repair bad sectors* writes only the sectors the scan listed, in whole
+  physical sectors, uncached, each read back. It refuses the running
+  system's drive, mounted partitions (Windows: takes them offline) and
+  drives in use by LVM / RAID, checks it is still the same drive, and
+  needs a tick box plus the drive's name typed. A failing drive gets a
+  plain warning to copy the data off first.
 - *Partitions*: edits are queued and shown as a list. Nothing is written
   until you review the plan and confirm it. Before writing, diskscope checks:
   - **Blocked:** the system disk, any mounted partition (swap and drive
@@ -351,6 +364,7 @@ and Windows; pushing a `v*` tag builds and publishes a release.
 crates/core   scan, drives, smart, surface, prealloc, trash, units (+ win.rs FFI)
               identity, fsprobe, layout, imaging, lost, recover, report,
               assistant, bench, verify, selftest, rawio (shared raw I/O),
+              remap (bad-sector repair), fault (debug-only simulated drive),
               task, fuzz.rs (robustness tests)
               partition/  mod.rs (model, ops, editor), io.rs (read/write,
                           backup, restore), safety.rs (blockers), tests.rs
@@ -362,7 +376,6 @@ crates/gui    main.rs, parts.rs (partitions view), recovery.rs, info.rs, checks.
 
 ## Roadmap
 
-- Bad-sector remapping (write to weak sectors so the drive remaps them).
 - File recovery for ext4 (NTFS, FAT and exFAT so far).
 - Carving camera RAW files (CR2, NEF, ARW) and fragmented files.
 - Filesystem-aware grow (resize2fs / NTFS extend) after growing a partition.

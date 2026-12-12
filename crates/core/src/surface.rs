@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub const CHUNK: u64 = 1 << 20;
-const MAX_BAD_LISTED: usize = 10_000;
+pub const MAX_BAD_LISTED: usize = 10_000;
 
 /// Classification of one chunk. Stored as `u8` in the block map.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -171,10 +171,10 @@ fn run(path: &str, s: &Scan) -> io::Result<()> {
         let off = i as u64 * CHUNK;
         let len = CHUNK.min(s.total - off) as usize;
         let t = Instant::now();
-        let cell = match read_at(&f, &mut buf.bytes_mut()[..len], off) {
+        let cell = match read_at(path, &f, &mut buf.bytes_mut()[..len], off) {
             Ok(()) => Cell::classify(t.elapsed()),
             Err(_) => {
-                locate_bad(&f, s, off, len, &mut buf);
+                locate_bad(path, &f, s, off, len, &mut buf);
                 Cell::Error
             }
         };
@@ -186,14 +186,14 @@ fn run(path: &str, s: &Scan) -> io::Result<()> {
 }
 
 /// Re-reads a failed chunk sector by sector, recording unreadable LBAs.
-fn locate_bad(f: &File, s: &Scan, off: u64, len: usize, buf: &mut AlignedBuf) {
+fn locate_bad(path: &str, f: &File, s: &Scan, off: u64, len: usize, buf: &mut AlignedBuf) {
     let sec = s.sector as usize;
     for k in 0..len / sec {
         if s.cancel.load(Relaxed) {
             return;
         }
         let o = off + (k * sec) as u64;
-        if read_at(f, &mut buf.bytes_mut()[..sec], o).is_err() {
+        if read_at(path, f, &mut buf.bytes_mut()[..sec], o).is_err() {
             let mut bad = s.bad.lock().unwrap();
             if bad.len() < MAX_BAD_LISTED {
                 bad.push(o / s.sector as u64);
@@ -206,7 +206,10 @@ fn open_raw(path: &str) -> io::Result<File> {
     crate::rawio::open_direct(path)
 }
 
-fn read_at(f: &File, buf: &mut [u8], off: u64) -> io::Result<()> {
+fn read_at(path: &str, f: &File, buf: &mut [u8], off: u64) -> io::Result<()> {
+    #[cfg(debug_assertions)]
+    crate::fault::read(path, off, buf.len())?;
+    let _ = path;
     let mut done = 0;
     while done < buf.len() {
         #[cfg(unix)]

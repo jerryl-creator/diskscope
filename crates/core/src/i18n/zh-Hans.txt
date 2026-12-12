@@ -3578,3 +3578,174 @@
 
 = run with sudo
 > 用 sudo 运行
+
+= {} unreadable sector(s) on {} are written, in {} place(s):
+> {1} 上的 {0} 个无法读取的扇区将被写入，共 {2} 处：
+
+= {} slow block(s) ({}) are read and written back unchanged.
+> {} 个慢速块（{}）会被读取并原样写回。
+
+= Each write is a whole {} B physical sector, goes straight to the drive and is read back to check it. Nothing else on the drive is touched.
+> 每次写入都是一个完整的 {} B 物理扇区，直接写到磁盘，并会读回检查。磁盘上的其他内容都不会被改动。
+
+= outside any partition
+> 不在任何分区内
+
+= {n}: {c} sector(s)
+> {n}：{c} 个扇区
+
+= the scan was of a different drive: scan this one first
+> 扫描的是另一块磁盘：请先扫描这一块
+
+= The scan did not finish: only the sectors it found are repaired.
+> 扫描没有完成：只会修复它找到的扇区。
+
+= The scan found more unreadable sectors than it lists. Repair these, then scan again.
+> 扫描找到的无法读取的扇区比它列出的更多。先修复这些，然后再扫描一次。
+
+= nothing to repair: the scan found no unreadable sectors
+> 没有需要修复的：扫描没有发现无法读取的扇区
+
+= a listed sector lies past the end of the drive: scan it again
+> 列出的某个扇区超出了磁盘末尾：请重新扫描
+
+= {} holds the running operating system: it can't be repaired while it runs. Start the computer from another drive (a live USB) to repair it.
+> {} 上运行着当前的操作系统：系统运行时无法修复它。请从另一块磁盘（Live USB）启动电脑后再修复。
+
+= {m} is taken offline during the repair: close any programs using it
+> 修复期间 {m} 会被脱机：请关闭正在使用它的程序
+
+= {} is mounted at {m}: unmount it first
+> {} 挂载于 {m}：请先卸载它
+
+= writing to a drive needs admin rights ({})
+> 写入磁盘需要管理员权限（{}）
+
+= This is an SSD. It remaps sectors on its own; writing them still helps, but an SSD with unreadable sectors is near the end of its life.
+> 这是固态硬盘。它会自行重新映射扇区；写入仍然有帮助，但出现无法读取扇区的固态硬盘已接近寿命终点。
+
+= The drive reports that it is failing. Repairing sectors does not make it reliable again: copy your data off it first (Clone or Image disk), then repair.
+> 磁盘报告它正在损坏。修复扇区并不能让它重新变得可靠：请先把数据复制出来（克隆或磁盘镜像），再进行修复。
+
+= The drive reports a health warning: copy anything important off it first.
+> 磁盘报告了健康警告：请先把重要的东西复制出来。
+
+= {} unreadable sectors is a lot: the drive is likely failing. Repairing them may not last.
+> {} 个无法读取的扇区很多：这块磁盘很可能正在损坏。修复可能维持不了多久。
+
+= Data that can't be read is replaced with zeros. Files using those sectors stay damaged; check the filesystem afterwards (Windows: chkdsk /f; Linux: fsck).
+> 无法读取的数据会被替换为零。用到这些扇区的文件仍然是损坏的；之后请检查文件系统（Windows：chkdsk /f；Linux：fsck）。
+
+= {e}. Nothing was written.
+> {e}。没有写入任何内容。
+
+= {} is no longer connected
+> {} 已断开连接
+
+= {} is not the same drive as when it was scanned
+> {} 和扫描时不是同一块磁盘
+
+= {} was mounted meanwhile: unmount it first
+> {} 在此期间被挂载了：请先卸载它
+
+= the image file changed size
+> 镜像文件的大小变了
+
+= the drive is in use: {e}. Close programs and windows that use it, then try again
+> 磁盘正在使用中：{e}。请关闭使用它的程序和窗口，然后重试
+
+= the drive did not confirm the writes: {e}
+> 磁盘没有确认写入：{e}
+
+= read error: {e}
+> 读取错误：{e}
+
+= write error: {e}
+> 写入错误：{e}
+
+= still unreadable after writing: {e}
+> 写入后仍然无法读取：{e}
+
+= reads back different data
+> 读回的数据不一致
+
+= {} sector(s) read again and kept their data
+> {} 个扇区重新读取成功，数据得以保留
+
+= {} sector(s) replaced with zeros ({})
+> {} 个扇区被替换为零（{}）
+
+= {} slow block(s) refreshed
+> 已刷新 {} 个慢速块
+
+= {} could not be fixed
+> {} 个无法修复
+
+= A drive swaps an unreadable sector for a spare when the sector is written. diskscope can write them for you: sectors that still read keep their data; the rest become zeros.
+> 扇区被写入时，磁盘会用备用扇区替换无法读取的扇区。diskscope 可以替你写入它们：仍能读取的扇区会保留数据，其余的会变成零。
+
+= Very slow blocks can be read and written back unchanged, so the drive can move weak sectors before they fail.
+> 非常慢的块可以被读取并原样写回，让磁盘在脆弱扇区坏掉之前把它们换掉。
+
+= Repair bad sectors
+> 修复坏扇区
+
+= Repair…
+> 修复…
+
+= {}  Repair bad sectors
+> {}  修复坏扇区
+
+= Also refresh {slow} very slow block(s) (read and written back unchanged)
+> 同时刷新 {slow} 个非常慢的块（读取后原样写回）
+
+= Read the drive again (after unmounting or closing something)
+> 重新读取磁盘（在卸载或关闭某些东西之后）
+
+= {}  This writes to {model}
+> {}  这会写入 {model}
+
+= I understand that data in sectors that can't be read is replaced with zeros, and that I have a copy of anything important
+> 我明白无法读取的扇区中的数据会被替换为零，并且我已备份了所有重要的东西
+
+= {}  Repair {model}
+> {}  修复 {model}
+
+= Tick the box and type the drive's name above first
+> 请先勾选上面的选项并输入磁盘名称
+
+= Writing and checking {} of {}
+> 正在写入并检查第 {} 个，共 {} 个
+
+= Keep the drive connected. Stopping is safe: sectors already done stay done.
+> 保持磁盘连接。停止是安全的：已完成的扇区会保持修复状态。
+
+= The repair failed
+> 修复失败
+
+= Every listed sector reads again
+> 列出的每个扇区都能重新读取了
+
+= Some sectors could not be fixed
+> 有些扇区无法修复
+
+= {}\nThe drive can't replace them (it may be out of spares). Copy your data off it and replace it.
+> {}\n磁盘无法替换它们（备用扇区可能已用完）。请把数据复制出来并更换这块磁盘。
+
+= What the drive reports (SMART), before → after
+> 磁盘报告的情况（SMART），修复前 → 修复后
+
+= {} sector(s) now hold zeros ({})
+> {} 个扇区现在是零（{}）
+
+= LBA {}\nFiles that used them are damaged. Check the filesystem before using the drive (Windows: chkdsk /f; Linux: fsck).
+> LBA {}\n用到它们的文件已损坏。使用磁盘前请先检查文件系统（Windows：chkdsk /f；Linux：fsck）。
+
+= LBA {}: {why}
+> LBA {}：{why}
+
+= Scan again
+> 重新扫描
+
+= Read the whole drive again to check the repair
+> 重新读取整块磁盘，检查修复效果

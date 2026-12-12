@@ -23,6 +23,8 @@ pub mod category;
 pub mod cloning;
 pub mod cleanup;
 pub mod drives;
+#[cfg(debug_assertions)]
+pub mod fault;
 pub mod elevate;
 #[cfg(test)]
 mod fuzz;
@@ -38,6 +40,7 @@ pub mod partition;
 pub mod prealloc;
 pub mod preview;
 pub mod rawio;
+pub mod remap;
 pub mod recover;
 pub mod report;
 pub mod scan;

@@ -83,7 +83,11 @@ impl Disk {
 
 /// Lists physical disks (skips loop, ram, zram and optical devices).
 pub fn list() -> std::io::Result<Vec<Disk>> {
-    imp::list()
+    #[allow(unused_mut)]
+    let mut v = imp::list()?;
+    #[cfg(debug_assertions)]
+    v.extend(crate::fault::disk());
+    Ok(v)
 }
 
 /// Total and free bytes of the filesystem holding `path`.
