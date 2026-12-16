@@ -5,7 +5,7 @@
 set -eu
 VERSION=${1:?usage: release-notes.sh VERSION}
 cd "$(dirname "$0")/.."
-REPO=${GITHUB_REPOSITORY:-jerryl-creator/diskscope}
+REPO=${GITHUB_REPOSITORY:-jerryl-creator/disksight}
 
 # CHANGELOG.md wraps lines at ~72 columns, but GitHub release pages keep
 # every line break: join each bullet's (and paragraph's) continuation

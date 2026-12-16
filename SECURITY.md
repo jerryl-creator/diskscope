@@ -15,7 +15,7 @@ can cost people data. Please report anything that could:
 ## Reporting
 
 Please **don't open a public issue**. Use GitHub's private reporting
-instead: [Report a vulnerability](https://github.com/jerryl-creator/diskscope/security/advisories/new)
+instead: [Report a vulnerability](https://github.com/jerryl-creator/disksight/security/advisories/new)
 (Security tab → Report a vulnerability).
 
 Include what you did, what happened, the version (`disksight --version`)

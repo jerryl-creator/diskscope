@@ -4,7 +4,7 @@
 history, partition-table backups and the daily health check move over on
 first start, and the installers remove the old version.*
 
-[![CI](https://github.com/jerryl-creator/diskscope/actions/workflows/ci.yml/badge.svg)](https://github.com/jerryl-creator/diskscope/actions/workflows/ci.yml)
+[![CI](https://github.com/jerryl-creator/disksight/actions/workflows/ci.yml/badge.svg)](https://github.com/jerryl-creator/disksight/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 
 Disk usage, drive health, speed tests, partition editing and data
@@ -21,7 +21,7 @@ One core library, two front ends:
 ## Download
 
 Prebuilt binaries are on the
-[Releases](https://github.com/jerryl-creator/diskscope/releases) page:
+[Releases](https://github.com/jerryl-creator/disksight/releases) page:
 
 - **Windows:** `disksight-<ver>-windows-x64.zip`. Unzip and run
   `install.cmd` (per-user, no admin needed), or run the `.exe` files directly.
@@ -44,7 +44,7 @@ signed build-provenance attestation: proof that this repository's release
 workflow built it, and from which commit. With the GitHub CLI:
 
 ```bash
-gh attestation verify disksight-<ver>-windows-x64.zip -R jerryl-creator/diskscope
+gh attestation verify disksight-<ver>-windows-x64.zip -R jerryl-creator/disksight
 ```
 
 > **Read this first.** DiskSight can rewrite partition tables and fill a
@@ -393,7 +393,7 @@ crates/gui    main.rs, parts.rs (partitions view), recovery.rs, info.rs, checks.
 
 ## Contributing
 
-Bug reports and ideas are welcome: [open an issue](https://github.com/jerryl-creator/diskscope/issues/new/choose).
+Bug reports and ideas are welcome: [open an issue](https://github.com/jerryl-creator/disksight/issues/new/choose).
 For bugs, please attach the `--selftest` report. Security problems
 (anything that could damage data) go through
 [private reporting](SECURITY.md), not public issues. Changes between
