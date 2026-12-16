@@ -12,6 +12,10 @@ follow [Semantic Versioning](https://semver.org/).
   (JMS583 and similar), ASMedia (ASM2362/2364) and Realtek
   (RTL9210/9211/9220) bridges. Works on Windows too, which before read
   nothing through USB. Drive info shows the route used.
+- Rebranded enclosures (an ASUS TUF Gaming A1 with a Realtek chip, say)
+  get every bridge tried, and a bridge that fakes a SATA drive but gives
+  no SMART is read with its NVMe command instead.
+- `diskscope --probe-usb [NAME]` shows what each route answers.
 - **Repair bad sectors** (Tests → Surface scan, after a scan that found
   unreadable sectors): writes them so the drive swaps them for spares.
 - Sectors that read on a retry keep their data; the rest become zeros,

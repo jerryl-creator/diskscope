@@ -16,6 +16,9 @@ USAGE:
     diskscope [PATH]      browse disk usage of PATH (default: current folder)
     diskscope --selftest  try every feature on this machine and save a report
                           (disks are only read; run as root / Administrator)
+    diskscope --probe-usb [NAME]
+                          show how each USB drive's enclosure answers SMART
+                          and Identify commands (read-only; root / Admin)
     diskscope --check-health
                           read SMART for every drive, save it to the health
                           history, notify the desktop about new problems
@@ -50,6 +53,42 @@ fn selftest() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// `--probe-usb [NAME]`: what each way into a USB enclosure answers.
+fn probe_usb(name: Option<String>) -> anyhow::Result<()> {
+    use diskscope_core::usbsmart::{self, Answer};
+    let disks: Vec<_> = diskscope_core::drives::list()?
+        .into_iter()
+        .filter(|d| d.bus == diskscope_core::drives::Bus::Usb && name.as_ref().is_none_or(|n| *n == d.name || *n == d.path))
+        .collect();
+    if disks.is_empty() {
+        println!("No USB drive found{}.", name.map_or(String::new(), |n| format!(" named {n}")));
+        return Ok(());
+    }
+    for d in &disks {
+        println!("{} ({}, {})", d.name, d.model, diskscope_core::units::human(d.size));
+        match usbsmart::diagnose(d) {
+            Err(e) => println!("  can't open it: {e}"),
+            Ok((vid, answers)) => {
+                println!("  USB vendor ID: {}", vid.map_or("unknown".into(), |v| format!("{v:04x}")));
+                for (r, a) in answers {
+                    let what = match a {
+                        Answer::Full(m) => format!("identify + SMART OK ({m})"),
+                        Answer::IdentifyOnly(m) => format!("identify only, no SMART ({m})"),
+                        Answer::Skipped => "skipped (SAT-12 answered)".into(),
+                        Answer::Failed(e) => format!("no: {e}"),
+                    };
+                    println!("  {:<8} {what}", format!("{r:?}"));
+                }
+            }
+        }
+        match diskscope_core::smart::read(d) {
+            Ok(h) => println!("  => SMART read: {}, {} attribute(s), temperature {:?}", h.status.label(), h.attributes.len(), h.temperature_c),
+            Err(e) => println!("  => SMART read failed: {e}"),
+        }
+    }
+    Ok(())
+}
+
 fn main() -> anyhow::Result<()> {
     let mut root = None;
     let mut look = None;
@@ -67,6 +106,7 @@ fn main() -> anyhow::Result<()> {
                 return Ok(());
             }
             "--selftest" => return selftest(),
+            "--probe-usb" => return probe_usb(args.next()),
             "--check-health" => std::process::exit(diskscope_core::autocheck::main()),
             "--install-health-check" => {
                 diskscope_core::autocheck::install()?;

@@ -3791,3 +3791,9 @@
 
 = SCSI status 0x{status:02x}, sense key 0x{key:x}
 > SCSI 状态 0x{status:02x}，sense key 0x{key:x}
+
+= the reply is not NVMe Identify data
+> 回复不是 NVMe Identify 数据
+
+= the reply is not ATA Identify data
+> 回复不是 ATA Identify 数据

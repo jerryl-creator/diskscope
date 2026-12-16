@@ -3791,3 +3791,9 @@
 
 = SCSI status 0x{status:02x}, sense key 0x{key:x}
 > Status SCSI 0x{status:02x}, kunci sense 0x{key:x}
+
+= the reply is not NVMe Identify data
+> jawapan itu bukan data Identify NVMe
+
+= the reply is not ATA Identify data
+> jawapan itu bukan data Identify ATA

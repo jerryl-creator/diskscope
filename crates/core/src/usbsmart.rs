@@ -61,25 +61,71 @@ impl Route {
     }
 }
 
-/// USB vendor IDs of the NVMe bridge makers.
-const JMICRON: u16 = 0x152d;
+/// USB vendor IDs of NVMe bridge makers with their own opcodes.
 const ASMEDIA: u16 = 0x174c;
 const REALTEK: u16 = 0x0bda;
 
-/// The order to try routes in. SATA first: it is standard and harmless.
-/// A known bridge maker goes straight to its own command; with no vendor
-/// ID (Windows), JMicron goes last because its command reuses the SAT-12
-/// opcode, which only a bridge that rejected SAT-12 gets.
+/// The order to try routes in.
+///
+/// * ASMedia and Realtek use their own opcodes, which other bridges simply
+///   reject, so a chip known by its USB ID is asked that way first.
+/// * Enclosure brands often ship their own USB ID (an ASUS enclosure with
+///   a Realtek chip, say), so every route is tried for an unknown one.
+/// * JMicron's command reuses the SAT-12 opcode, so it goes last and is
+///   only sent when SAT-12 was refused (see [`probe`]).
 pub fn order(vid: Option<u16>) -> Vec<Route> {
-    let mut v = vec![Route::Sat16, Route::Sat12];
     match vid {
-        Some(JMICRON) => v.push(Route::JMicron),
-        Some(ASMEDIA) => v.push(Route::ASMedia),
-        Some(REALTEK) => v.push(Route::Realtek),
-        Some(_) => {}
-        None => v.extend([Route::ASMedia, Route::Realtek, Route::JMicron]),
+        Some(ASMEDIA) => vec![Route::ASMedia, Route::Sat16, Route::Sat12],
+        Some(REALTEK) => vec![Route::Realtek, Route::Sat16, Route::Sat12],
+        _ => vec![Route::Sat16, Route::Sat12, Route::ASMedia, Route::Realtek, Route::JMicron],
     }
-    v
+}
+
+/// What one route gave, for the probe and `--probe-usb`.
+#[derive(Debug)]
+pub enum Answer {
+    /// Identify and SMART both came through.
+    Full(String),
+    /// Identify came through, SMART did not (an NVMe bridge faking a SATA
+    /// drive does this): good for details only.
+    IdentifyOnly(String),
+    /// Not tried: SAT-12 answered, so JMicron's command would be read as
+    /// an ATA command.
+    Skipped,
+    Failed(io::Error),
+}
+
+/// Tries one route: Identify, then SMART.
+pub fn try_route(dev: &dyn Scsi, r: Route) -> Answer {
+    if r.nvme() {
+        let id = match nvme_admin(dev, r, 0x06, 0, 1, 4096) {
+            Ok(b) => b,
+            Err(e) => return Answer::Failed(e),
+        };
+        if crate::identity::parse_nvme_controller(&id).is_none() {
+            return Answer::Failed(io::Error::other(crate::t!("the reply is not NVMe Identify data")));
+        }
+        let model = String::from_utf8_lossy(&id[24..64]).trim().to_string();
+        match nvme_admin(dev, r, 0x02, 0xffff_ffff, ((512 / 4 - 1) << 16) | 0x02, 512) {
+            Ok(_) => Answer::Full(model),
+            Err(_) => Answer::IdentifyOnly(model),
+        }
+    } else {
+        let id = match ata_in(dev, r, 0xec, 0, 0, 0) {
+            Ok(b) => b,
+            Err(e) => return Answer::Failed(e),
+        };
+        if !ata_identify_ok(&id) {
+            return Answer::Failed(io::Error::other(crate::t!("the reply is not ATA Identify data")));
+        }
+        let model: String = id[54..94].chunks(2).flat_map(|p| [p[1], p[0]]).map(|c| c as char).collect::<String>().trim().to_string();
+        // Real SMART data starts with a version word and has at least one
+        // attribute id; a bridge that fakes Identify returns zeros or fails.
+        match ata_in(dev, r, 0xb0, 0xd0, 0x4f, 0xc2) {
+            Ok(d) if d[2..362].chunks(12).any(|a| a[0] != 0) => Answer::Full(model),
+            _ => Answer::IdentifyOnly(model),
+        }
+    }
 }
 
 fn cache() -> &'static Mutex<HashMap<String, Route>> {
@@ -106,18 +152,18 @@ pub fn route(disk: &Disk) -> io::Result<Route> {
 /// Identify data wins.
 pub fn probe(dev: &dyn Scsi, routes: &[Route]) -> io::Result<Route> {
     let mut last = None;
-    for &r in routes {
-        let ok = if r.nvme() {
-            nvme_admin(dev, r, 0x06, 0, 1, 4096).map(|b| crate::identity::parse_nvme_controller(&b).is_some())
-        } else {
-            ata_in(dev, r, 0xec, 0, 0, 0).map(|b| ata_identify_ok(&b))
-        };
-        match ok {
-            Ok(true) => return Ok(r),
-            Ok(false) => {}
-            Err(e) if e.kind() == io::ErrorKind::PermissionDenied => return Err(e),
-            Err(e) => last = Some(e),
+    let mut details_only = None;
+    for (r, a) in walk(dev, routes, true) {
+        match a {
+            Answer::Full(_) => return Ok(r),
+            Answer::IdentifyOnly(_) => details_only = details_only.or(Some(r)),
+            Answer::Skipped => {}
+            Answer::Failed(e) if e.kind() == io::ErrorKind::PermissionDenied => return Err(e),
+            Answer::Failed(e) => last = Some(e),
         }
+    }
+    if let Some(r) = details_only {
+        return Ok(r);
     }
     Err(io::Error::new(
         io::ErrorKind::Unsupported,
@@ -126,6 +172,31 @@ pub fn probe(dev: &dyn Scsi, routes: &[Route]) -> io::Result<Route> {
             None => crate::t!("the USB bridge passes no ATA or NVMe commands").to_string(),
         },
     ))
+}
+
+/// Each route tried, with its answer.
+pub type Walk = Vec<(Route, Answer)>;
+
+/// Tries routes in order; with `stop`, stops at the first full answer.
+pub fn walk(dev: &dyn Scsi, routes: &[Route], stop: bool) -> Walk {
+    let mut out: Vec<(Route, Answer)> = Vec::new();
+    for &r in routes {
+        let sat12_answered = out.iter().any(|(x, a)| *x == Route::Sat12 && !matches!(a, Answer::Failed(_) | Answer::Skipped));
+        let a = if r == Route::JMicron && sat12_answered { Answer::Skipped } else { try_route(dev, r) };
+        let full = matches!(a, Answer::Full(_));
+        out.push((r, a));
+        if stop && full {
+            break;
+        }
+    }
+    out
+}
+
+/// Every route's answer for `disk`, for `--probe-usb`. Not remembered.
+pub fn diagnose(disk: &Disk) -> io::Result<(Option<u16>, Walk)> {
+    let vid = imp::usb_vendor(disk);
+    let dev = imp::open(disk)?;
+    Ok((vid, walk(&*dev, &order(vid), false)))
 }
 
 /// Real IDENTIFY DEVICE data: a printable model name (words 27–46).
@@ -448,6 +519,8 @@ mod tests {
         log: Vec<u8>,
         sent: RefCell<Vec<Vec<u8>>>,
         jm_cmd: RefCell<Vec<u8>>,
+        /// Answers SAT-16 Identify with this, and refuses SAT SMART.
+        fake_ata: Option<Vec<u8>>,
     }
 
     fn reject() -> io::Error {
@@ -461,6 +534,15 @@ mod tests {
                 let n = buf.len().min(src.len());
                 buf[..n].copy_from_slice(&src[..n]);
             };
+            if let Some(f) = &self.fake_ata
+                && cdb[0] == 0x85
+            {
+                if cdb[14] == 0xec {
+                    fill(buf, f);
+                    return Ok(());
+                }
+                return Err(reject());
+            }
             match (self.route, cdb[0], cdb.len()) {
                 (Route::Sat16, 0x85, 16) if cdb[14] == 0xec => fill(buf, &self.identify),
                 (Route::Sat16, 0x85, 16) if cdb[14] == 0xb0 && cdb[4] == 0xd0 => fill(buf, &self.log),
@@ -524,7 +606,7 @@ mod tests {
         } else {
             (ata_identify_data(), vec![0x10u8; 512])
         };
-        Bridge { route, identify, log, sent: Default::default(), jm_cmd: Default::default() }
+        Bridge { route, identify, log, sent: Default::default(), jm_cmd: Default::default(), fake_ata: None }
     }
 
     #[test]
@@ -583,10 +665,33 @@ mod tests {
     }
 
     #[test]
-    fn known_vendors_skip_other_bridges() {
-        assert_eq!(order(Some(JMICRON)), vec![Route::Sat16, Route::Sat12, Route::JMicron]);
-        assert_eq!(order(Some(0x0781)), vec![Route::Sat16, Route::Sat12]); // SanDisk flash
+    fn vendor_order() {
+        assert_eq!(order(Some(REALTEK))[0], Route::Realtek);
+        assert_eq!(order(Some(ASMEDIA))[0], Route::ASMedia);
+        // A rebranded enclosure (ASUS's own USB ID) still gets every route.
+        assert_eq!(order(Some(0x0b05)).len(), 5);
         assert_eq!(*order(None).last().unwrap(), Route::JMicron);
+    }
+
+    #[test]
+    fn an_nvme_bridge_faking_a_sata_drive_is_read_as_nvme() {
+        // Like an ASUS TUF A1 (Realtek inside): SAT Identify answers with a
+        // made-up ATA drive, SAT SMART does not; the Realtek command works.
+        let mut b = bridge(Route::Realtek);
+        b.fake_ata = Some(ata_identify_data());
+        assert_eq!(probe(&b, &order(Some(0x0b05))).unwrap(), Route::Realtek);
+        let walked = walk(&b, &order(Some(0x0b05)), false);
+        assert!(matches!(walked[0], (Route::Sat16, Answer::IdentifyOnly(_))));
+        assert!(matches!(walked.iter().find(|(r, _)| *r == Route::Realtek), Some((_, Answer::Full(m))) if m.starts_with("Samsung")));
+    }
+
+    #[test]
+    fn jmicron_is_not_sent_to_a_bridge_that_takes_sat12() {
+        let mut b = bridge(Route::Realtek);
+        b.route = Route::Sat12; // answers SAT-12 Identify, no SMART
+        let walked = walk(&b, &order(None), false);
+        assert!(matches!(walked.last(), Some((Route::JMicron, Answer::Skipped))));
+        assert!(!b.sent.borrow().iter().any(|c| c[0] == 0xa1 && c[1] & 0x80 != 0));
     }
 
     #[test]
