@@ -140,7 +140,7 @@ pub fn steps(s: Situation, c: &Context) -> Vec<Step> {
             }
             v.push(step(
                 crate::t!("Find and recover the deleted files"),
-                crate::t!("Lists files the NTFS master file table still describes, rates each one (good, partly or fully overwritten) and copies the chosen ones to the other drive. For FAT, exFAT or ext4 use a carving tool such as PhotoRec."),
+                crate::t!("Lists files the filesystem still describes (NTFS, FAT, exFAT or ext4), rates each one (good, partly or fully overwritten) and copies the chosen ones to the other drive. Files it no longer describes can often still be found by searching the drive by content."),
                 Some(Tool::Recover),
             ));
             v.push(step(crate::t!("Check the recovered files"), crate::t!("Open a few of them before relying on them. Partly overwritten files may open with errors."), None));

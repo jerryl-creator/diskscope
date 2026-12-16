@@ -281,7 +281,7 @@ fn ntfs_checks(r: &mut Runner, disks: &[Disk]) {
     let t0 = Instant::now();
     let sources = crate::recover::sources(disks);
     if sources.is_empty() {
-        r.add("Recovery volumes", Outcome::Skip, "no NTFS, FAT or exFAT volume found (unmounted ones are only found as admin)", t0);
+        r.add("Recovery volumes", Outcome::Skip, "no NTFS, FAT, exFAT or ext4 volume found (unmounted ones are only found as admin)", t0);
         return;
     }
     r.add("Recovery volumes", Outcome::Pass, sources.iter().map(|s| s.label.clone()).collect::<Vec<_>>().join("; "), t0);

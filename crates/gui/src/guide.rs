@@ -123,7 +123,7 @@ fn recover(ui: &mut egui::Ui, disks: &[Disk], sources: &[Source]) -> Option<Out>
     question(ui, t!("Where were the files?"), t!("Pick the drive, card or USB stick they were on. It is only read."));
     let mut out = None;
     if sources.is_empty() {
-        theme::note(ui, YELLOW, icons::WARNING, t!("No drives to read"), t!("No NTFS, FAT or exFAT volume or readable disk was found. Reading whole disks may need admin."));
+        theme::note(ui, YELLOW, icons::WARNING, t!("No drives to read"), t!("No NTFS, FAT, exFAT or ext4 volume or readable disk was found. Reading whole disks may need admin."));
     }
     for s in sources {
         let disk = s.disk.as_ref().and_then(|n| disks.iter().find(|d| &d.name == n));

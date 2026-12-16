@@ -93,8 +93,8 @@
 = Find and recover the deleted files
 > Cari dan pulihkan fail yang dipadam
 
-= Lists files the NTFS master file table still describes, rates each one (good, partly or fully overwritten) and copies the chosen ones to the other drive. For FAT, exFAT or ext4 use a carving tool such as PhotoRec.
-> Menyenaraikan fail yang masih diterangkan oleh jadual fail induk NTFS, menilai setiap satu (baik, sebahagian atau sepenuhnya ditimpa) dan menyalin yang dipilih ke pemacu lain. Untuk FAT, exFAT atau ext4 gunakan alat ukiran seperti PhotoRec.
+= Lists files the filesystem still describes (NTFS, FAT, exFAT or ext4), rates each one (good, partly or fully overwritten) and copies the chosen ones to the other drive. Files it no longer describes can often still be found by searching the drive by content.
+> Menyenaraikan fail yang masih diterangkan oleh sistem fail (NTFS, FAT, exFAT atau ext4), menilai setiap satu (baik, sebahagian atau sepenuhnya ditimpa) dan menyalin yang dipilih ke pemacu lain. Fail yang tidak lagi diterangkan selalunya masih boleh ditemui dengan mencari pemacu mengikut kandungan.
 
 = Check the recovered files
 > Periksa fail yang dipulihkan
@@ -1515,8 +1515,8 @@
 = the volume bitmap could not be read
 > peta bit volum tidak dapat dibaca
 
-= no NTFS, FAT or exFAT filesystem here
-> tiada sistem fail NTFS, FAT atau exFAT di sini
+= no NTFS, FAT, exFAT or ext4 filesystem here
+> tiada sistem fail NTFS, FAT, exFAT atau ext4 di sini
 
 = The volume bitmap could not be read, so it is unknown whether deleted files were overwritten.
 > Peta bit volum tidak dapat dibaca, jadi tidak diketahui sama ada fail yang dipadam telah ditimpa.
@@ -2160,8 +2160,8 @@
 = No drives to read
 > Tiada pemacu untuk dibaca
 
-= No NTFS, FAT or exFAT volume or readable disk was found. Reading whole disks may need admin.
-> Tiada volum NTFS, FAT atau exFAT atau cakera yang boleh dibaca ditemui. Membaca seluruh cakera mungkin memerlukan hak pentadbir.
+= No NTFS, FAT, exFAT or ext4 volume or readable disk was found. Reading whole disks may need admin.
+> Tiada volum NTFS, FAT, exFAT atau ext4 atau cakera yang boleh dibaca ditemui. Membaca seluruh cakera mungkin memerlukan hak pentadbir.
 
 = No readable file list here: search it by content (slower; names are lost).
 > Tiada senarai fail yang boleh dibaca di sini: cari mengikut kandungan (lebih perlahan; nama hilang).
@@ -3051,8 +3051,8 @@
 = Lost partition scan
 > Imbasan petak hilang
 
-= No NTFS, FAT or exFAT volume found in {}
-> Tiada volum NTFS, FAT atau exFAT ditemui dalam {}
+= No NTFS, FAT, exFAT or ext4 volume found in {}
+> Tiada volum NTFS, FAT, exFAT atau ext4 ditemui dalam {}
 
 = Change
 > Tukar
@@ -3060,8 +3060,8 @@
 = Stop the running task first
 > Hentikan tugas yang sedang berjalan dahulu
 
-= no NTFS, FAT or exFAT volume found
-> tiada volum NTFS, FAT atau exFAT ditemui
+= no NTFS, FAT, exFAT or ext4 volume found
+> tiada volum NTFS, FAT, exFAT atau ext4 ditemui
 
 = Look for drives again
 > Cari pemacu semula
@@ -3096,8 +3096,8 @@
 = How does this work?
 > Bagaimana ini berfungsi?
 
-= Quick reads the filesystem's own table (NTFS, FAT or exFAT): every file it still describes, deleted ones included, with names and folders. Deep reads the whole drive looking for the start of photos, videos and documents, so it works after formatting or on a "RAW" drive, but names are lost and it takes as long as reading the drive. Either way the drive is only read; you copy what you pick to another drive.
-> Pantas membaca jadual sistem fail itu sendiri (NTFS, FAT atau exFAT): setiap fail yang masih diterangkannya, termasuk yang dipadam, dengan nama dan folder. Mendalam membaca seluruh pemacu untuk mencari permulaan foto, video dan dokumen, jadi ia berfungsi selepas memformat atau pada pemacu "RAW", tetapi nama hilang dan ia mengambil masa selama membaca pemacu itu. Walau apa pun, pemacu hanya dibaca; anda menyalin apa yang anda pilih ke pemacu lain.
+= Quick reads the filesystem's own table (NTFS, FAT, exFAT or ext4): every file it still describes, deleted ones included, with names and folders. Deep reads the whole drive looking for the start of photos, videos and documents, so it works after formatting or on a "RAW" drive, but names are lost and it takes as long as reading the drive. Either way the drive is only read; you copy what you pick to another drive.
+> Pantas membaca jadual sistem fail itu sendiri (NTFS, FAT, exFAT atau ext4): setiap fail yang masih diterangkannya, termasuk yang dipadam, dengan nama dan folder. Mendalam membaca seluruh pemacu untuk mencari permulaan foto, video dan dokumen, jadi ia berfungsi selepas memformat atau pada pemacu "RAW", tetapi nama hilang dan ia mengambil masa selama membaca pemacu itu. Walau apa pun, pemacu hanya dibaca; anda menyalin apa yang anda pilih ke pemacu lain.
 
 = Keep current results
 > Kekalkan hasil semasa
@@ -3797,3 +3797,18 @@
 
 = the reply is not ATA Identify data
 > jawapan itu bukan data Identify ATA
+
+= (unknown folder)
+> (folder tidak diketahui)
+
+= The block bitmap could not be read ({e}), so it is unknown whether deleted files were overwritten.
+> Peta bit blok tidak dapat dibaca ({e}), jadi tidak diketahui sama ada fail yang dipadam telah ditimpa.
+
+= The journal could not be read ({e}), so fewer deleted files are found.
+> Jurnal tidak dapat dibaca ({e}), jadi lebih sedikit fail yang dipadam ditemui.
+
+= ext4 wipes the block list of a deleted file; diskscope finds it in older copies kept in the journal, which holds only the most recent changes. Files not listed may still turn up with "Deep: search by content".
+> ext4 memadam senarai blok fail yang dipadam; diskscope menemuinya dalam salinan lama yang disimpan dalam jurnal, yang hanya menyimpan perubahan terkini. Fail yang tidak disenaraikan mungkin masih ditemui dengan "Mendalam: cari mengikut kandungan".
+
+= the journal could not be read
+> jurnal tidak dapat dibaca

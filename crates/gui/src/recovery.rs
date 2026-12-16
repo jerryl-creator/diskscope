@@ -913,7 +913,7 @@ impl RecoveryUi {
     fn open_image_sources(&mut self) {
         let path = PathBuf::from(self.rec_image.trim());
         match recover::sources_in_image(&path) {
-            Ok(v) if v.is_empty() => self.list_error = Some(tf!("No NTFS, FAT or exFAT volume found in {}", path.display())),
+            Ok(v) if v.is_empty() => self.list_error = Some(tf!("No NTFS, FAT, exFAT or ext4 volume found in {}", path.display())),
             Ok(v) => {
                 let list = self.rec_sources.get_or_insert_with(Vec::new);
                 // Select the first volume with a filesystem, else the whole image.
@@ -969,7 +969,7 @@ impl RecoveryUi {
                 ui.add_enabled_ui(!busy, |ui| {
                     ui.horizontal(|ui| {
                         let name = ui.label(RichText::new(t!("Drive")).strong()).id;
-                        let label = sources.get(self.rec_sel).map_or(t!("no NTFS, FAT or exFAT volume found").into(), |s| s.label.clone());
+                        let label = sources.get(self.rec_sel).map_or(t!("no NTFS, FAT, exFAT or ext4 volume found").into(), |s| s.label.clone());
                         egui::ComboBox::from_id_salt("recsrc").width(460.0).selected_text(label).show_ui(ui, |ui| {
                             for (i, s) in sources.iter().enumerate() {
                                 ui.selectable_value(&mut self.rec_sel, i, &s.label);
@@ -1020,7 +1020,7 @@ impl RecoveryUi {
                 ui.horizontal(|ui| {
                     egui::CollapsingHeader::new(RichText::new(t!("How does this work?")).small().color(p.weak)).id_salt("rec-how").show(ui, |ui| {
                         ui.label(
-                            RichText::new(t!("Quick reads the filesystem's own table (NTFS, FAT or exFAT): every file it still describes, deleted ones included, with names and folders. Deep reads the whole drive looking for the start of photos, videos and documents, so it works after formatting or on a \"RAW\" drive, but names are lost and it takes as long as reading the drive. Either way the drive is only read; you copy what you pick to another drive."))
+                            RichText::new(t!("Quick reads the filesystem's own table (NTFS, FAT, exFAT or ext4): every file it still describes, deleted ones included, with names and folders. Deep reads the whole drive looking for the start of photos, videos and documents, so it works after formatting or on a \"RAW\" drive, but names are lost and it takes as long as reading the drive. Either way the drive is only read; you copy what you pick to another drive."))
                                 .small()
                                 .color(p.weak),
                         );

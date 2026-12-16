@@ -93,8 +93,8 @@
 = Find and recover the deleted files
 > 查找并恢复已删除的文件
 
-= Lists files the NTFS master file table still describes, rates each one (good, partly or fully overwritten) and copies the chosen ones to the other drive. For FAT, exFAT or ext4 use a carving tool such as PhotoRec.
-> 列出 NTFS 主文件表中仍有记录的文件，为每个文件评级（完好、部分或完全被覆盖），并把选中的文件复制到另一块磁盘。FAT、exFAT 或 ext4 请使用 PhotoRec 等按内容恢复的工具。
+= Lists files the filesystem still describes (NTFS, FAT, exFAT or ext4), rates each one (good, partly or fully overwritten) and copies the chosen ones to the other drive. Files it no longer describes can often still be found by searching the drive by content.
+> 列出文件系统中仍有记录的文件（NTFS、FAT、exFAT 或 ext4），为每个文件评级（完好、部分或完全被覆盖），并把选中的文件复制到另一块磁盘。已没有记录的文件，往往仍可按内容搜索磁盘找到。
 
 = Check the recovered files
 > 检查恢复出来的文件
@@ -1515,8 +1515,8 @@
 = the volume bitmap could not be read
 > 无法读取卷位图
 
-= no NTFS, FAT or exFAT filesystem here
-> 这里没有 NTFS、FAT 或 exFAT 文件系统
+= no NTFS, FAT, exFAT or ext4 filesystem here
+> 这里没有 NTFS、FAT、exFAT 或 ext4 文件系统
 
 = The volume bitmap could not be read, so it is unknown whether deleted files were overwritten.
 > 无法读取卷位图，因此不知道已删除的文件是否被覆盖。
@@ -2160,8 +2160,8 @@
 = No drives to read
 > 没有可读取的磁盘
 
-= No NTFS, FAT or exFAT volume or readable disk was found. Reading whole disks may need admin.
-> 没有找到 NTFS、FAT 或 exFAT 卷，也没有可读的磁盘。读取整块磁盘可能需要管理员权限。
+= No NTFS, FAT, exFAT or ext4 volume or readable disk was found. Reading whole disks may need admin.
+> 没有找到 NTFS、FAT、exFAT 或 ext4 卷，也没有可读的磁盘。读取整块磁盘可能需要管理员权限。
 
 = No readable file list here: search it by content (slower; names are lost).
 > 这里没有可读的文件列表：按内容搜索（较慢；文件名会丢失）。
@@ -3051,8 +3051,8 @@
 = Lost partition scan
 > 丢失分区扫描
 
-= No NTFS, FAT or exFAT volume found in {}
-> 在 {} 中没有找到 NTFS、FAT 或 exFAT 卷
+= No NTFS, FAT, exFAT or ext4 volume found in {}
+> 在 {} 中没有找到 NTFS、FAT、exFAT 或 ext4 卷
 
 = Change
 > 更改
@@ -3060,8 +3060,8 @@
 = Stop the running task first
 > 请先停止正在运行的任务
 
-= no NTFS, FAT or exFAT volume found
-> 没有找到 NTFS、FAT 或 exFAT 卷
+= no NTFS, FAT, exFAT or ext4 volume found
+> 没有找到 NTFS、FAT、exFAT 或 ext4 卷
 
 = Look for drives again
 > 重新查找磁盘
@@ -3096,8 +3096,8 @@
 = How does this work?
 > 这是怎么工作的？
 
-= Quick reads the filesystem's own table (NTFS, FAT or exFAT): every file it still describes, deleted ones included, with names and folders. Deep reads the whole drive looking for the start of photos, videos and documents, so it works after formatting or on a "RAW" drive, but names are lost and it takes as long as reading the drive. Either way the drive is only read; you copy what you pick to another drive.
-> 快速模式读取文件系统自己的表（NTFS、FAT 或 exFAT）：其中仍有记录的每个文件，包括已删除的，都带有文件名和文件夹。深度模式读取整块磁盘，查找照片、视频和文档的开头，因此在格式化后或“RAW”磁盘上也有效，但文件名会丢失，花的时间与读完整块磁盘相同。无论哪种方式，磁盘都只会被读取；你把挑选的文件复制到另一块磁盘。
+= Quick reads the filesystem's own table (NTFS, FAT, exFAT or ext4): every file it still describes, deleted ones included, with names and folders. Deep reads the whole drive looking for the start of photos, videos and documents, so it works after formatting or on a "RAW" drive, but names are lost and it takes as long as reading the drive. Either way the drive is only read; you copy what you pick to another drive.
+> 快速模式读取文件系统自己的表（NTFS、FAT、exFAT 或 ext4）：其中仍有记录的每个文件，包括已删除的，都带有文件名和文件夹。深度模式读取整块磁盘，查找照片、视频和文档的开头，因此在格式化后或“RAW”磁盘上也有效，但文件名会丢失，花的时间与读完整块磁盘相同。无论哪种方式，磁盘都只会被读取；你把挑选的文件复制到另一块磁盘。
 
 = Keep current results
 > 保留当前结果
@@ -3797,3 +3797,18 @@
 
 = the reply is not ATA Identify data
 > 回复不是 ATA Identify 数据
+
+= (unknown folder)
+> （未知文件夹）
+
+= The block bitmap could not be read ({e}), so it is unknown whether deleted files were overwritten.
+> 无法读取块位图（{e}），因此不知道已删除的文件是否被覆盖。
+
+= The journal could not be read ({e}), so fewer deleted files are found.
+> 无法读取日志（{e}），因此找到的已删除文件会更少。
+
+= ext4 wipes the block list of a deleted file; diskscope finds it in older copies kept in the journal, which holds only the most recent changes. Files not listed may still turn up with "Deep: search by content".
+> ext4 会清除已删除文件的块列表；diskscope 从日志中保留的旧副本里找回它，但日志只保存最近的更改。没有列出的文件，仍可能通过“深度：按内容搜索”找到。
+
+= the journal could not be read
+> 无法读取日志

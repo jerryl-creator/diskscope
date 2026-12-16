@@ -343,7 +343,7 @@ impl Rescue {
     fn open_image_sources(&mut self) {
         let path = PathBuf::from(&self.rec_image);
         match recover::sources_in_image(&path) {
-            Ok(v) if v.is_empty() => self.msg = Some((format!("No NTFS, FAT or exFAT volume found in {}", path.display()), true)),
+            Ok(v) if v.is_empty() => self.msg = Some((format!("No NTFS, FAT, exFAT or ext4 volume found in {}", path.display()), true)),
             Ok(v) => {
                 let list = self.rec_sources.get_or_insert_with(Vec::new);
                 for s in v {
@@ -936,7 +936,7 @@ impl Rescue {
         let src = srcs.get(self.rec_sel);
         let mut out = vec![Line::from(vec![
             Span::from("Volume (←→, g refresh, o image): ").bold(),
-            Span::raw(src.map_or("no NTFS, FAT or exFAT volume found".into(), |s| s.label.clone())),
+            Span::raw(src.map_or("no NTFS, FAT, exFAT or ext4 volume found".into(), |s| s.label.clone())),
         ])];
         if src.is_some_and(|s| s.ssd) {
             out.push(Line::from("! SSD: with TRIM, deleted files are usually erased (zeros, or random bytes on BitLocker), even when rated Good.").fg(Color::Yellow));
@@ -958,7 +958,7 @@ impl Rescue {
                 "No readable filesystem: press c to search by content (photos, videos, documents)."
             } else if src.is_some() {
                 "Press ⏎ to read the file list, or c to search by content."
-            } else { "No NTFS, FAT or exFAT volume found here (unmounted ones need admin). Press o to open a disk or partition image." }).fg(ACCENT));
+            } else { "No NTFS, FAT, exFAT or ext4 volume found here (unmounted ones need admin). Press o to open a disk or partition image." }).fg(ACCENT));
             return out;
         };
         let key = (self.filter.to_lowercase(), self.rec_all, Arc::as_ptr(&l) as usize);

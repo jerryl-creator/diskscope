@@ -1,4 +1,5 @@
-//! File recovery from NTFS volumes, read-only.
+//! File recovery from NTFS volumes, read-only (FAT and exFAT in `fat`,
+//! ext2/3/4 in `ext`).
 //!
 //! Deleting a file on NTFS only marks its MFT record as free and its
 //! clusters as unused; the record keeps the name, folder, size and the
@@ -23,6 +24,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 pub mod carve;
+mod ext;
 mod fat;
 
 /// Seconds since 1970 for a calendar date and time (UTC; Howard Hinnant's
@@ -292,12 +294,13 @@ fn folder_of(recs: &[Rec], mut parent_ref: u64) -> String {
 
 /// Lists the files described by the MFT. `progress(done, total)` returns
 /// false to cancel.
-/// Every file the volume still describes, deleted or not: NTFS, FAT12/16/32
-/// or exFAT, chosen from the boot sector.
+/// Every file the volume still describes, deleted or not: NTFS, FAT12/16/32,
+/// exFAT or ext2/3/4, chosen from the boot sector or superblock.
 pub fn list(vol: &(impl Volume + ?Sized), progress: impl FnMut(u64, u64) -> bool) -> io::Result<Listing> {
     match fsprobe::probe(vol, 0).map(|p| p.fs) {
         Some(Fs::Fat12 | Fs::Fat16 | Fs::Fat32) => fat::list_fat(vol),
         Some(Fs::ExFat) => fat::list_exfat(vol),
+        Some(Fs::Ext2 | Fs::Ext3 | Fs::Ext4) => ext::list_ext(vol, progress),
         _ => list_ntfs(vol, progress),
     }
 }
@@ -386,23 +389,24 @@ impl Used {
     }
 }
 
-/// The used-space map of an NTFS, FAT or exFAT volume.
+/// The used-space map of an NTFS, FAT, exFAT or ext4 volume.
 pub fn used_space(vol: &(impl Volume + ?Sized)) -> io::Result<Used> {
     match fsprobe::probe(vol, 0).map(|p| p.fs) {
         Some(Fs::Fat12 | Fs::Fat16 | Fs::Fat32) => fat::used_fat(vol),
         Some(Fs::ExFat) => fat::used_exfat(vol),
+        Some(Fs::Ext2 | Fs::Ext3 | Fs::Ext4) => ext::used_ext(vol),
         Some(Fs::Ntfs) => {
             let (b, recs) = read_records(vol, &[])?;
             let bits = ntfs_bitmap(vol, &b, &recs).ok_or_else(|| ntfs::bad(crate::t!("the volume bitmap could not be read")))?;
             Ok(Used { start: 0, cluster: b.cluster, bits })
         }
-        _ => Err(io::Error::new(io::ErrorKind::Unsupported, crate::t!("no NTFS, FAT or exFAT filesystem here"))),
+        _ => Err(io::Error::new(io::ErrorKind::Unsupported, crate::t!("no NTFS, FAT, exFAT or ext4 filesystem here"))),
     }
 }
 
 /// Filesystems file recovery can read.
 pub fn supported(fs: Fs) -> bool {
-    matches!(fs, Fs::Ntfs | Fs::Fat12 | Fs::Fat16 | Fs::Fat32 | Fs::ExFat)
+    matches!(fs, Fs::Ntfs | Fs::Fat12 | Fs::Fat16 | Fs::Fat32 | Fs::ExFat | Fs::Ext2 | Fs::Ext3 | Fs::Ext4)
 }
 
 /// Where the time of an NTFS file list went, for the self-test report: is
@@ -906,7 +910,7 @@ pub fn sources(disks: &[Disk]) -> Vec<Source> {
         let file = crate::rawio::open_read(&d.path).ok();
         for p in &d.partitions {
             let os_fs = p.fs.as_deref().map(str::to_lowercase).unwrap_or_default();
-            let os_known = matches!(os_fs.as_str(), "ntfs" | "ntfs3" | "fat" | "fat12" | "fat16" | "fat32" | "vfat" | "exfat");
+            let os_known = matches!(os_fs.as_str(), "ntfs" | "ntfs3" | "fat" | "fat12" | "fat16" | "fat32" | "vfat" | "exfat" | "ext2" | "ext3" | "ext4");
             let probed = file.as_ref().and_then(|f| fsprobe::probe(f, p.start)).map(|x| x.fs);
             let at = p.mount.as_ref().map_or(String::new(), |m| format!(" ({m})"));
             // Windows: a BitLocker partition that is unlocked and has a
@@ -929,6 +933,7 @@ pub fn sources(disks: &[Disk]) -> Vec<Source> {
             // Probed when readable (admin); else what the OS says it is.
             let fs = match probed {
                 Some(f) if supported(f) => f.label().to_string(),
+                None if os_known && os_fs.starts_with("ext") => os_fs.clone(),
                 None if os_known => os_fs.to_uppercase().replace("VFAT", "FAT").replace("NTFS3", "NTFS"),
                 _ => continue,
             };

@@ -6,6 +6,16 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **File recovery from ext2/3/4** (Linux drives, NAS disks, Raspberry Pi
+  and Android SD cards), alongside NTFS, FAT and exFAT. Existing files are
+  listed with their folders; deleted ones come back from older copies of
+  their inode in the journal, since ext4 wipes a deleted file's block list.
+  Names come from removed folder entries, or the file is named by its
+  inode with an extension guessed from its contents. Deleted files are
+  rated against the block bitmap, and "Deep: search by content" skips the
+  space existing files use.
+
 ## [0.7.0] - 2026-12-16
 
 ### Added

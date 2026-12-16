@@ -178,13 +178,16 @@ Screenshots are made from a demo folder and disk image by
   from its backup boot sector. Restoring is queued in the Partitions view,
   with the usual dry run and table backup. The original disk ID is kept so
   Windows boot entries stay valid.
-- **Recover files** – NTFS, FAT12/16/32 and exFAT (USB sticks, SD and
-  camera cards): lists every file the filesystem still describes, deleted
+- **Recover files** – NTFS, FAT12/16/32, exFAT (USB sticks, SD and
+  camera cards) and ext2/3/4 (Linux drives, NAS disks, Raspberry Pi cards): lists every file the filesystem still describes, deleted
   or not, and rates each deleted one by checking its clusters against the
   volume bitmap or FAT (good, partly or fully overwritten). On FAT a deleted
   file is read as one piece from its first cluster (true for most files);
   the lost first letter comes back from the long name. On exFAT most
-  deleted files are exact. On Windows, unlocked BitLocker drives are read
+  deleted files are exact. ext4 wipes a deleted file's block list, so it
+  comes back from older copies in the filesystem journal (recent deletions;
+  older ones may turn up by content), with its name from the folder's
+  leftover entries. On Windows, unlocked BitLocker drives are read
   through their drive letter. **Preview** any file before recovering it:
   a thumbnail for photos, text or a hex dump otherwise, and a verdict on
   whether the data still looks like the file its name says (a `.jpg` that
@@ -381,7 +384,6 @@ crates/gui    main.rs, parts.rs (partitions view), recovery.rs, info.rs, checks.
 
 ## Roadmap
 
-- File recovery for ext4 (NTFS, FAT and exFAT so far).
 - Carving camera RAW files (CR2, NEF, ARW) and fragmented files.
 - Filesystem-aware grow (resize2fs / NTFS extend) after growing a partition.
 
