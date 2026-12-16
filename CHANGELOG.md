@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-16
+
 ### Added
 - **SMART and drive details through USB enclosures**: SATA drives via
   standard ATA pass-through (16- or 12-byte), NVMe drives via JMicron
@@ -281,7 +283,8 @@ First release (withdrawn; use 0.1.1).
 - TUI: the same tabs, keyboard-driven, with five colour themes.
 - Fuzz tests for every parser that reads from a disk.
 
-[Unreleased]: https://github.com/jerryl-creator/diskscope/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/jerryl-creator/diskscope/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/jerryl-creator/diskscope/releases/tag/v0.7.0
 [0.6.0]: https://github.com/jerryl-creator/diskscope/releases/tag/v0.6.0
 [0.5.0]: https://github.com/jerryl-creator/diskscope/releases/tag/v0.5.0
 [0.4.1]: https://github.com/jerryl-creator/diskscope/releases/tag/v0.4.1
