@@ -1599,8 +1599,8 @@
 = This is a virtual disk: it has no SMART data. That is normal in a virtual machine.
 > 这是虚拟磁盘：它没有 SMART 数据。在虚拟机中这很正常。
 
-= This USB drive does not pass SMART data through: most flash drives and many USB enclosures don't. That is normal, not a fault.
-> 这个 USB 磁盘不传递 SMART 数据：大多数 U 盘和很多 USB 硬盘盒都不传递。这很正常，不是故障。
+= This USB drive does not pass SMART data through. diskscope tried standard ATA pass-through and the JMicron, ASMedia and Realtek NVMe bridges. Most flash drives and some enclosures pass nothing: that is normal, not a fault.
+> 这个 USB 磁盘不传递 SMART 数据。diskscope 尝试了标准的 ATA 直通，以及 JMicron、ASMedia 和 Realtek 的 NVMe 桥接芯片。大多数 U 盘和部分硬盘盒什么都不传递：这很正常，不是故障。
 
 = This drive or its controller does not answer SMART queries.
 > 这块磁盘或它的控制器不响应 SMART 查询。
@@ -3749,3 +3749,45 @@
 
 = Read the whole drive again to check the repair
 > 重新读取整块磁盘，检查修复效果
+
+= ATA pass-through (SAT-16)
+> ATA 直通（SAT-16）
+
+= ATA pass-through (SAT-12)
+> ATA 直通（SAT-12）
+
+= NVMe via JMicron bridge
+> 通过 JMicron 桥接芯片的 NVMe
+
+= NVMe via ASMedia bridge
+> 通过 ASMedia 桥接芯片的 NVMe
+
+= NVMe via Realtek bridge
+> 通过 Realtek 桥接芯片的 NVMe
+
+= Pass-through
+> 直通方式
+
+= short reply from the USB bridge
+> USB 桥接芯片的回复过短
+
+= the USB bridge did not answer
+> USB 桥接芯片没有响应
+
+= the USB bridge does not support this command
+> USB 桥接芯片不支持这个命令
+
+= the USB bridge passes no ATA or NVMe commands
+> USB 桥接芯片不传递任何 ATA 或 NVMe 命令
+
+= the USB bridge passes no ATA or NVMe commands ({e})
+> USB 桥接芯片不传递任何 ATA 或 NVMe 命令（{e}）
+
+= the USB bridge returned no data
+> USB 桥接芯片没有返回数据
+
+= unexpected reply from the JMicron bridge
+> JMicron 桥接芯片的回复不符合预期
+
+= SCSI status 0x{status:02x}, sense key 0x{key:x}
+> SCSI 状态 0x{status:02x}，sense key 0x{key:x}

@@ -112,6 +112,11 @@ Screenshots are made from a demo folder and disk image by
   logical/physical sector size, bus (NVMe/SATA/USB), system-disk tag.
 - **Health** – native SMART: NVMe health log and ATA attributes and thresholds.
   No smartctl needed.
+  - **USB enclosures** – SMART and drive details of the drive inside, through
+    the bridge chip: standard ATA pass-through (SAT-16 / SAT-12) for SATA
+    drives, and the JMicron, ASMedia and Realtek commands for NVMe drives.
+    The first route that answers is remembered; drive info shows which one.
+    Flash drives and enclosures that pass nothing are reported as such.
   - **History** – every SMART read is saved (at most hourly unless something
     changed), per drive by model and serial, in `~/.local/share/diskscope/history`
     or `%LOCALAPPDATA%\diskscope\history`. Charts of temperature, wear,

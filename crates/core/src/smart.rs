@@ -3,6 +3,7 @@
 //! * NVMe: the SMART / Health Information log page (0x02).
 //! * SATA: ATA `SMART READ DATA` + `READ THRESHOLDS`, sent through
 //!   SG_IO ATA PASS-THROUGH(16) on Linux or `SMART_RCV_DRIVE_DATA` on Windows.
+//! * USB enclosures: through the bridge chip, see [`crate::usbsmart`].
 //!
 //! Reading SMART needs root / Administrator on both systems.
 
@@ -83,7 +84,9 @@ pub const COUNTERS: [(&str, bool); 9] = [
 
 /// Reads SMART data for `disk`.
 pub fn read(disk: &Disk) -> io::Result<Health> {
-    let r = if disk.bus == Bus::Nvme {
+    let r = if disk.bus == Bus::Usb {
+        crate::usbsmart::smart(disk)
+    } else if disk.bus == Bus::Nvme {
         imp::nvme_log(disk).map(|log| parse_nvme(&log))
     } else {
         imp::ata_smart(disk).map(|(data, thresholds)| parse_ata(&data, thresholds.as_deref()))
@@ -105,7 +108,7 @@ pub fn unsupported(disk: &Disk, e: io::Error) -> io::Error {
         // VirtualBox answers with "I/O device error" (1117), others vary.
         crate::t!("This is a virtual disk: it has no SMART data. That is normal in a virtual machine.")
     } else if disk.bus == Bus::Usb {
-        crate::t!("This USB drive does not pass SMART data through: most flash drives and many USB enclosures don't. That is normal, not a fault.")
+        crate::t!("This USB drive does not pass SMART data through. diskscope tried standard ATA pass-through and the JMicron, ASMedia and Realtek NVMe bridges. Most flash drives and some enclosures pass nothing: that is normal, not a fault.")
     } else {
         crate::t!("This drive or its controller does not answer SMART queries.")
     };
@@ -121,11 +124,17 @@ pub fn is_virtual(model: &str) -> bool {
 
 /// Raw NVMe Identify data (4096 bytes): `cns` 1 = controller, 0 = namespace.
 pub fn nvme_identify(disk: &Disk, cns: u32, nsid: u32) -> io::Result<Vec<u8>> {
+    if disk.bus == Bus::Usb {
+        return crate::usbsmart::nvme_identify(disk, cns, nsid).map_err(|e| unsupported(disk, e));
+    }
     imp::nvme_identify(disk, cns, nsid).map_err(|e| unsupported(disk, e))
 }
 
 /// Raw ATA IDENTIFY DEVICE data (512 bytes).
 pub fn ata_identify(disk: &Disk) -> io::Result<Vec<u8>> {
+    if disk.bus == Bus::Usb {
+        return crate::usbsmart::ata_identify(disk).map_err(|e| unsupported(disk, e));
+    }
     imp::ata_identify(disk).map_err(|e| unsupported(disk, e))
 }
 

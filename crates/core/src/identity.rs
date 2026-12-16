@@ -332,7 +332,19 @@ pub fn read(disk: &Disk, health: Option<&Health>) -> Identity {
 
     let mut extra: Vec<Section> = Vec::new();
     let mut detailed = false;
-    if disk.bus == Bus::Nvme {
+    // A USB enclosure: whichever kind of drive its bridge lets us reach.
+    let usb = (disk.bus == Bus::Usb).then(|| crate::usbsmart::route(disk));
+    match &usb {
+        Some(Ok(r)) => link.add(crate::t!("Pass-through"), r.label().to_string()),
+        Some(Err(e)) => id.notes.push(crate::smart::unsupported(disk, std::io::Error::new(e.kind(), e.to_string())).to_string()),
+        None => {}
+    }
+    let nvme = disk.bus == Bus::Nvme || matches!(usb, Some(Ok(r)) if r.nvme());
+    let ata = match &usb {
+        Some(r) => matches!(r, Ok(r) if !r.nvme()),
+        None => matches!(disk.bus, Bus::Sata | Bus::Scsi | Bus::Other),
+    };
+    if nvme {
         match crate::smart::nvme_identify(disk, 1, 0) {
             Ok(raw) => {
                 if let Some(c) = parse_nvme_controller(&raw) {
@@ -344,7 +356,7 @@ pub fn read(disk: &Disk, health: Option<&Health>) -> Identity {
             }
             Err(e) => id.notes.push(crate::tf!("Detailed NVMe data unavailable: {e}")),
         }
-    } else if matches!(disk.bus, Bus::Sata | Bus::Scsi | Bus::Usb | Bus::Other) {
+    } else if ata {
         match crate::smart::ata_identify(disk) {
             Ok(raw) => {
                 if let Some(a) = parse_ata_identify(&raw) {
@@ -375,7 +387,7 @@ pub fn read(disk: &Disk, health: Option<&Health>) -> Identity {
     }
     id.sections.extend(extra);
 
-    let ssd = disk.bus == Bus::Nvme || disk.rotational == Some(false);
+    let ssd = nvme || disk.rotational == Some(false);
     if ssd && id.trim == Some(true) {
         id.notes.push(
             crate::t!("TRIM is supported: when files are deleted, the drive erases their blocks soon after. \

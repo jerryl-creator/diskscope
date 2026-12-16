@@ -50,6 +50,7 @@ pub mod surface;
 pub mod task;
 pub mod trash;
 pub mod units;
+pub mod usbsmart;
 pub mod userdirs;
 pub mod verify;
 

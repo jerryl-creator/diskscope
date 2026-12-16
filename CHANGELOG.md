@@ -7,6 +7,11 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **SMART and drive details through USB enclosures**: SATA drives via
+  standard ATA pass-through (16- or 12-byte), NVMe drives via JMicron
+  (JMS583 and similar), ASMedia (ASM2362/2364) and Realtek
+  (RTL9210/9211/9220) bridges. Works on Windows too, which before read
+  nothing through USB. Drive info shows the route used.
 - **Repair bad sectors** (Tests → Surface scan, after a scan that found
   unreadable sectors): writes them so the drive swaps them for spares.
 - Sectors that read on a retry keep their data; the rest become zeros,

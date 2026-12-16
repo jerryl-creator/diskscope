@@ -1599,8 +1599,8 @@
 = This is a virtual disk: it has no SMART data. That is normal in a virtual machine.
 > Ini cakera maya: ia tiada data SMART. Itu normal dalam mesin maya.
 
-= This USB drive does not pass SMART data through: most flash drives and many USB enclosures don't. That is normal, not a fault.
-> Pemacu USB ini tidak menghantar data SMART: kebanyakan pemacu kilat dan banyak kepungan USB tidak berbuat demikian. Itu normal, bukan kerosakan.
+= This USB drive does not pass SMART data through. diskscope tried standard ATA pass-through and the JMicron, ASMedia and Realtek NVMe bridges. Most flash drives and some enclosures pass nothing: that is normal, not a fault.
+> Pemacu USB ini tidak menghantar data SMART. diskscope telah mencuba laluan terus ATA standard serta jambatan NVMe JMicron, ASMedia dan Realtek. Kebanyakan pemacu kilat dan sesetengah kepungan tidak menghantar apa-apa: itu normal, bukan kerosakan.
 
 = This drive or its controller does not answer SMART queries.
 > Pemacu ini atau pengawalnya tidak menjawab pertanyaan SMART.
@@ -3749,3 +3749,45 @@
 
 = Read the whole drive again to check the repair
 > Baca seluruh pemacu semula untuk menyemak pembaikan
+
+= ATA pass-through (SAT-16)
+> Laluan terus ATA (SAT-16)
+
+= ATA pass-through (SAT-12)
+> Laluan terus ATA (SAT-12)
+
+= NVMe via JMicron bridge
+> NVMe melalui jambatan JMicron
+
+= NVMe via ASMedia bridge
+> NVMe melalui jambatan ASMedia
+
+= NVMe via Realtek bridge
+> NVMe melalui jambatan Realtek
+
+= Pass-through
+> Laluan terus
+
+= short reply from the USB bridge
+> jawapan pendek daripada jambatan USB
+
+= the USB bridge did not answer
+> jambatan USB tidak menjawab
+
+= the USB bridge does not support this command
+> jambatan USB tidak menyokong arahan ini
+
+= the USB bridge passes no ATA or NVMe commands
+> jambatan USB tidak menghantar sebarang arahan ATA atau NVMe
+
+= the USB bridge passes no ATA or NVMe commands ({e})
+> jambatan USB tidak menghantar sebarang arahan ATA atau NVMe ({e})
+
+= the USB bridge returned no data
+> jambatan USB tidak memulangkan data
+
+= unexpected reply from the JMicron bridge
+> jawapan tidak dijangka daripada jambatan JMicron
+
+= SCSI status 0x{status:02x}, sense key 0x{key:x}
+> Status SCSI 0x{status:02x}, kunci sense 0x{key:x}
