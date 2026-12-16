@@ -1,13 +1,13 @@
 //! Background health checks: read SMART for every drive on a schedule,
 //! add the readings to the history, and show a desktop notification when
 //! a new problem appears. Without this the history only grows while
-//! someone has diskscope open with administrator rights.
+//! someone has DiskSight open with administrator rights.
 //!
 //! * Linux: a systemd timer (daily, and 10 minutes after boot) runs
-//!   `diskscope --check-health` as root. `DISKSCOPE_UID` in the unit makes
+//!   `disksight --check-health` as root. `DISKSIGHT_UID` in the unit makes
 //!   the readings land in that user's history folder, and notifications go
 //!   to their desktop session (`notify-send`).
-//! * Windows: a Task Scheduler task runs `diskscope-gui.exe --check-health`
+//! * Windows: a Task Scheduler task runs `disksight-gui.exe --check-health`
 //!   daily with highest privileges as the user who set it up; the GUI
 //!   program has no console, so nothing flashes, and a problem shows a
 //!   message box.
@@ -19,7 +19,9 @@ use std::io;
 use std::path::PathBuf;
 
 /// Name of the systemd units / scheduled task.
-pub const NAME: &str = "diskscope-health";
+pub const NAME: &str = "disksight-health";
+/// Their name before 0.8, when the app was called diskscope.
+const OLD: &str = "diskscope-health";
 
 /// What one run found.
 #[derive(Debug, Default)]
@@ -100,8 +102,8 @@ fn save_notified(keys: &[String]) {
 pub fn message(new: &[(String, Alert)]) -> (String, String) {
     let worst = new.iter().map(|(_, a)| a.level).max().unwrap_or(Status::Warning);
     let title = match worst {
-        Status::Failing => crate::t!("diskscope: a drive is failing"),
-        _ => crate::t!("diskscope: drive health warning"),
+        Status::Failing => crate::t!("DiskSight: a drive is failing"),
+        _ => crate::t!("DiskSight: drive health warning"),
     };
     let body = new.iter().map(|(d, a)| format!("{d}: {}", a.text)).collect::<Vec<_>>().join("\n");
     (title.to_string(), body)
@@ -129,7 +131,7 @@ pub fn notify(title: &str, body: &str) -> io::Result<()> {
             }
             None => Command::new("notify-send"),
         };
-        let status = cmd.args(["--app-name=diskscope", "--icon=diskscope", "--urgency=critical", title, body]).status()?;
+        let status = cmd.args(["--app-name=DiskSight", "--icon=disksight", "--urgency=critical", title, body]).status()?;
         if status.success() { Ok(()) } else { Err(io::Error::other(crate::tf!("notify-send failed ({status})"))) }
     }
     #[cfg(not(any(unix, windows)))]
@@ -172,15 +174,28 @@ pub fn main() -> i32 {
 
 // ------------------------------------------------------------ scheduling
 
-/// Whether the scheduled check is set up.
+/// Whether the scheduled check is set up (under either name).
 pub fn installed() -> bool {
+    installed_as(NAME) || installed_as(OLD)
+}
+
+fn installed_as(name: &str) -> bool {
     #[cfg(windows)]
     {
-        schtasks(&["/Query", "/TN", NAME]).is_ok()
+        schtasks(&["/Query", "/TN", name]).is_ok()
     }
     #[cfg(not(windows))]
     {
-        unit_dir().join(format!("{NAME}.timer")).exists()
+        unit_dir().join(format!("{name}.timer")).exists()
+    }
+}
+
+/// A check set up before the rename runs the old program, which the new
+/// installers remove: set it up again for this one. Needs administrator
+/// rights; does nothing otherwise.
+pub fn upgrade_old() {
+    if crate::is_elevated() == Some(true) && installed_as(OLD) && !installed_as(NAME) {
+        let _ = install();
     }
 }
 
@@ -197,6 +212,7 @@ pub fn install() -> io::Result<()> {
     {
         let tr = crate::tf!("\"{}\" --check-health", exe.display());
         schtasks(&["/Create", "/F", "/TN", NAME, "/TR", &tr, "/SC", "DAILY", "/ST", "12:00", "/RL", "HIGHEST"])?;
+        let _ = remove_as(OLD);
         Ok(())
     }
     #[cfg(not(windows))]
@@ -205,36 +221,50 @@ pub fn install() -> io::Result<()> {
             .map(|i| i.uid)
             .ok_or_else(|| io::Error::other(crate::t!("run this with sudo (or Restart as administrator) as the user whose desktop should get the warnings")))?;
         if crate::elevate::which("systemctl").is_none() {
-            return Err(io::Error::new(io::ErrorKind::Unsupported, crate::t!("systemd was not found; schedule `diskscope --check-health` as root with your own tool")));
+            return Err(io::Error::new(io::ErrorKind::Unsupported, crate::t!("systemd was not found; schedule `disksight --check-health` as root with your own tool")));
         }
         std::fs::write(unit_dir().join(format!("{NAME}.service")), service_unit(&exe, uid))?;
         std::fs::write(unit_dir().join(format!("{NAME}.timer")), TIMER_UNIT)?;
         systemctl(&["daemon-reload"])?;
-        systemctl(&["enable", "--now", &format!("{NAME}.timer")])
+        systemctl(&["enable", "--now", &format!("{NAME}.timer")])?;
+        if installed_as(OLD) {
+            let _ = remove_as(OLD);
+        }
+        Ok(())
     }
 }
 
 #[cfg(not(windows))]
 fn service_unit(exe: &std::path::Path, uid: u32) -> String {
-    crate::tf!("[Unit]\nDescription=diskscope drive health check\n\n[Service]\nType=oneshot\nEnvironment=DISKSCOPE_UID={uid}\nExecStart=\"{}\" --check-health\nNice=10\nIOSchedulingClass=idle\n",
+    crate::tf!("[Unit]\nDescription=DiskSight drive health check\n\n[Service]\nType=oneshot\nEnvironment=DISKSIGHT_UID={uid}\nExecStart=\"{}\" --check-health\nNice=10\nIOSchedulingClass=idle\n",
         exe.display()
     )
 }
 
 #[cfg(not(windows))]
-const TIMER_UNIT: &str = "[Unit]\nDescription=Daily diskscope drive health check\n\n[Timer]\nOnBootSec=10min\nOnUnitActiveSec=1d\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n";
+const TIMER_UNIT: &str = "[Unit]\nDescription=Daily DiskSight drive health check\n\n[Timer]\nOnBootSec=10min\nOnUnitActiveSec=1d\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n";
 
-/// Removes the scheduled check.
+/// Removes the scheduled check (under either name).
 pub fn remove() -> io::Result<()> {
+    if installed_as(OLD) {
+        remove_as(OLD)?;
+    }
+    if installed_as(NAME) || !cfg!(windows) {
+        remove_as(NAME)?;
+    }
+    Ok(())
+}
+
+fn remove_as(name: &str) -> io::Result<()> {
     #[cfg(windows)]
     {
-        schtasks(&["/Delete", "/F", "/TN", NAME]).map(|_| ())
+        schtasks(&["/Delete", "/F", "/TN", name]).map(|_| ())
     }
     #[cfg(not(windows))]
     {
-        let _ = systemctl(&["disable", "--now", &format!("{NAME}.timer")]);
+        let _ = systemctl(&["disable", "--now", &format!("{name}.timer")]);
         for ext in ["timer", "service"] {
-            let p = unit_dir().join(format!("{NAME}.{ext}"));
+            let p = unit_dir().join(format!("{name}.{ext}"));
             if p.exists() {
                 std::fs::remove_file(p)?;
             }
@@ -246,7 +276,7 @@ pub fn remove() -> io::Result<()> {
 /// A short line about the schedule for the UI.
 pub fn describe() -> String {
     if !installed() {
-        return crate::t!("Off: readings are only saved while diskscope is open with administrator rights.").into();
+        return crate::t!("Off: readings are only saved while DiskSight is open with administrator rights.").into();
     }
     if cfg!(windows) {
         crate::t!("On: Task Scheduler checks all drives daily at 12:00 and shows a message if a problem appears.").into()
@@ -306,7 +336,7 @@ mod tests {
     fn message_names_drive_and_problem() {
         let a = Alert { level: Status::Failing, text: "Reallocated sectors rose from 0 to 12".into(), topic: "Reallocated sectors".into() };
         let (title, body) = message(&[("KINGSTON SA400 (sda)".into(), a)]);
-        assert_eq!(title, "diskscope: a drive is failing");
+        assert_eq!(title, "DiskSight: a drive is failing");
         assert_eq!(body, "KINGSTON SA400 (sda): Reallocated sectors rose from 0 to 12");
     }
 }

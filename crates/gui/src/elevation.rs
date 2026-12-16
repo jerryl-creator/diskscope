@@ -1,10 +1,10 @@
 //! "Restart as administrator": any page can ask through [`button`]; the
 //! app starts the elevated copy and closes once that copy is up.
 
-use diskscope_core::{t, tf};
+use disksight_core::{t, tf};
 use crate::icons;
 use crate::theme::{YELLOW, pal};
-use diskscope_core::elevate;
+use disksight_core::elevate;
 use eframe::egui::{self, RichText};
 #[cfg(unix)]
 use std::path::PathBuf;
@@ -16,7 +16,7 @@ static REQUESTED: AtomicBool = AtomicBool::new(false);
 /// "Restart as administrator", or the command to type when that is not
 /// possible. Shows nothing when already elevated.
 pub fn button(ui: &mut egui::Ui) {
-    if diskscope_core::is_elevated() != Some(false) {
+    if disksight_core::is_elevated() != Some(false) {
         return;
     }
     if elevate::available() {
@@ -65,7 +65,7 @@ impl Elevating {
 
     #[cfg(unix)]
     fn start(args: Vec<String>) -> Result<Elevating, String> {
-        let ready = std::env::temp_dir().join(format!("diskscope-ready-{}", std::process::id()));
+        let ready = std::env::temp_dir().join(format!("disksight-ready-{}", std::process::id()));
         let child = elevate::spawn_gui(&args, &ready).map_err(|e| e.to_string())?;
         Ok(Elevating { child, ready, since: Instant::now() })
     }
@@ -129,7 +129,7 @@ impl Elevating {
             });
             ui.add_space(6.0);
             let how = if cfg!(windows) { t!("Answer the Windows administrator prompt.") } else { t!("Enter your password in the system dialog.") };
-            ui.label(RichText::new(tf!("{how} A new diskscope window opens on this page, and this one closes.")).color(p.weak));
+            ui.label(RichText::new(tf!("{how} A new DiskSight window opens on this page, and this one closes.")).color(p.weak));
             if self.since.elapsed().as_secs() > 60 {
                 ui.label(RichText::new(t!("No answer yet? The dialog may be behind other windows.")).small().color(p.weak));
             }

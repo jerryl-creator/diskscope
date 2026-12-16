@@ -1,13 +1,13 @@
 //! Makes startup failures visible. The release build has no console on
 //! Windows, so errors and panics go to a log file and a message box.
 
-use diskscope_core::tf;
+use disksight_core::tf;
 use std::io::Write;
 use std::path::PathBuf;
 
-/// `%TEMP%\diskscope-gui.log` on Windows, `$TMPDIR/diskscope-gui.log` elsewhere.
+/// `%TEMP%\disksight-gui.log` on Windows, `$TMPDIR/disksight-gui.log` elsewhere.
 pub fn log_path() -> PathBuf {
-    std::env::temp_dir().join("diskscope-gui.log")
+    std::env::temp_dir().join("disksight-gui.log")
 }
 
 pub fn log(msg: &str) {
@@ -29,7 +29,7 @@ pub fn fatal(msg: &str) {
     {
         use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
         let w = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
-        let (text, title) = (w(msg), w("diskscope"));
+        let (text, title) = (w(msg), w("DiskSight"));
         unsafe { MessageBoxW(std::ptr::null_mut(), text.as_ptr(), title.as_ptr(), MB_OK | MB_ICONERROR) };
     }
     #[cfg(not(windows))]
@@ -40,7 +40,7 @@ pub fn install_panic_hook() {
     std::panic::set_hook(Box::new(|info| {
         let bt = std::backtrace::Backtrace::force_capture();
         log(&tf!("PANIC: {info}\n{bt}"));
-        fatal(&tf!("diskscope stopped because of an internal error:\n\n{info}\n\nDetails were saved to {}",
+        fatal(&tf!("DiskSight stopped because of an internal error:\n\n{info}\n\nDetails were saved to {}",
             log_path().display()
         ));
     }));
@@ -49,7 +49,7 @@ pub fn install_panic_hook() {
 /// Remembers which renderer is starting, so a launch that dies hard
 /// (no panic, no error) can be detected on the next start.
 fn state_path() -> PathBuf {
-    std::env::temp_dir().join("diskscope-gui.state")
+    std::env::temp_dir().join("disksight-gui.state")
 }
 
 pub fn set_state(s: &str) {

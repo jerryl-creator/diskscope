@@ -3,12 +3,12 @@
 //! page (Recover files, Health or Usage) with the choice already made;
 //! "All tools" leaves for the full app at any point.
 
-use diskscope_core::{t, tf};
+use disksight_core::{t, tf};
 use crate::icons;
 use crate::theme::{self, GREEN, YELLOW, pal};
-use diskscope_core::drives::{Bus, Disk};
-use diskscope_core::recover::Source;
-use diskscope_core::units::human;
+use disksight_core::drives::{Bus, Disk};
+use disksight_core::recover::Source;
+use disksight_core::units::human;
 use eframe::egui::{self, Color32, RichText, Sense, vec2};
 use std::path::PathBuf;
 
@@ -43,7 +43,7 @@ const COLUMN: f32 = 620.0;
 const VIOLET: Color32 = Color32::from_rgb(0x9b, 0x7b, 0xe8);
 
 impl Guide {
-    /// `show_at_start`: the "Show this screen when diskscope opens" box.
+    /// `show_at_start`: the "Show this screen when DiskSight opens" box.
     pub fn show(&mut self, ui: &mut egui::Ui, disks: &[Disk], sources: &[Source], home: PathBuf, show_at_start: &mut bool) -> Option<Out> {
         let p = pal(ui);
         let mut out = None;
@@ -55,7 +55,7 @@ impl Guide {
                 }
             } else {
                 ui.label(RichText::new(icons::HARD_DRIVES).size(22.0).color(p.accent));
-                ui.label(RichText::new("diskscope").size(19.0).strong().color(p.text));
+                ui.label(RichText::new("disksight").size(19.0).strong().color(p.text));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.add(theme::icon_button(icons::SIDEBAR_SIMPLE, t!("All tools"))).on_hover_text(t!("The full app, with every tool")).clicked() {
@@ -112,7 +112,7 @@ impl Guide {
         }
         ui.add_space(16.0);
         ui.vertical_centered(|ui| {
-            ui.checkbox(show_at_start, RichText::new(t!("Show this screen when diskscope opens")).color(p.weak));
+            ui.checkbox(show_at_start, RichText::new(t!("Show this screen when DiskSight opens")).color(p.weak));
         });
         None
     }
@@ -349,7 +349,7 @@ mod tests {
     #[test]
     fn the_start_screen_box_can_be_turned_off() {
         let mut h = harness(Vec::new(), Vec::new());
-        h.get_by_label("Show this screen when diskscope opens").click();
+        h.get_by_label("Show this screen when DiskSight opens").click();
         h.run_steps(2);
         assert!(!h.state().at_start);
     }

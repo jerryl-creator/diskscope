@@ -162,10 +162,10 @@ impl Look {
     }
 }
 
-/// `~/.config/diskscope/tui` (or `%APPDATA%\diskscope\tui`), one key=value per line.
+/// `~/.config/disksight/tui` (or `%APPDATA%\disksight\tui`), one key=value per line.
 fn file() -> Option<PathBuf> {
     // The user's folder, also under sudo.
-    Some(diskscope_core::userdirs::config_dir().join("tui"))
+    Some(disksight_core::userdirs::config_dir().join("tui"))
 }
 
 /// The saved theme; with none saved, "No colour" when `NO_COLOR` is set.
@@ -182,7 +182,7 @@ pub fn load() -> Look {
 
 pub fn save(look: Look) {
     let Some(f) = file() else { return };
-    let _ = diskscope_core::userdirs::write(&f, format!("theme={}\n", look.key()).as_bytes());
+    let _ = disksight_core::userdirs::write(&f, format!("theme={}\n", look.key()).as_bytes());
 }
 
 #[cfg(test)]

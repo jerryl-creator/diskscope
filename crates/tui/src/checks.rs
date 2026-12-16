@@ -1,12 +1,12 @@
 //! Tests tab modes besides the surface scan: speed test (b) and
 //! free-space fill & verify (v). Both write only their own test files.
 
-use diskscope_core::bench::{self, Bench};
-use diskscope_core::drives::Disk;
-use diskscope_core::report::Extra;
-use diskscope_core::smart::Health;
-use diskscope_core::units::{self, human};
-use diskscope_core::verify::{self, Cell, Verify};
+use disksight_core::bench::{self, Bench};
+use disksight_core::drives::Disk;
+use disksight_core::report::Extra;
+use disksight_core::smart::Health;
+use disksight_core::units::{self, human};
+use disksight_core::verify::{self, Cell, Verify};
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::{Constraint, Layout, Rect};

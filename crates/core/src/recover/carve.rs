@@ -954,12 +954,12 @@ mod tests {
         assert!(l.items.is_empty(), "{:?}", l.items.iter().map(|i| &i.name).collect::<Vec<_>>());
     }
 
-    /// Manual check on a real image: DISKSCOPE_CARVE_IMAGE=<image>
-    /// DISKSCOPE_CARVE_EXPECT=<folder of the original files>.
+    /// Manual check on a real image: DISKSIGHT_CARVE_IMAGE=<image>
+    /// DISKSIGHT_CARVE_EXPECT=<folder of the original files>.
     #[test]
     #[ignore]
     fn real_image() {
-        let (Some(img), Some(dir)) = (std::env::var_os("DISKSCOPE_CARVE_IMAGE"), std::env::var_os("DISKSCOPE_CARVE_EXPECT")) else { return };
+        let (Some(img), Some(dir)) = (std::env::var_os("DISKSIGHT_CARVE_IMAGE"), std::env::var_os("DISKSIGHT_CARVE_EXPECT")) else { return };
         let f = std::fs::File::open(&img).unwrap();
         let len = f.metadata().unwrap().len();
         let l = search(&f, len, |_, _| true).unwrap();

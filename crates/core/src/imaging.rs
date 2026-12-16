@@ -167,7 +167,7 @@ impl RangeMap {
 
     /// GNU ddrescue map file text.
     pub fn to_text(&self, pos: u64, status: char, pass: u8) -> String {
-        let mut s = crate::tf!("# Mapfile. Created by diskscope {}\n# current_pos  current_status  current_pass\n0x{pos:08X}     {status}               {pass}\n#      pos        size  status\n",
+        let mut s = crate::tf!("# Mapfile. Created by DiskSight {}\n# current_pos  current_status  current_pass\n0x{pos:08X}     {status}               {pass}\n#      pos        size  status\n",
             env!("CARGO_PKG_VERSION")
         );
         for (p, l, st) in self.areas() {

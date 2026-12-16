@@ -785,7 +785,7 @@ mod tests {
     /// back byte for byte the same after a refresh.
     #[test]
     fn refresh_on_an_image_file_changes_nothing() {
-        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../target/diskscope-remap-{}", std::process::id()));
+        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../target/disksight-remap-{}", std::process::id()));
         let data: Vec<u8> = (0..2 * crate::surface::CHUNK as usize).map(|i| (i * 7 % 256) as u8).collect();
         std::fs::write(&p, &data).unwrap();
         let path = p.to_string_lossy().into_owned();

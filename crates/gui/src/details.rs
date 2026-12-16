@@ -1,13 +1,13 @@
 //! Details panel beside the treemap: what the selected tile (or the
 //! current folder) holds, by file type, and its largest files.
 
-use diskscope_core::{t, tf};
+use disksight_core::{t, tf};
 use crate::files_view::date;
 use crate::icons;
 use crate::theme::{self, card, pal};
-use diskscope_core::category::Category;
-use diskscope_core::scan::{Filter, Found, Node, find_files};
-use diskscope_core::units::human;
+use disksight_core::category::Category;
+use disksight_core::scan::{Filter, Found, Node, find_files};
+use disksight_core::units::human;
 use eframe::egui::{self, RichText, Sense, vec2};
 use std::collections::BTreeSet;
 

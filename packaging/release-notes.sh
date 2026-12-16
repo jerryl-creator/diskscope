@@ -40,11 +40,11 @@ cat <<NOTES
 $SECTION
 
 ### Downloads
-- **Windows**: \`diskscope-$VERSION-windows-x64.zip\`, unzip, then run \`diskscope-gui.exe\` (or \`install.cmd\` to add it to the Start menu). SmartScreen may warn because the exe is not code-signed: *More info → Run anyway*.
-- **Linux** (x86-64, glibc 2.35+): \`diskscope-$VERSION-linux-x64.tar.gz\`, unpack, then run \`sh packaging/install-linux.sh\`.
+- **Windows**: \`disksight-$VERSION-windows-x64.zip\`, unzip, then run \`disksight-gui.exe\` (or \`install.cmd\` to add it to the Start menu). SmartScreen may warn because the exe is not code-signed: *More info → Run anyway*.
+- **Linux** (x86-64, glibc 2.35+): \`disksight-$VERSION-linux-x64.tar.gz\`, unpack, then run \`sh packaging/install-linux.sh\`.
 
 Check a download: compare it with \`SHA256SUMS.txt\`, or verify that it was built here from this tag:
 \`\`\`
-gh attestation verify diskscope-$VERSION-windows-x64.zip --repo $REPO
+gh attestation verify disksight-$VERSION-windows-x64.zip --repo $REPO
 \`\`\`
 NOTES

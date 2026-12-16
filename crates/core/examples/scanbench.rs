@@ -1,6 +1,6 @@
 //! Disk usage scan speed:
-//!     cargo run --release -p diskscope-core --example scanbench -- PATH
-use diskscope_core::scan::{Progress, ScanOptions, scan};
+//!     cargo run --release -p disksight-core --example scanbench -- PATH
+use disksight_core::scan::{Progress, ScanOptions, scan};
 use std::sync::atomic::Ordering::Relaxed;
 
 fn main() {

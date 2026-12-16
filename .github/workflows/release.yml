@@ -68,7 +68,7 @@ jobs:
         run: cargo build --release
       - name: Check the glibc version the binaries need
         run: |
-          for b in diskscope diskscope-gui; do
+          for b in disksight disksight-gui; do
             need=$(objdump -T "target/release/$b" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -V | tail -1)
             echo "$b needs glibc $need"
             test "$(printf '%s\n%s\n' "$need" "$MAX_GLIBC" | sort -V | tail -1)" = "$MAX_GLIBC" \
@@ -76,10 +76,10 @@ jobs:
           done
       - name: Linux tarball
         run: |
-          OUT=diskscope-$VERSION-linux-x64
+          OUT=disksight-$VERSION-linux-x64
           mkdir -p "target/dist/$OUT/packaging"
-          cp target/release/diskscope target/release/diskscope-gui README.md LICENSE-MIT LICENSE-APACHE "target/dist/$OUT/"
-          cp packaging/install-linux.sh packaging/diskscope.svg packaging/diskscope.desktop packaging/diskscope-tui.desktop "target/dist/$OUT/packaging/"
+          cp target/release/disksight target/release/disksight-gui README.md LICENSE-MIT LICENSE-APACHE "target/dist/$OUT/"
+          cp packaging/install-linux.sh packaging/disksight.svg packaging/disksight.desktop packaging/disksight-tui.desktop "target/dist/$OUT/packaging/"
           tar -C target/dist -czf "target/dist/$OUT.tar.gz" "$OUT"
       - uses: actions/upload-artifact@v7
         with:

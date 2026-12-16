@@ -1,4 +1,4 @@
-# diskscope: Simplified Chinese (简体中文). Format: see crates/core/src/i18n.rs.
+# DiskSight: Simplified Chinese (简体中文). Format: see crates/core/src/i18n.rs.
 
 = I deleted files by mistake
 > 我误删了文件
@@ -249,11 +249,11 @@
 = {}: no SMART (normal for USB drives)
 > {}：没有 SMART（U 盘一般如此）
 
-= diskscope: a drive is failing
-> diskscope：有磁盘正在损坏
+= DiskSight: a drive is failing
+> disksight：有磁盘正在损坏
 
-= diskscope: drive health warning
-> diskscope：磁盘健康警告
+= DiskSight: drive health warning
+> disksight：磁盘健康警告
 
 = notify-send failed ({status})
 > notify-send 失败（{status}）
@@ -261,11 +261,11 @@
 = run this with sudo (or Restart as administrator) as the user whose desktop should get the warnings
 > 请用 sudo 运行（或以管理员身份重启），并以需要接收警告的桌面用户身份运行
 
-= systemd was not found; schedule `diskscope --check-health` as root with your own tool
-> 找不到 systemd；请用你自己的工具以 root 身份定时运行 `diskscope --check-health`
+= systemd was not found; schedule `disksight --check-health` as root with your own tool
+> 找不到 systemd；请用你自己的工具以 root 身份定时运行 `disksight --check-health`
 
-= Off: readings are only saved while diskscope is open with administrator rights.
-> 关：只有当 diskscope 以管理员权限打开时才会保存读数。
+= Off: readings are only saved while DiskSight is open with administrator rights.
+> 关：只有当 DiskSight 以管理员权限打开时才会保存读数。
 
 = On: Task Scheduler checks all drives daily at 12:00 and shows a message if a problem appears.
 > 开：任务计划程序每天 12:00 检查所有磁盘，出现问题时会显示消息。
@@ -670,8 +670,8 @@
 = only Linux and Windows are supported
 > 仅支持 Linux 和 Windows
 
-= Right-click diskscope and choose "Run as administrator"
-> 右键单击 diskscope，选择“以管理员身份运行”
+= Right-click DiskSight and choose "Run as administrator"
+> 右键单击 disksight，选择“以管理员身份运行”
 
 = pkexec is not installed. Run this in a terminal instead:\n{}
 > 未安装 pkexec。请在终端中运行：\n{}
@@ -1264,8 +1264,8 @@
 = internal check failed: rendered table differs from the plan
 > 内部检查失败：生成的分区表与计划不一致
 
-= not a diskscope partition-table backup (or damaged)
-> 不是 diskscope 的分区表备份（或已损坏）
+= not a DiskSight partition-table backup (or damaged)
+> 不是 DiskSight 的分区表备份（或已损坏）
 
 = the disk is busy (in use by a mount, swap, LVM or another program)
 > 磁盘正忙（被挂载、交换分区、LVM 或其他程序占用）
@@ -1597,8 +1597,8 @@
 = This is a virtual disk: it has no SMART data. That is normal in a virtual machine.
 > 这是虚拟磁盘：它没有 SMART 数据。在虚拟机中这很正常。
 
-= This USB drive does not pass SMART data through. diskscope tried standard ATA pass-through and the JMicron, ASMedia and Realtek NVMe bridges. Most flash drives and some enclosures pass nothing: that is normal, not a fault.
-> 这个 USB 磁盘不传递 SMART 数据。diskscope 尝试了标准的 ATA 直通，以及 JMicron、ASMedia 和 Realtek 的 NVMe 桥接芯片。大多数 U 盘和部分硬盘盒什么都不传递：这很正常，不是故障。
+= This USB drive does not pass SMART data through. DiskSight tried standard ATA pass-through and the JMicron, ASMedia and Realtek NVMe bridges. Most flash drives and some enclosures pass nothing: that is normal, not a fault.
+> 这个 USB 磁盘不传递 SMART 数据。DiskSight 尝试了标准的 ATA 直通，以及 JMicron、ASMedia 和 Realtek 的 NVMe 桥接芯片。大多数 U 盘和部分硬盘盒什么都不传递：这很正常，不是故障。
 
 = This drive or its controller does not answer SMART queries.
 > 这块磁盘或它的控制器不响应 SMART 查询。
@@ -2074,8 +2074,8 @@
 = Enter your password in the system dialog.
 > 请在系统对话框中输入你的密码。
 
-= {how} A new diskscope window opens on this page, and this one closes.
-> {how} 会在此页面打开一个新的 diskscope 窗口，并关闭这个窗口。
+= {how} A new DiskSight window opens on this page, and this one closes.
+> {how} 会在此页面打开一个新的 DiskSight 窗口，并关闭这个窗口。
 
 = No answer yet? The dialog may be behind other windows.
 > 还没有反应？对话框可能被其他窗口挡住了。
@@ -2146,8 +2146,8 @@
 = Copy a whole drive onto another one, e.g. before the old one fails.
 > 把整块磁盘复制到另一块上，例如在旧盘坏掉之前。
 
-= Show this screen when diskscope opens
-> 打开 diskscope 时显示此界面
+= Show this screen when DiskSight opens
+> 打开 DiskSight 时显示此界面
 
 = Where were the files?
 > 文件原来在哪里？
@@ -2278,8 +2278,8 @@
 = Something looks missing or damaged: a scan only reads the disk.
 > 看起来有东西丢失或损坏：扫描只会读取磁盘。
 
-= diskscope could not open its window.\n\n{}\n\nThis usually means the graphics driver is missing or too old. Updating the GPU driver normally fixes it.\n\nLog: {}
-> diskscope 无法打开窗口。\n\n{}\n\n这通常说明显卡驱动缺失或过旧。更新显卡驱动一般就能解决。\n\n日志：{}
+= DiskSight could not open its window.\n\n{}\n\nThis usually means the graphics driver is missing or too old. Updating the GPU driver normally fixes it.\n\nLog: {}
+> DiskSight 无法打开窗口。\n\n{}\n\n这通常说明显卡驱动缺失或过旧。更新显卡驱动一般就能解决。\n\n日志：{}
 
 = Tests
 > 测试
@@ -3316,8 +3316,8 @@
 = {}\n{}\nClick to preview
 > {}\n{}\n单击预览
 
-= diskscope stopped because of an internal error:\n\n{info}\n\nDetails were saved to {}
-> diskscope 因内部错误而停止：\n\n{info}\n\n详细信息已保存到 {}
+= DiskSight stopped because of an internal error:\n\n{info}\n\nDetails were saved to {}
+> DiskSight 因内部错误而停止：\n\n{info}\n\n详细信息已保存到 {}
 
 = Midnight
 > 午夜
@@ -3679,8 +3679,8 @@
 = {} could not be fixed
 > {} 个无法修复
 
-= A drive swaps an unreadable sector for a spare when the sector is written. diskscope can write them for you: sectors that still read keep their data; the rest become zeros.
-> 扇区被写入时，磁盘会用备用扇区替换无法读取的扇区。diskscope 可以替你写入它们：仍能读取的扇区会保留数据，其余的会变成零。
+= A drive swaps an unreadable sector for a spare when the sector is written. DiskSight can write them for you: sectors that still read keep their data; the rest become zeros.
+> 扇区被写入时，磁盘会用备用扇区替换无法读取的扇区。DiskSight 可以替你写入它们：仍能读取的扇区会保留数据，其余的会变成零。
 
 = Very slow blocks can be read and written back unchanged, so the drive can move weak sectors before they fail.
 > 非常慢的块可以被读取并原样写回，让磁盘在脆弱扇区坏掉之前把它们换掉。
@@ -3805,8 +3805,8 @@
 = The journal could not be read ({e}), so fewer deleted files are found.
 > 无法读取日志（{e}），因此找到的已删除文件会更少。
 
-= ext4 wipes the block list of a deleted file; diskscope finds it in older copies kept in the journal, which holds only the most recent changes. Files not listed may still turn up with "Deep: search by content".
-> ext4 会清除已删除文件的块列表；diskscope 从日志中保留的旧副本里找回它，但日志只保存最近的更改。没有列出的文件，仍可能通过“深度：按内容搜索”找到。
+= ext4 wipes the block list of a deleted file; DiskSight finds it in older copies kept in the journal, which holds only the most recent changes. Files not listed may still turn up with "Deep: search by content".
+> ext4 会清除已删除文件的块列表；DiskSight 从日志中保留的旧副本里找回它，但日志只保存最近的更改。没有列出的文件，仍可能通过“深度：按内容搜索”找到。
 
 = the journal could not be read
 > 无法读取日志

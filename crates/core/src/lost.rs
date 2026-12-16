@@ -427,7 +427,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         // Same value as the partition tests: tests run in parallel.
         let shared = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/ptest/backups");
-        unsafe { std::env::set_var("DISKSCOPE_BACKUP_DIR", shared) };
+        unsafe { std::env::set_var("DISKSIGHT_BACKUP_DIR", shared) };
         let p = dir.join(format!("lost-{name}-{}.img", std::process::id()));
         let f = std::fs::File::create(&p).unwrap();
         f.set_len(size).unwrap();
@@ -595,12 +595,12 @@ mod tests {
     }
 }
 
-/// Scans a real disk image: `DISKSCOPE_LOST_IMAGE=path cargo test -- --ignored real_image`.
+/// Scans a real disk image: `DISKSIGHT_LOST_IMAGE=path cargo test -- --ignored real_image`.
 #[cfg(test)]
 #[test]
 #[ignore]
 fn real_image() {
-    let p = std::path::PathBuf::from(std::env::var("DISKSCOPE_LOST_IMAGE").expect("set DISKSCOPE_LOST_IMAGE"));
+    let p = std::path::PathBuf::from(std::env::var("DISKSIGHT_LOST_IMAGE").expect("set DISKSIGHT_LOST_IMAGE"));
     let t = Target::image(&p).unwrap();
     let table = partition::io::read_table(&t).unwrap();
     let f = std::fs::File::open(&p).unwrap();
@@ -613,7 +613,7 @@ fn real_image() {
     for op in &ops {
         eprintln!("{}", op.describe(&table));
     }
-    if std::env::var_os("DISKSCOPE_LOST_APPLY").is_some() {
+    if std::env::var_os("DISKSIGHT_LOST_APPLY").is_some() {
         let mut ed = partition::Editor::open(t).unwrap();
         for op in ops {
             ed.push(op).unwrap();

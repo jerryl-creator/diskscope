@@ -3,18 +3,18 @@
 //! with a i m d l f r. The source disk is only ever read; restoring
 //! partitions is handed to the Partitions tab (dry run + backup).
 
-use diskscope_core::assistant::{self, Situation, Tool};
-use diskscope_core::drives::Disk;
-use diskscope_core::identity::{self, Identity};
-use diskscope_core::imaging::{self, St};
-use diskscope_core::layout::{self, RowKind, StorageMap};
-use diskscope_core::lost;
-use diskscope_core::partition::{Op, Style, Target};
-use diskscope_core::recover::{self, Listing};
-use diskscope_core::report::{self, Extra};
-use diskscope_core::smart::Health;
-use diskscope_core::task::Task;
-use diskscope_core::units::human;
+use disksight_core::assistant::{self, Situation, Tool};
+use disksight_core::drives::Disk;
+use disksight_core::identity::{self, Identity};
+use disksight_core::imaging::{self, St};
+use disksight_core::layout::{self, RowKind, StorageMap};
+use disksight_core::lost;
+use disksight_core::partition::{Op, Style, Target};
+use disksight_core::recover::{self, Listing};
+use disksight_core::report::{self, Extra};
+use disksight_core::smart::Health;
+use disksight_core::task::Task;
+use disksight_core::units::human;
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -545,7 +545,7 @@ impl Rescue {
                                         !t.cancelled()
                                     })
                                 })
-                                .map_err(|e| diskscope_core::rawio::denied(e).to_string())
+                                .map_err(|e| disksight_core::rawio::denied(e).to_string())
                             });
                             self.rec_list = Some((src, t));
                             self.carving = true;
@@ -564,7 +564,7 @@ impl Rescue {
                                         !t.cancelled()
                                     })
                                 })
-                                .map_err(|e| diskscope_core::rawio::denied(e).to_string())
+                                .map_err(|e| disksight_core::rawio::denied(e).to_string())
                             });
                             self.rec_list = Some((src, t));
                             self.msg = None;
@@ -824,7 +824,7 @@ impl Rescue {
         }
         if !m.detailed {
             out.push(Line::raw(""));
-            out.push(Line::styled(format!("Filesystem details need admin ({}).", diskscope_core::ELEVATE_HINT), DIM));
+            out.push(Line::styled(format!("Filesystem details need admin ({}).", disksight_core::ELEVATE_HINT), DIM));
         }
         out
     }
@@ -945,7 +945,7 @@ impl Rescue {
             out.push(Line::raw(if self.carving {
 {
                 let (d, n) = (t.done.load(Relaxed), t.total.load(Relaxed));
-                let eta = diskscope_core::units::time_left(d, n, t.elapsed_secs()).map(|e| format!(" · {e}")).unwrap_or_default();
+                let eta = disksight_core::units::time_left(d, n, t.elapsed_secs()).map(|e| format!(" · {e}")).unwrap_or_default();
                 format!("Searching by content… {} of {} · {} found{eta} (x stops)", human(d), human(n), t.note())
             }
             } else {
@@ -1043,7 +1043,7 @@ type Peek = (usize, String, Option<bool>, Vec<String>);
 
 /// The verdict and first lines (text or hex) of file `i`: 64 KiB at most.
 fn peek(src: &recover::Source, l: &Listing, i: usize) -> Peek {
-    use diskscope_core::preview;
+    use disksight_core::preview;
     let it = &l.items[i];
     match recover::with_volume(src, |v| recover::read_item(v, l, i, 64 << 10)) {
         Ok((bytes, _)) => {
@@ -1056,7 +1056,7 @@ fn peek(src: &recover::Source, l: &Listing, i: usize) -> Peek {
 }
 
 /// Volumes with a filesystem first, then whole disks for a content search.
-fn all_sources(disks: &[diskscope_core::drives::Disk]) -> Vec<recover::Source> {
+fn all_sources(disks: &[disksight_core::drives::Disk]) -> Vec<recover::Source> {
     let mut v = recover::sources(disks);
     v.extend(recover::disk_sources(disks));
     v

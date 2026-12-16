@@ -10,19 +10,19 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 const USAGE: &str = "\
-diskscope — disk usage, drives, SMART health and surface scan
+DiskSight — disk usage, drives, SMART health and surface scan
 
 USAGE:
-    diskscope [PATH]      browse disk usage of PATH (default: current folder)
-    diskscope --selftest  try every feature on this machine and save a report
+    disksight [PATH]      browse disk usage of PATH (default: current folder)
+    disksight --selftest  try every feature on this machine and save a report
                           (disks are only read; run as root / Administrator)
-    diskscope --probe-usb [NAME]
+    disksight --probe-usb [NAME]
                           show how each USB drive's enclosure answers SMART
                           and Identify commands (read-only; root / Admin)
-    diskscope --check-health
+    disksight --check-health
                           read SMART for every drive, save it to the health
                           history, notify the desktop about new problems
-    diskscope --install-health-check / --remove-health-check
+    disksight --install-health-check / --remove-health-check
                           run --check-health daily in the background
                           (systemd timer / Task Scheduler; needs admin)
 
@@ -33,8 +33,8 @@ OPTIONS:
 Press ? inside the app for keys. SMART and surface scans need root / Administrator.";
 
 fn selftest() -> anyhow::Result<()> {
-    use diskscope_core::selftest;
-    println!("diskscope self-test: disks are only read; temporary test files are removed at the end.\n");
+    use disksight_core::selftest;
+    println!("DiskSight self-test: disks are only read; temporary test files are removed at the end.\n");
     let checks = selftest::run(|c| println!("[{}] {} ({:.1} s)\n       {}", c.outcome.tag(), c.name, c.secs, c.detail));
     let text = selftest::text(&checks);
     let path = selftest::report_path();
@@ -55,17 +55,17 @@ fn selftest() -> anyhow::Result<()> {
 
 /// `--probe-usb [NAME]`: what each way into a USB enclosure answers.
 fn probe_usb(name: Option<String>) -> anyhow::Result<()> {
-    use diskscope_core::usbsmart::{self, Answer};
-    let disks: Vec<_> = diskscope_core::drives::list()?
+    use disksight_core::usbsmart::{self, Answer};
+    let disks: Vec<_> = disksight_core::drives::list()?
         .into_iter()
-        .filter(|d| d.bus == diskscope_core::drives::Bus::Usb && name.as_ref().is_none_or(|n| *n == d.name || *n == d.path))
+        .filter(|d| d.bus == disksight_core::drives::Bus::Usb && name.as_ref().is_none_or(|n| *n == d.name || *n == d.path))
         .collect();
     if disks.is_empty() {
         println!("No USB drive found{}.", name.map_or(String::new(), |n| format!(" named {n}")));
         return Ok(());
     }
     for d in &disks {
-        println!("{} ({}, {})", d.name, d.model, diskscope_core::units::human(d.size));
+        println!("{} ({}, {})", d.name, d.model, disksight_core::units::human(d.size));
         match usbsmart::diagnose(d) {
             Err(e) => println!("  can't open it: {e}"),
             Ok((vid, answers)) => {
@@ -81,7 +81,7 @@ fn probe_usb(name: Option<String>) -> anyhow::Result<()> {
                 }
             }
         }
-        match diskscope_core::smart::read(d) {
+        match disksight_core::smart::read(d) {
             Ok(h) => println!("  => SMART read: {}, {} attribute(s), temperature {:?}", h.status.label(), h.attributes.len(), h.temperature_c),
             Err(e) => println!("  => SMART read failed: {e}"),
         }
@@ -90,6 +90,9 @@ fn probe_usb(name: Option<String>) -> anyhow::Result<()> {
 }
 
 fn main() -> anyhow::Result<()> {
+    // Before 0.8 the app was called diskscope: take its settings along.
+    disksight_core::userdirs::migrate_old_name();
+    disksight_core::autocheck::upgrade_old();
     let mut root = None;
     let mut look = None;
     let mut args = std::env::args().skip(1);
@@ -107,26 +110,26 @@ fn main() -> anyhow::Result<()> {
             }
             "--selftest" => return selftest(),
             "--probe-usb" => return probe_usb(args.next()),
-            "--check-health" => std::process::exit(diskscope_core::autocheck::main()),
+            "--check-health" => std::process::exit(disksight_core::autocheck::main()),
             "--install-health-check" => {
-                diskscope_core::autocheck::install()?;
-                println!("{}", diskscope_core::autocheck::describe());
+                disksight_core::autocheck::install()?;
+                println!("{}", disksight_core::autocheck::describe());
                 return Ok(());
             }
             "--remove-health-check" => {
-                diskscope_core::autocheck::remove()?;
-                println!("{}", diskscope_core::autocheck::describe());
+                disksight_core::autocheck::remove()?;
+                println!("{}", disksight_core::autocheck::describe());
                 return Ok(());
             }
             "-V" | "--version" => {
-                println!("diskscope {}", env!("CARGO_PKG_VERSION"));
+                println!("DiskSight {}", env!("CARGO_PKG_VERSION"));
                 return Ok(());
             }
             _ => root = Some(PathBuf::from(arg)),
         }
     }
     let root = match root {
-        Some(p) => diskscope_core::scan::clean_path(
+        Some(p) => disksight_core::scan::clean_path(
             std::fs::canonicalize(&p).map_err(|e| anyhow::anyhow!("{}: {e}", p.display()))?,
         ),
         None => std::env::current_dir()?,
@@ -155,8 +158,8 @@ fn main() -> anyhow::Result<()> {
     // "!" pressed: the terminal goes to sudo, which asks for the password.
     #[cfg(unix)]
     if app.restart_admin && result.is_ok() {
-        println!("Restarting diskscope with sudo…");
-        let e = diskscope_core::elevate::exec_sudo(&app.restart_args());
+        println!("Restarting DiskSight with sudo…");
+        let e = disksight_core::elevate::exec_sudo(&app.restart_args());
         return Err(anyhow::anyhow!("could not start sudo: {e}"));
     }
     result
@@ -183,7 +186,7 @@ mod tests {
             .join("\n")
     }
 
-    /// `cargo test -p diskscope -- --nocapture` prints every view.
+    /// `cargo test -p disksight -- --nocapture` prints every view.
     #[test]
     fn renders_all_views() {
         use ratatui::crossterm::event::{KeyCode, KeyEvent};
@@ -212,7 +215,7 @@ mod tests {
         disk.name = "fake-disk".into();
         disk.path = img.to_string_lossy().into();
         disk.size = 64 << 20;
-        let scan = diskscope_core::surface::start(&disk);
+        let scan = disksight_core::surface::start(&disk);
         while !scan.is_finished() {
             std::thread::sleep(Duration::from_millis(10));
         }
@@ -241,7 +244,7 @@ mod tests {
         use ratatui::crossterm::event::{KeyCode, KeyEvent};
         let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/ptest");
         std::fs::create_dir_all(&dir).unwrap();
-        unsafe { std::env::set_var("DISKSCOPE_BACKUP_DIR", dir.join("backups")) };
+        unsafe { std::env::set_var("DISKSIGHT_BACKUP_DIR", dir.join("backups")) };
         let img = dir.join("tui.img");
         let _ = std::fs::remove_file(&img);
         std::fs::File::create(&img).unwrap().set_len(64 << 20).unwrap();
@@ -283,8 +286,8 @@ mod tests {
         println!("{}\n", render(&app));
         assert!(!app.quit);
 
-        let t = diskscope_core::partition::io::read_table(
-            &diskscope_core::partition::Target::image(&img).unwrap(),
+        let t = disksight_core::partition::io::read_table(
+            &disksight_core::partition::Target::image(&img).unwrap(),
         )
         .unwrap();
         assert_eq!(t.entries.len(), 2);
@@ -298,11 +301,11 @@ mod tests {
     /// partition, restore it through the Partitions tab, check the result.
     #[test]
     fn recovery_tab_restores_a_lost_partition() {
-        use diskscope_core::partition::{Target, io};
+        use disksight_core::partition::{Target, io};
         use ratatui::crossterm::event::{KeyCode, KeyEvent};
         let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/ptest");
         std::fs::create_dir_all(&dir).unwrap();
-        unsafe { std::env::set_var("DISKSCOPE_BACKUP_DIR", dir.join("backups")) };
+        unsafe { std::env::set_var("DISKSIGHT_BACKUP_DIR", dir.join("backups")) };
         let img = dir.join("tui-lost.img");
         let f = std::fs::File::create(&img).unwrap();
         f.set_len(64 << 20).unwrap();
@@ -313,7 +316,7 @@ mod tests {
         sb[0x38..0x3A].copy_from_slice(&0xEF53u16.to_le_bytes());
         sb[0x60..0x64].copy_from_slice(&0x40u32.to_le_bytes());
         sb[0x78..0x7C].copy_from_slice(b"home");
-        diskscope_core::rawio::write_all_at(&f, &sb, (1 << 20) + 1024).unwrap();
+        disksight_core::rawio::write_all_at(&f, &sb, (1 << 20) + 1024).unwrap();
         drop(f);
 
         let mut app = app::App::new(dir.clone());
@@ -361,7 +364,7 @@ mod tests {
     #[ignore]
     fn demo_frames() {
         use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-        let (Some(dir), Some(out)) = (std::env::var_os("DISKSCOPE_DEMO_DIR"), std::env::var_os("DISKSCOPE_FRAMES")) else {
+        let (Some(dir), Some(out)) = (std::env::var_os("DISKSIGHT_DEMO_DIR"), std::env::var_os("DISKSIGHT_FRAMES")) else {
             return;
         };
         let out = PathBuf::from(out);
@@ -427,7 +430,7 @@ mod tests {
              <rect width='{w}' height='{h}' rx='12' fill='{bg0}'/>\
              <rect width='{w}' height='{bar}' rx='12' fill='#0d0f13'/><rect y='{}' width='{w}' height='12' fill='#0d0f13'/>\
              <circle cx='22' cy='17' r='6' fill='#ff5f57'/><circle cx='42' cy='17' r='6' fill='#febc2e'/><circle cx='62' cy='17' r='6' fill='#28c840'/>\
-             <text x='{}' y='22' fill='#7d8494' font-size='13' text-anchor='middle'>diskscope</text>",
+             <text x='{}' y='22' fill='#7d8494' font-size='13' text-anchor='middle'>disksight</text>",
             bar - 12.0,
             w / 2.0
         );

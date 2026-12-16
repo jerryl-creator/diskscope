@@ -2,9 +2,9 @@
 //! green / yellow / red only for status.
 
 use crate::app::{App, Modal, Tab};
-use diskscope_core::surface::Cell;
-use diskscope_core::units::human;
-use diskscope_core::{history, smart, surface};
+use disksight_core::surface::Cell;
+use disksight_core::units::human;
+use disksight_core::{history, smart, surface};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Style, Stylize};
@@ -49,7 +49,7 @@ pub fn draw(f: &mut Frame, app: &App) {
 }
 
 fn draw_header(f: &mut Frame, area: Rect, app: &App) {
-    let mut spans = vec![Span::from(" diskscope ").bold().fg(ACCENT), Span::raw("  ")];
+    let mut spans = vec![Span::from(" DiskSight ").bold().fg(ACCENT), Span::raw("  ")];
     for (i, t) in Tab::ALL.iter().enumerate() {
         let label = format!(" {} {} ", i + 1, t.title());
         spans.push(if *t == app.tab {
@@ -59,9 +59,9 @@ fn draw_header(f: &mut Frame, area: Rect, app: &App) {
         });
         spans.push(Span::raw(" "));
     }
-    let who = match diskscope_core::is_elevated() {
+    let who = match disksight_core::is_elevated() {
         Some(true) => Line::from(Span::from("root ").fg(Color::Yellow)),
-        Some(false) if diskscope_core::elevate::available() => {
+        Some(false) if disksight_core::elevate::available() => {
             Line::from(vec![Span::styled("user · ", DIM), Span::from("!").fg(ACCENT).bold(), Span::styled(" admin ", DIM)])
         }
         Some(false) => Line::from(Span::styled("user ", DIM)),
@@ -727,7 +727,7 @@ fn draw_partitions(f: &mut Frame, area: Rect, app: &App) {
 
 fn draw_parts_dialog(f: &mut Frame, app: &App) {
     use crate::parts::{Dialog, Field, FormKind};
-    use diskscope_core::partition as pt;
+    use disksight_core::partition as pt;
     let Some(d) = &app.parts.dialog else { return };
     match d {
         Dialog::Info { title, text, bad } => dialog(f, title, text, "any key to close", *bad),

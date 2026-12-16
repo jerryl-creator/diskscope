@@ -1,10 +1,10 @@
-//! Restarting diskscope with administrator rights.
+//! Restarting DiskSight with administrator rights.
 //!
 //! * Linux GUI: `pkexec` shows the desktop's password dialog and starts a
 //!   new copy as root with the display variables passed on. The new copy
-//!   creates `DISKSCOPE_READY_FILE` once its window is up, so the old one
+//!   creates `DISKSIGHT_READY_FILE` once its window is up, so the old one
 //!   only closes when the restart really happened.
-//! * Linux TUI: the terminal is handed to `sudo diskscope …`.
+//! * Linux TUI: the terminal is handed to `sudo disksight …`.
 //! * Windows: the UAC prompt ("runas"), for both front ends.
 //!
 //! The elevated copy keeps using the user's settings and folders through
@@ -14,7 +14,7 @@ use std::io;
 use std::path::Path;
 
 /// Env var naming the file an elevated GUI creates once its window is open.
-pub const READY_VAR: &str = "DISKSCOPE_READY_FILE";
+pub const READY_VAR: &str = "DISKSIGHT_READY_FILE";
 
 /// Whether a restart as administrator is possible and useful here.
 pub fn available() -> bool {
@@ -41,9 +41,9 @@ pub(crate) fn which(prog: &str) -> Option<std::path::PathBuf> {
 
 /// The command to type when the restart is not possible.
 pub fn manual_command(gui: bool) -> String {
-    let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "diskscope".into());
+    let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "disksight".into());
     if cfg!(windows) {
-        crate::t!("Right-click diskscope and choose \"Run as administrator\"").into()
+        crate::t!("Right-click DiskSight and choose \"Run as administrator\"").into()
     } else if gui {
         crate::tf!("sudo --preserve-env=WAYLAND_DISPLAY,XDG_RUNTIME_DIR,DISPLAY,XAUTHORITY {exe}")
     } else {
@@ -188,7 +188,7 @@ mod tests {
         let lines: Vec<&str> = args.lines().collect();
         println!("{args}");
         assert_eq!(lines[0], "env");
-        assert!(lines.iter().any(|l| l.starts_with("DISKSCOPE_READY_FILE=") && l.ends_with("/ready")));
+        assert!(lines.iter().any(|l| l.starts_with("DISKSIGHT_READY_FILE=") && l.ends_with("/ready")));
         assert!(lines.iter().any(|l| l.starts_with("XDG_RUNTIME_DIR=")));
         assert_eq!(&lines[lines.len() - 2..], ["--tab", "health"]);
     }

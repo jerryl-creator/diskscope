@@ -87,7 +87,7 @@ pub fn run(on_check: impl FnMut(&Check)) -> Vec<Check> {
     {
         base = home;
     }
-    let work = base.join(format!(".diskscope-selftest-{}", std::process::id()));
+    let work = base.join(format!(".disksight-selftest-{}", std::process::id()));
     let _ = fs::remove_dir_all(&work);
     let t0 = Instant::now();
     if let Err(e) = fs::create_dir_all(&work) {
@@ -98,7 +98,7 @@ pub fn run(on_check: impl FnMut(&Check)) -> Vec<Check> {
         "Environment",
         Outcome::Info,
         format!(
-            "diskscope {} · {} {} · {} · work folder {}",
+            "DiskSight {} · {} {} · {} · work folder {}",
             env!("CARGO_PKG_VERSION"),
             std::env::consts::OS,
             std::env::consts::ARCH,
@@ -334,7 +334,7 @@ fn round_trip(r: &mut Runner, sources: &[crate::recover::Source]) {
     let dir = base.join(&tag);
     let mut big = vec![0u8; 300_000];
     crate::rawio::pattern(&mut big, 0, 0xD15C);
-    let small = format!("diskscope self-test {tag}\n").into_bytes();
+    let small = format!("DiskSight self-test {tag}\n").into_bytes();
     // A file that stays: read through the recovery code, it must match
     // exactly. That separates "reading is wrong" from "TRIM erased the
     // deleted one" (on BitLocker erased blocks read back as random bytes).
@@ -519,7 +519,7 @@ fn write_checks(r: &mut Runner, disks: &[Disk], work: &Path) {
 pub fn text(checks: &[Check]) -> String {
     let count = |o: Outcome| checks.iter().filter(|c| c.outcome == o).count();
     let mut s = format!(
-        "diskscope self-test · {} UTC\n{} passed · {} failed · {} skipped · {} info\n\n",
+        "DiskSight self-test · {} UTC\n{} passed · {} failed · {} skipped · {} info\n\n",
         crate::report::utc(crate::report::now_unix()),
         count(Outcome::Pass),
         count(Outcome::Fail),
@@ -536,7 +536,7 @@ pub fn text(checks: &[Check]) -> String {
 /// started it (also under sudo, where HOME may be root's).
 pub fn report_path() -> PathBuf {
     let p = crate::report::default_path();
-    let name = p.file_name().unwrap().to_string_lossy().replace("diskscope-report", "diskscope-selftest").replace(".html", ".txt");
+    let name = p.file_name().unwrap().to_string_lossy().replace("disksight-report", "disksight-selftest").replace(".html", ".txt");
     p.with_file_name(name)
 }
 

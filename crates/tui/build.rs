@@ -2,5 +2,5 @@
 include!("../../packaging/windows-resource.rs");
 
 fn main() {
-    windows_resource("diskscope disk analyzer (terminal)");
+    windows_resource("DiskSight disk analyzer (terminal)");
 }

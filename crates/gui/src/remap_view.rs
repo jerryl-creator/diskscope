@@ -5,11 +5,11 @@
 
 use crate::icons;
 use crate::theme::{self, GREEN, RED, YELLOW, pal};
-use diskscope_core::remap::{self, Fate, Job, Plan};
-use diskscope_core::smart::Status;
-use diskscope_core::surface::{Cell, Scan};
-use diskscope_core::units::human;
-use diskscope_core::{drives, t, tf};
+use disksight_core::remap::{self, Fate, Job, Plan};
+use disksight_core::smart::Status;
+use disksight_core::surface::{Cell, Scan};
+use disksight_core::units::human;
+use disksight_core::{drives, t, tf};
 use eframe::egui::{self, RichText};
 use std::sync::Arc;
 
@@ -21,7 +21,7 @@ pub struct RemapUi {
     confirm: String,
     plan: Option<Plan>,
     job: Option<Arc<Job>>,
-    /// Debug builds, for screenshots (DISKSCOPE_DEMO): 1 opens the panel,
+    /// Debug builds, for screenshots (DISKSIGHT_DEMO): 1 opens the panel,
     /// 2 also starts the repair without typing.
     pub demo: u8,
 }
@@ -61,7 +61,7 @@ impl RemapUi {
         }
         if !self.open {
             let body = if bad > 0 {
-                t!("A drive swaps an unreadable sector for a spare when the sector is written. diskscope can write them for you: sectors that still read keep their data; the rest become zeros.")
+                t!("A drive swaps an unreadable sector for a spare when the sector is written. DiskSight can write them for you: sectors that still read keep their data; the rest become zeros.")
             } else {
                 t!("Very slow blocks can be read and written back unchanged, so the drive can move weak sectors before they fail.")
             };
@@ -196,7 +196,7 @@ impl RemapUi {
                 ui.label(RichText::new(t!("What the drive reports (SMART), before → after")).strong().color(p.text));
                 egui::Grid::new("remap_counters").num_columns(2).spacing([16.0, 4.0]).show(ui, |ui| {
                     for (name, before, after) in &counters {
-                        ui.label(diskscope_core::i18n::tr_any(name));
+                        ui.label(disksight_core::i18n::tr_any(name));
                         let f = |v: &Option<u64>| v.map_or("–".to_string(), |v| v.to_string());
                         ui.label(RichText::new(format!("{} → {}", f(before), f(after))).monospace());
                         ui.end_row();
@@ -256,11 +256,11 @@ mod tests {
         // SAFETY: set before any thread of this test reads it; other tests
         // never touch this file, so the simulated faults don't reach them.
         unsafe {
-            std::env::set_var("DISKSCOPE_FAKE_DISK", &img);
-            std::env::set_var("DISKSCOPE_FAKE_BAD", "5000,9001");
+            std::env::set_var("DISKSIGHT_FAKE_DISK", &img);
+            std::env::set_var("DISKSIGHT_FAKE_BAD", "5000,9001");
         }
-        let disk = diskscope_core::fault::disk().unwrap();
-        let scan = diskscope_core::surface::start(&disk);
+        let disk = disksight_core::fault::disk().unwrap();
+        let scan = disksight_core::surface::start(&disk);
         let t = Instant::now();
         while !scan.is_finished() {
             assert!(t.elapsed().as_secs() < 30);

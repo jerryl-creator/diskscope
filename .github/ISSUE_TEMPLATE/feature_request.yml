@@ -1,5 +1,5 @@
 name: Feature request
-description: An idea for something diskscope could do.
+description: An idea for something DiskSight could do.
 labels: [enhancement]
 body:
   - type: textarea

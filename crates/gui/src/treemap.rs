@@ -1,12 +1,12 @@
 //! Squarified treemap of a folder: one tile per entry, area = size,
 //! colour = file type. Big folders show their own contents nested inside.
 
-use diskscope_core::{t, tf};
+use disksight_core::{t, tf};
 use crate::icons;
 use crate::theme::{self, pal};
-use diskscope_core::category::Category;
-use diskscope_core::scan::Node;
-use diskscope_core::units::human;
+use disksight_core::category::Category;
+use disksight_core::scan::Node;
+use disksight_core::units::human;
 use eframe::egui::{self, Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 
 /// Most tiles drawn at one level; the rest are merged into one tile.

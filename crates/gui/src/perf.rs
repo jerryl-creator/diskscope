@@ -1,5 +1,5 @@
-//! `DISKSCOPE_PERF=1`: startup timeline and frame times on stderr, for
-//! finding what makes the app slow. `DISKSCOPE_PERF=N` (a number) also
+//! `DISKSIGHT_PERF=1`: startup timeline and frame times on stderr, for
+//! finding what makes the app slow. `DISKSIGHT_PERF=N` (a number) also
 //! draws N frames as fast as it can and then quits, for timing runs.
 
 use std::sync::OnceLock;
@@ -9,7 +9,7 @@ static START: OnceLock<Instant> = OnceLock::new();
 
 fn on() -> Option<&'static str> {
     static ON: OnceLock<Option<String>> = OnceLock::new();
-    ON.get_or_init(|| std::env::var("DISKSCOPE_PERF").ok()).as_deref()
+    ON.get_or_init(|| std::env::var("DISKSIGHT_PERF").ok()).as_deref()
 }
 
 /// Call first thing in main.

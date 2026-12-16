@@ -1,10 +1,10 @@
 //! Debug builds only: a simulated failing drive, to try the surface scan
 //! and bad-sector repair without a real one (and to take screenshots).
 //!
-//! * `DISKSCOPE_FAKE_DISK=FILE` adds FILE to the drive list as "Test drive".
-//! * `DISKSCOPE_FAKE_BAD=LBA,LBA,…` makes those 512-byte sectors of it fail
+//! * `DISKSIGHT_FAKE_DISK=FILE` adds FILE to the drive list as "Test drive".
+//! * `DISKSIGHT_FAKE_BAD=LBA,LBA,…` makes those 512-byte sectors of it fail
 //!   to read until they are written, like a drive's pending sectors.
-//! * `DISKSCOPE_FAKE_SLOW=MIB,MIB,…` makes reads of those 1 MiB blocks slow.
+//! * `DISKSIGHT_FAKE_SLOW=MIB,MIB,…` makes reads of those 1 MiB blocks slow.
 
 use crate::drives::{Bus, Disk};
 use std::collections::BTreeSet;
@@ -12,7 +12,7 @@ use std::io;
 use std::sync::{Mutex, OnceLock};
 
 fn fake_path() -> Option<String> {
-    std::env::var("DISKSCOPE_FAKE_DISK").ok().filter(|p| !p.is_empty())
+    std::env::var("DISKSIGHT_FAKE_DISK").ok().filter(|p| !p.is_empty())
 }
 
 fn list(var: &str) -> BTreeSet<u64> {
@@ -21,7 +21,7 @@ fn list(var: &str) -> BTreeSet<u64> {
 
 fn bad() -> &'static Mutex<BTreeSet<u64>> {
     static B: OnceLock<Mutex<BTreeSet<u64>>> = OnceLock::new();
-    B.get_or_init(|| Mutex::new(list("DISKSCOPE_FAKE_BAD")))
+    B.get_or_init(|| Mutex::new(list("DISKSIGHT_FAKE_BAD")))
 }
 
 /// The simulated drive, when set.
@@ -49,7 +49,7 @@ pub fn read(path: &str, off: u64, len: usize) -> io::Result<()> {
     if fake_path().as_deref() != Some(path) {
         return Ok(());
     }
-    if len >= 1 << 16 && list("DISKSCOPE_FAKE_SLOW").contains(&(off >> 20)) {
+    if len >= 1 << 16 && list("DISKSIGHT_FAKE_SLOW").contains(&(off >> 20)) {
         std::thread::sleep(std::time::Duration::from_millis(250));
     }
     let b = bad().lock().unwrap();

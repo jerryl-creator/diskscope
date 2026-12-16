@@ -1,10 +1,10 @@
 //! Partitions view (egui). Edits are queued in a core `Editor` (dry run);
 //! only the Write dialog's button touches the disk.
 
-use diskscope_core::{t, tf};
-use diskscope_core::drives::Disk;
-use diskscope_core::partition::{self as pt, Editor, Op, Style, Target, io as ptio};
-use diskscope_core::units::human;
+use disksight_core::{t, tf};
+use disksight_core::drives::Disk;
+use disksight_core::partition::{self as pt, Editor, Op, Style, Target, io as ptio};
+use disksight_core::units::human;
 use eframe::egui::{self, RichText};
 use std::path::PathBuf;
 

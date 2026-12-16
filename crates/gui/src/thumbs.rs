@@ -1,9 +1,9 @@
 //! Recover files → photo grid: small thumbnails of the tiles on screen,
 //! read from the disk in the background a few at a time.
 
-use diskscope_core::preview::{self, Verdict};
-use diskscope_core::recover::{self, Listing, Source};
-use diskscope_core::task::Task;
+use disksight_core::preview::{self, Verdict};
+use disksight_core::recover::{self, Listing, Source};
+use disksight_core::task::Task;
 use eframe::egui;
 use std::collections::HashMap;
 use std::sync::Arc;

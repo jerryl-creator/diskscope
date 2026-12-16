@@ -21,8 +21,8 @@ body:
     attributes:
       label: Which app?
       options:
-        - GUI (diskscope-gui)
-        - TUI (diskscope)
+        - GUI (disksight-gui)
+        - TUI (disksight)
         - Both
     validations:
       required: true
@@ -30,7 +30,7 @@ body:
     id: version
     attributes:
       label: Version and OS
-      description: "`diskscope --version`, and your OS (for example: 0.1.1, Windows 11 23H2 / Ubuntu 24.04 / Arch)."
+      description: "`disksight --version`, and your OS (for example: 0.1.1, Windows 11 23H2 / Ubuntu 24.04 / Arch)."
       placeholder: 0.1.1 on Ubuntu 24.04
     validations:
       required: true
@@ -51,8 +51,8 @@ body:
         folder. It only reads disks and lists drive models, sizes and results;
         look it over and remove anything you'd rather not share.
 
-        - Linux: `sudo diskscope --selftest`
-        - Windows: `diskscope.exe --selftest` from a Command Prompt opened as Administrator
+        - Linux: `sudo disksight --selftest`
+        - Windows: `disksight.exe --selftest` from a Command Prompt opened as Administrator
       render: text
   - type: textarea
     id: extra
@@ -60,5 +60,5 @@ body:
       label: Anything else?
       description: |
         Screenshots, the drive involved, or crash details. The GUI logs
-        errors and crashes to `diskscope-gui.log` in the temp folder
+        errors and crashes to `disksight-gui.log` in the temp folder
         (`%TEMP%` on Windows, usually `/tmp` on Linux).

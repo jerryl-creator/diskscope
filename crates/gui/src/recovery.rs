@@ -3,26 +3,26 @@
 //! the source disk; restoring partitions is handed to the Partitions
 //! view, with its dry run, safety checks and table backup.
 
-use diskscope_core::{t, tf};
+use disksight_core::{t, tf};
 use crate::files_view::date;
 use crate::icons;
 use crate::platform;
 use crate::theme::{self, GREEN, RED, YELLOW, card, pal};
 use crate::widgets;
-use diskscope_core::assistant::{self, Situation, Tool};
-use diskscope_core::category::Category;
-use diskscope_core::preview::Verdict;
+use disksight_core::assistant::{self, Situation, Tool};
+use disksight_core::category::Category;
+use disksight_core::preview::Verdict;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicUsize;
-use diskscope_core::drives::Disk;
-use diskscope_core::imaging::{self, St};
-use diskscope_core::lost::{self, FoundBy};
-use diskscope_core::partition::{Op, Style, Target};
-use diskscope_core::recover::{self, Listing};
-use diskscope_core::report::{self, Extra};
-use diskscope_core::smart::Health;
-use diskscope_core::task::Task;
-use diskscope_core::units::human;
+use disksight_core::drives::Disk;
+use disksight_core::imaging::{self, St};
+use disksight_core::lost::{self, FoundBy};
+use disksight_core::partition::{Op, Style, Target};
+use disksight_core::recover::{self, Listing};
+use disksight_core::report::{self, Extra};
+use disksight_core::smart::Health;
+use disksight_core::task::Task;
+use disksight_core::units::human;
 use eframe::egui::{self, Color32, RichText, Sense, vec2};
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -161,7 +161,7 @@ impl Default for RecoveryUi {
             rec_sort: Sort::Best,
             rec_sort_desc: false,
             // Screenshots (docs/make-screenshots.sh) can start in the photo grid.
-            rec_grid: std::env::var_os("DISKSCOPE_RECOVER_GRID").is_some(),
+            rec_grid: std::env::var_os("DISKSIGHT_RECOVER_GRID").is_some(),
             thumbs: Default::default(),
             rec_job_bytes: 0,
             used_dest: None,
@@ -270,8 +270,8 @@ impl RecoveryUi {
                     self.rec_check = Some(Check::start(src.clone(), l.clone()));
                     self.rec_type = None;
                     // Screenshots (docs/make-screenshots.sh): show a photo preview.
-                    if std::env::var_os("DISKSCOPE_SCREENSHOT").is_some()
-                        && let Some(i) = l.items.iter().position(|it| it.deleted && it.condition == recover::Condition::Good && diskscope_core::preview::is_image(&it.name))
+                    if std::env::var_os("DISKSIGHT_SCREENSHOT").is_some()
+                        && let Some(i) = l.items.iter().position(|it| it.deleted && it.condition == recover::Condition::Good && disksight_core::preview::is_image(&it.name))
                     {
                         let src = src.clone();
                         self.rec_list = None;
@@ -849,7 +849,7 @@ impl RecoveryUi {
                     !t.cancelled()
                 })
             })
-            .map_err(|e| diskscope_core::rawio::denied(e).to_string())
+            .map_err(|e| disksight_core::rawio::denied(e).to_string())
         });
         self.rec_list = Some((src, task));
         self.rec_result = None;
@@ -870,7 +870,7 @@ impl RecoveryUi {
                     !t.cancelled()
                 })
             })
-            .map_err(|e| diskscope_core::rawio::denied(e).to_string())
+            .map_err(|e| disksight_core::rawio::denied(e).to_string())
         });
         self.rec_list = Some((src, task));
         self.rec_result = None;
@@ -1037,7 +1037,7 @@ impl RecoveryUi {
                 ui.spinner();
                 if self.rec_carving {
                     let (d, n) = (t.done.load(Relaxed), t.total.load(Relaxed));
-                    let eta = diskscope_core::units::time_left(d, n, t.elapsed_secs()).map(|e| format!(" · {e}")).unwrap_or_default();
+                    let eta = disksight_core::units::time_left(d, n, t.elapsed_secs()).map(|e| format!(" · {e}")).unwrap_or_default();
                     ui.label(tf!("Searching by content… {} of {} · {} found{eta}", human(d), human(n), t.note()));
                 } else {
                     ui.label(tf!("Reading the file table… {} records", t.done.load(Relaxed)));
@@ -1664,7 +1664,7 @@ fn tile(ui: &mut egui::Ui, id: usize, it: &recover::Item, thumb: Option<&crate::
             let ext = it.name.rsplit_once('.').map(|(_, e)| e.to_uppercase()).unwrap_or_default();
             let (icon, c, text) = if bad {
                 (icons::WARNING, RED, t!("Erased or overwritten").to_string())
-            } else if diskscope_core::preview::is_image(&it.name) {
+            } else if disksight_core::preview::is_image(&it.name) {
                 (icons::IMAGE, p.weak, t!("No preview").to_string())
             } else {
                 (icons::FILE, p.weak, ext)
@@ -1907,7 +1907,7 @@ mod tests {
         }
         impl Dir {
             pub fn new(name: &str) -> Dir {
-                let path = std::env::temp_dir().join(format!("diskscope-{name}-{}-{:?}", std::process::id(), std::thread::current().id()));
+                let path = std::env::temp_dir().join(format!("disksight-{name}-{}-{:?}", std::process::id(), std::thread::current().id()));
                 let _ = std::fs::remove_dir_all(&path);
                 std::fs::create_dir_all(&path).unwrap();
                 Dir { path }

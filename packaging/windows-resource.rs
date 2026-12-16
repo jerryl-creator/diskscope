@@ -6,7 +6,7 @@ fn windows_resource(description: &str) {
         return;
     }
     let dir = std::path::PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
-    let icon = dir.join("../../packaging/diskscope.ico").canonicalize().expect("packaging/diskscope.ico");
+    let icon = dir.join("../../packaging/disksight.ico").canonicalize().expect("packaging/disksight.ico");
     println!("cargo:rerun-if-changed={}", icon.display());
     let ver = std::env::var("CARGO_PKG_VERSION").unwrap();
     let mut nums: Vec<u32> = ver.split('.').map(|p| p.parse().unwrap_or(0)).collect();
@@ -24,10 +24,10 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "CompanyName", "diskscope"
+      VALUE "CompanyName", "DiskSight"
       VALUE "FileDescription", "{description}"
       VALUE "FileVersion", "{ver}"
-      VALUE "ProductName", "diskscope"
+      VALUE "ProductName", "DiskSight"
       VALUE "ProductVersion", "{ver}"
       VALUE "LegalCopyright", "MIT OR Apache-2.0"
     END
@@ -41,7 +41,7 @@ END
         // Native Windows canonicalize() gives a \\?\ path, which rc.exe rejects.
         icon = icon.display().to_string().trim_start_matches(r"\\?\").replace('\\', "/"),
     );
-    let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("diskscope.rc");
+    let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("disksight.rc");
     std::fs::write(&out, rc).unwrap();
     embed_resource::compile(&out, embed_resource::NONE)
         .manifest_required()

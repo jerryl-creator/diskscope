@@ -1,10 +1,10 @@
 //! Custom painted widgets: the disk-layout bar and the capacity ring.
 
-use diskscope_core::{t, tf};
+use disksight_core::{t, tf};
 use crate::theme::{self, pal};
-use diskscope_core::drives::Disk;
-use diskscope_core::partition::Table;
-use diskscope_core::units::human;
+use disksight_core::drives::Disk;
+use disksight_core::partition::Table;
+use disksight_core::units::human;
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
 
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=diskscope (terminal)
+Name=DiskSight (terminal)
 GenericName=Disk Analyzer
 Comment=Keyboard-driven disk analyzer in the terminal
-Exec=diskscope
-Icon=diskscope
+Exec=disksight
+Icon=disksight
 Terminal=true
 Categories=System;Filesystem;ConsoleOnly;
 Keywords=disk;usage;space;smart;partition;

@@ -2,14 +2,14 @@
 //! drive. Three questions, then the copy: which drive, onto which drive,
 //! check the plan and type the new drive's model to confirm.
 
-use diskscope_core::{t, tf};
+use disksight_core::{t, tf};
 use crate::guide::{dots, option, question};
 use crate::icons;
 use crate::theme::{self, GREEN, RED, YELLOW, pal};
-use diskscope_core::cloning::{self, Health as CHealth, Job, Outcome, Plan, Side};
-use diskscope_core::drives::{Bus, Disk};
-use diskscope_core::smart::{Health, Status};
-use diskscope_core::units::{human, time_left};
+use disksight_core::cloning::{self, Health as CHealth, Job, Outcome, Plan, Side};
+use disksight_core::drives::{Bus, Disk};
+use disksight_core::smart::{Health, Status};
+use disksight_core::units::{human, time_left};
 use eframe::egui::{self, RichText};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -433,7 +433,7 @@ impl CloneUi {
 mod tests {
     //! Clicks through Clone with egui_kittest, copying between image files.
     use super::*;
-    use diskscope_core::drives::Bus;
+    use disksight_core::drives::Bus;
     use egui_kittest::Harness;
     use egui_kittest::kittest::{NodeT, Queryable};
 
@@ -504,7 +504,7 @@ mod tests {
         h.run_steps(2);
         step_until(&mut h, |c| c.plan.is_some());
         let plan = h.state().plan.clone().unwrap().1;
-        if diskscope_core::is_elevated() == Some(false) {
+        if disksight_core::is_elevated() == Some(false) {
             assert!(!plan.ok() && plan.problems.iter().any(|p| p.contains("admin")), "{:?}", plan.problems);
             assert!(h.query_by_label_contains("Erase").is_none(), "no way to start without admin");
         }

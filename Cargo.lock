@@ -1030,17 +1030,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "diskscope"
+name = "disksight"
 version = "0.7.0"
 dependencies = [
  "anyhow",
- "diskscope-core",
+ "disksight-core",
  "embed-resource",
  "ratatui",
 ]
 
 [[package]]
-name = "diskscope-core"
+name = "disksight-core"
 version = "0.7.0"
 dependencies = [
  "gptman",
@@ -1052,10 +1052,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "diskscope-gui"
+name = "disksight-gui"
 version = "0.7.0"
 dependencies = [
- "diskscope-core",
+ "disksight-core",
  "eframe",
  "egui_kittest",
  "embed-resource",

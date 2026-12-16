@@ -7,6 +7,13 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- **diskscope is now DiskSight.** The programs are `disksight` and
+  `disksight-gui`, folders `~/.config/disksight`, `~/.local/share/disksight`,
+  `%APPDATA%\disksight` and `%LOCALAPPDATA%\disksight`. On first start the
+  old folders (settings, health history, partition-table backups) move
+  over; a daily health check set up before is moved to the new name the
+  next time the app runs as administrator. The Linux and Windows
+  installers remove the old version. `DISKSCOPE_RENDERER` still works.
 - **Faster start, less memory**: the desktop app now opens with OpenGL
   on every system (Vulkan / DirectX 12 stay as the fallback). On Linux
   the window opens about 70 ms sooner and the app uses about 65 MB less

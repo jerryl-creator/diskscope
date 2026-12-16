@@ -86,10 +86,10 @@ shot() {
     settings=$1 name=$2
     shift 2
     cfg=$WORK/cfg-$name
-    mkdir -p "$cfg/diskscope"
-    printf '%b' "$settings" > "$cfg/diskscope/settings"
+    mkdir -p "$cfg/disksight"
+    printf '%b' "$settings" > "$cfg/disksight/settings"
     # DATA: a data folder (health history) other than your own.
-    DISKSCOPE_SCREENSHOT=1 DISKSCOPE_WINDOW=${WINDOW:-1120x720} XDG_CONFIG_HOME=$cfg XDG_DATA_HOME=${DATA:-$WORK/data-empty} ./target/release/diskscope-gui "$@" >/dev/null 2>&1 &
+    DISKSIGHT_SCREENSHOT=1 DISKSIGHT_WINDOW=${WINDOW:-1120x720} XDG_CONFIG_HOME=$cfg XDG_DATA_HOME=${DATA:-$WORK/data-empty} ./target/release/disksight-gui "$@" >/dev/null 2>&1 &
     pid=$!
     sleep "${WAIT:-4}"
     spectacle -b -n -a -e -S -o "$WORK/$name.png" 2>/dev/null
@@ -126,10 +126,10 @@ demo_card() {
 
 # Sixty days of readings for every disk (SATA and NVMe), media errors rising.
 demo_history() {
-    mkdir -p "$WORK/data/diskscope/history"
+    mkdir -p "$WORK/data/disksight/history"
     lsblk -dno MODEL,SERIAL -I 8,259 2>/dev/null | while read -r line; do
         file=$(echo "$line" | sed 's/  */ /g; s/[^A-Za-z0-9.-]/_/g; s/^_*//; s/_*$//')
-        python3 - "$WORK/data/diskscope/history/$file.log" <<'PY'
+        python3 - "$WORK/data/disksight/history/$file.log" <<'PY'
 import sys, math, time
 now = int(time.time()); out = []
 for i in range(40):
@@ -144,7 +144,7 @@ PY
 gui() {
     [ -d "$DEMO" ] || demo_data
     [ -f "$DISK" ] || demo_disk
-    cargo build --release -q -p diskscope-gui
+    cargo build --release -q -p disksight-gui
     echo "GUI screenshots:"
     shot "${DARK}usage_mode=treemap\n" usage "$DEMO" --tab usage
     shot "${DARK}usage_mode=files\n" files "$DEMO" --tab usage
@@ -167,8 +167,8 @@ gui() {
 tui() {
     [ -d "$DEMO" ] || demo_data
     echo "TUI frames:"
-    DISKSCOPE_DEMO_DIR=$DEMO DISKSCOPE_FRAMES=$WORK/frames \
-        cargo test -q -p diskscope --release -- --ignored demo_frames >/dev/null
+    DISKSIGHT_DEMO_DIR=$DEMO DISKSIGHT_FRAMES=$WORK/frames \
+        cargo test -q -p disksight --release -- --ignored demo_frames >/dev/null
     : > "$WORK/list.txt"
     for svg in "$WORK"/frames/*.svg; do
         png=${svg%.svg}.png
@@ -204,11 +204,11 @@ compose() {
     echo "  themes.png"
 
     # GitHub social preview: 1280 x 640, logo and tagline left, app right.
-    rsvg-convert -w 120 -h 120 packaging/diskscope.svg -o "$WORK/logo.png"
+    rsvg-convert -w 120 -h 120 packaging/disksight.svg -o "$WORK/logo.png"
     magick "$OUT/usage.png" -resize 720x "$WORK/shot.png"
     magick -size 1280x640 gradient:'#1b1733-#0e0c1c' \
         "$WORK/logo.png" -geometry +72+150 -composite \
-        -font DejaVu-Sans-Bold -pointsize 64 -fill '#ece8ff' -annotate +72+340 'diskscope' \
+        -font DejaVu-Sans-Bold -pointsize 64 -fill '#ece8ff' -annotate +72+340 'DiskSight' \
         -font DejaVu-Sans -pointsize 26 -fill '#b9b2dc' \
         -annotate +74+392 'Disk usage, health,' \
         -annotate +74+428 'speed tests, partitions' \

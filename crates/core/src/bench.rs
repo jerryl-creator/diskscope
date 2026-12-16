@@ -65,7 +65,7 @@ pub fn plan(dir: &Path, size: u64) -> Plan {
     let size = (size / MIB).max(16) * MIB;
     let mut p = Plan {
         dir: dir.to_path_buf(),
-        file: dir.join(format!(".diskscope-speed-{}.tmp", std::process::id())),
+        file: dir.join(format!(".disksight-speed-{}.tmp", std::process::id())),
         size,
         free: 0,
         problems: vec![],

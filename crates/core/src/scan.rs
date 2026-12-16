@@ -476,7 +476,7 @@ mod tests {
 
     #[test]
     fn scans_and_removes() {
-        let dir = std::env::temp_dir().join(format!("diskscope-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("disksight-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("a/b")).unwrap();
         fs::write(dir.join("a/b/big"), vec![1u8; 200_000]).unwrap();

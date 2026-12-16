@@ -1,12 +1,12 @@
 //! "Files" view: the largest files below the current folder, with a name
 //! search and file-type / age filters.
 
-use diskscope_core::{t, tf};
+use disksight_core::{t, tf};
 use crate::icons;
 use crate::theme::{self, pal};
-use diskscope_core::category::Category;
-use diskscope_core::scan::{Filter, Found, Node, find_files};
-use diskscope_core::units::human;
+use disksight_core::category::Category;
+use disksight_core::scan::{Filter, Found, Node, find_files};
+use disksight_core::units::human;
 use eframe::egui::{self, Align2, FontId, RichText, Sense, vec2};
 
 const LIMIT: usize = 500;
@@ -88,8 +88,8 @@ impl FilesView {
                 .show_index(ui, &mut self.cat, Category::COUNT + 1, cat_label);
             egui::ComboBox::from_id_salt("fage")
                 .width(210.0)
-                .selected_text(diskscope_core::i18n::tr(AGES[self.age].0))
-                .show_index(ui, &mut self.age, AGES.len(), |i| diskscope_core::i18n::tr(AGES[i].0));
+                .selected_text(disksight_core::i18n::tr(AGES[self.age].0))
+                .show_index(ui, &mut self.age, AGES.len(), |i| disksight_core::i18n::tr(AGES[i].0));
         });
 
         // Recompute only when the folder, filter or tree changed.

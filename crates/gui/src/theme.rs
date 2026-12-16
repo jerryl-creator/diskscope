@@ -1,12 +1,12 @@
 //! Visual identity: one accent colour, quiet surfaces, rounded cards,
 //! the system UI font and Phosphor icons. Dark and light palettes.
 
-use diskscope_core::t;
+use disksight_core::t;
 use eframe::egui::{
     self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, RichText,
     Stroke, TextStyle, Theme, vec2,
 };
-use diskscope_core::category::Category;
+use disksight_core::category::Category;
 use std::sync::{Arc, RwLock};
 use egui::Sense;
 
@@ -83,7 +83,7 @@ impl ThemeName {
     }
 
     pub fn label(self) -> &'static str {
-        diskscope_core::i18n::tr(self.name())
+        disksight_core::i18n::tr(self.name())
     }
 
     pub fn parse(s: &str) -> Option<ThemeName> {
@@ -404,8 +404,8 @@ fn system_font() -> Option<Vec<u8>> {
 
 /// A Chinese font from the computer for `lang` (Simplified or
 /// Traditional glyph shapes): its bytes and face index in a collection.
-fn cjk_font(lang: diskscope_core::i18n::Lang) -> Option<(Vec<u8>, u32)> {
-    use diskscope_core::i18n::Lang;
+fn cjk_font(lang: disksight_core::i18n::Lang) -> Option<(Vec<u8>, u32)> {
+    use disksight_core::i18n::Lang;
     let hant = lang == Lang::ZhHant;
     // (file, face index for Simplified, for Traditional)
     let candidates: &[(&str, u32, u32)] = if cfg!(windows) {
@@ -428,8 +428,8 @@ fn cjk_font(lang: diskscope_core::i18n::Lang) -> Option<(Vec<u8>, u32)> {
     candidates.iter().find_map(|(p, sc, tc)| std::fs::read(p).ok().map(|b| (b, if hant { *tc } else { *sc })))
 }
 
-fn font_definitions(lang: diskscope_core::i18n::Lang) -> FontDefinitions {
-    use diskscope_core::i18n::Lang;
+fn font_definitions(lang: disksight_core::i18n::Lang) -> FontDefinitions {
+    use disksight_core::i18n::Lang;
     let mut fonts = FontDefinitions::default();
     fonts.font_data.insert(
         "phosphor".into(),
@@ -460,13 +460,13 @@ fn font_definitions(lang: diskscope_core::i18n::Lang) -> FontDefinitions {
 }
 
 /// Sets the language and the fonts it needs.
-pub fn set_language(ctx: &egui::Context, lang: diskscope_core::i18n::Lang) {
-    diskscope_core::i18n::set(lang);
+pub fn set_language(ctx: &egui::Context, lang: disksight_core::i18n::Lang) {
+    disksight_core::i18n::set(lang);
     ctx.set_fonts(font_definitions(lang));
 }
 
 pub fn install(ctx: &egui::Context) {
-    ctx.set_fonts(font_definitions(diskscope_core::i18n::current()));
+    ctx.set_fonts(font_definitions(disksight_core::i18n::current()));
 
     for theme in [Theme::Dark, Theme::Light] {
         ctx.style_mut_of(theme, |s| {

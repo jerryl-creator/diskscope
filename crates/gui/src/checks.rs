@@ -1,15 +1,15 @@
 //! Speed test and free-space fill & verify pages of the Tests tab. Both
 //! only write their own test files on a mounted drive, and delete them.
 
-use diskscope_core::{t, tf};
+use disksight_core::{t, tf};
 use crate::icons;
 use crate::theme::{self, GREEN, RED, YELLOW, card, pal};
-use diskscope_core::bench::{self, Bench};
-use diskscope_core::drives::Disk;
-use diskscope_core::report::Extra;
-use diskscope_core::smart::{Health, Status};
-use diskscope_core::units::{self, human};
-use diskscope_core::verify::{self, Cell, Verify};
+use disksight_core::bench::{self, Bench};
+use disksight_core::drives::Disk;
+use disksight_core::report::Extra;
+use disksight_core::smart::{Health, Status};
+use disksight_core::units::{self, human};
+use disksight_core::verify::{self, Cell, Verify};
 use eframe::egui::{self, Color32, RichText, Sense, pos2, vec2};
 use std::collections::HashMap;
 use std::path::PathBuf;

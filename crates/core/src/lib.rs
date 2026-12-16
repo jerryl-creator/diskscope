@@ -1,4 +1,4 @@
-//! diskscope-core: the platform layer shared by the TUI and the GUI.
+//! disksight-core: the platform layer shared by the TUI and the GUI.
 //!
 //! * [`scan`]     – parallel directory-size scanner
 //! * [`drives`]   – disks, partitions, sector sizes, free space

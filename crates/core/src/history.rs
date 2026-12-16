@@ -3,8 +3,8 @@
 //! sectors"; the history says "0 a month ago, 3 last week, 40 today",
 //! which is the early warning of a failing drive.
 //!
-//! Each drive has a text file in `~/.local/share/diskscope/history`
-//! (`%LOCALAPPDATA%\diskscope\history` on Windows), one reading per line
+//! Each drive has a text file in `~/.local/share/disksight/history`
+//! (`%LOCALAPPDATA%\disksight\history` on Windows), one reading per line
 //! as tab-separated `key=value` pairs. A reading is added when SMART is
 //! read, at most once an hour unless a counter or the status changed.
 

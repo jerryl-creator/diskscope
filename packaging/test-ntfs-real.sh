@@ -30,5 +30,5 @@ sync
 udisksctl unmount -b "$LOOP" >/dev/null
 sync
 
-DISKSCOPE_NTFS_IMAGE="$IMG" DISKSCOPE_NTFS_MANIFEST="$WORK/manifest.txt" \
-    cargo test -q -p diskscope-core --release real_ntfs_image -- --ignored --nocapture
+DISKSIGHT_NTFS_IMAGE="$IMG" DISKSIGHT_NTFS_MANIFEST="$WORK/manifest.txt" \
+    cargo test -q -p disksight-core --release real_ntfs_image -- --ignored --nocapture

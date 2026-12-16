@@ -261,8 +261,8 @@ fn data_runs_decode_negative_offsets() {
 #[test]
 #[ignore]
 fn real_ntfs_image() {
-    let image = std::env::var("DISKSCOPE_NTFS_IMAGE").expect("DISKSCOPE_NTFS_IMAGE");
-    let manifest = std::fs::read_to_string(std::env::var("DISKSCOPE_NTFS_MANIFEST").expect("DISKSCOPE_NTFS_MANIFEST")).unwrap();
+    let image = std::env::var("DISKSIGHT_NTFS_IMAGE").expect("DISKSIGHT_NTFS_IMAGE");
+    let manifest = std::fs::read_to_string(std::env::var("DISKSIGHT_NTFS_MANIFEST").expect("DISKSIGHT_NTFS_MANIFEST")).unwrap();
     let vol = std::fs::File::open(image).unwrap();
     let root = scan_volume(&vol, String::new(), &Progress::default()).unwrap();
 

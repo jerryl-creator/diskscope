@@ -1,16 +1,16 @@
 //! Drive info (identity) and storage map pages of the Health tab. Both
 //! are read on a background thread and cached per disk.
 
-use diskscope_core::{t, tf};
+use disksight_core::{t, tf};
 use crate::icons;
 use crate::theme::{self, RED, YELLOW, card, pal};
 use crate::widgets::{self, Seg};
-use diskscope_core::drives::Disk;
-use diskscope_core::identity::{self, Identity};
-use diskscope_core::layout::{self, RowKind, StorageMap};
-use diskscope_core::smart::Health;
-use diskscope_core::task::Task;
-use diskscope_core::units::human;
+use disksight_core::drives::Disk;
+use disksight_core::identity::{self, Identity};
+use disksight_core::layout::{self, RowKind, StorageMap};
+use disksight_core::smart::Health;
+use disksight_core::task::Task;
+use disksight_core::units::human;
 use eframe::egui::{self, Color32, RichText};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -139,8 +139,8 @@ pub fn identity_view(ui: &mut egui::Ui, cache: &mut InfoCache, d: &Disk, h: Opti
                             ui.add_space(4.0);
                             egui::Grid::new(("idsec", s.title)).num_columns(2).spacing([18.0, 5.0]).show(ui, |ui| {
                                 for (k, v) in &s.facts {
-                                    ui.label(RichText::new(diskscope_core::i18n::tr_any(k)).color(p.weak));
-                                    ui.add(egui::Label::new(RichText::new(diskscope_core::i18n::tr_any(v)).color(p.text)).wrap());
+                                    ui.label(RichText::new(disksight_core::i18n::tr_any(k)).color(p.weak));
+                                    ui.add(egui::Label::new(RichText::new(disksight_core::i18n::tr_any(v)).color(p.text)).wrap());
                                     ui.end_row();
                                 }
                             });
@@ -218,7 +218,7 @@ pub fn map_view(ui: &mut egui::Ui, cache: &mut InfoCache, d: &Disk) -> Option<In
                     p.accent,
                     icons::LOCK_SIMPLE,
                     t!("Showing only what the system lists"),
-                    &tf!("Filesystem details need admin ({}).", diskscope_core::elevate_hint()),
+                    &tf!("Filesystem details need admin ({}).", disksight_core::elevate_hint()),
                     |ui| {
                         crate::elevation::button(ui);
                     },

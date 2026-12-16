@@ -1,4 +1,8 @@
-# diskscope
+# DiskSight
+
+*Formerly **diskscope**. Updating keeps everything: settings, health
+history, partition-table backups and the daily health check move over on
+first start, and the installers remove the old version.*
 
 [![CI](https://github.com/jerryl-creator/diskscope/actions/workflows/ci.yml/badge.svg)](https://github.com/jerryl-creator/diskscope/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
@@ -9,19 +13,19 @@ One core library, two front ends:
 
 | binary          | what                                    |
 |-----------------|-----------------------------------------|
-| `diskscope`     | terminal UI (ratatui), keyboard-driven  |
-| `diskscope-gui` | desktop app (egui): Overview home, treemap of usage, 11 themes |
+| `disksight`     | terminal UI (ratatui), keyboard-driven  |
+| `disksight-gui` | desktop app (egui): Overview home, treemap of usage, 11 themes |
 
-![diskscope: treemap of a folder, with cleanup suggestions and a details panel](docs/images/usage.png)
+![DiskSight: treemap of a folder, with cleanup suggestions and a details panel](docs/images/usage.png)
 
 ## Download
 
 Prebuilt binaries are on the
 [Releases](https://github.com/jerryl-creator/diskscope/releases) page:
 
-- **Windows:** `diskscope-<ver>-windows-x64.zip`. Unzip and run
+- **Windows:** `disksight-<ver>-windows-x64.zip`. Unzip and run
   `install.cmd` (per-user, no admin needed), or run the `.exe` files directly.
-- **Linux:** `diskscope-<ver>-linux-x64.tar.gz`. Unpack and run
+- **Linux:** `disksight-<ver>-linux-x64.tar.gz`. Unpack and run
   `sh packaging/install-linux.sh`. Runs on distros with glibc 2.35 or newer
   (Ubuntu 22.04+, Debian 12+, Fedora 36+, current Arch and openSUSE).
 
@@ -40,10 +44,10 @@ signed build-provenance attestation: proof that this repository's release
 workflow built it, and from which commit. With the GitHub CLI:
 
 ```bash
-gh attestation verify diskscope-0.4.0-windows-x64.zip -R jerryl-creator/diskscope
+gh attestation verify disksight-<ver>-windows-x64.zip -R jerryl-creator/diskscope
 ```
 
-> **Read this first.** diskscope can rewrite partition tables and fill a
+> **Read this first.** DiskSight can rewrite partition tables and fill a
 > drive with test data. Every such action is a dry run first and is guarded
 > (see [Safety](#safety)), but no tool replaces a backup. If a drive holds
 > data you cannot lose and it is failing, **image it first** (Recovery →
@@ -80,7 +84,7 @@ gh attestation verify diskscope-0.4.0-windows-x64.zip -R jerryl-creator/diskscop
 
 The terminal UI has the same tabs and works over SSH:
 
-![diskscope TUI: browsing folders, drives, tests, recovery and themes](docs/images/tui.gif)
+![DiskSight TUI: browsing folders, drives, tests, recovery and themes](docs/images/tui.gif)
 
 Same window in Aurora, Paper, Ocean, Ember and High contrast:
 
@@ -118,12 +122,12 @@ Screenshots are made from a demo folder and disk image by
     The first route that answers is remembered; drive info shows which one.
     Flash drives and enclosures that pass nothing are reported as such.
   - **History** – every SMART read is saved (at most hourly unless something
-    changed), per drive by model and serial, in `~/.local/share/diskscope/history`
-    or `%LOCALAPPDATA%\diskscope\history`. Charts of temperature, wear,
+    changed), per drive by model and serial, in `~/.local/share/disksight/history`
+    or `%LOCALAPPDATA%\disksight\history`. Charts of temperature, wear,
     spare and each error counter, and warnings when a counter starts rising
     (reallocated / pending sectors, media errors: back up; CRC errors: check
     the cable), when spare drops, or when wear will run out within two years.
-  - **Automatic checks** – `diskscope --install-health-check` (or the
+  - **Automatic checks** – `disksight --install-health-check` (or the
     History page, as admin) runs `--check-health` daily: a systemd timer
     on Linux, a Task Scheduler task on Windows. It saves a reading for
     every drive and shows a desktop notification when a new problem
@@ -200,7 +204,7 @@ Screenshots are made from a demo folder and disk image by
   formatted card, a "RAW" drive, a whole disk or image. Copies the chosen
   files to a folder on another drive, keeping folders and dates. Works on
   disks and on images made with Image disk
-  (`diskscope-gui --recover-image FILE` opens one directly).
+  (`disksight-gui --recover-image FILE` opens one directly).
 - **Report** – one self-contained HTML file with every drive's health,
   SMART attributes, details and storage map, plus this session's scans.
 
@@ -220,7 +224,7 @@ Every operation that writes is a two-step **dry run → confirm**:
   *lost-partition scan* and *file recovery* only read the source disk.
   Images and recovered files must go to a different drive; this is checked
   before starting. On an SSD with TRIM, deleted files are usually gone for
-  good, and diskscope says so.
+  good, and DiskSight says so.
 - *Repair bad sectors* writes only the sectors the scan listed, in whole
   physical sectors, uncached, each read back. It refuses the running
   system's drive, mounted partitions (Windows: takes them offline) and
@@ -228,7 +232,7 @@ Every operation that writes is a two-step **dry run → confirm**:
   needs a tick box plus the drive's name typed. A failing drive gets a
   plain warning to copy the data off first.
 - *Partitions*: edits are queued and shown as a list. Nothing is written
-  until you review the plan and confirm it. Before writing, diskscope checks:
+  until you review the plan and confirm it. Before writing, DiskSight checks:
   - **Blocked:** the system disk, any mounted partition (swap and drive
     letters included), and partitions used by LVM, LUKS or RAID. On Linux
     the device is also opened with `O_EXCL`, so the kernel refuses if
@@ -238,8 +242,8 @@ Every operation that writes is a two-step **dry run → confirm**:
     holds unknown data.
   - **Backup:** the first and last MiB of the disk (MBR plus both GPT
     copies) are saved to a `.ptbak` file before every write and every
-    restore. Backups are kept in `~/.local/share/diskscope/backups` or
-    `%LOCALAPPDATA%\diskscope\backups`.
+    restore. Backups are kept in `~/.local/share/disksight/backups` or
+    `%LOCALAPPDATA%\disksight\backups`.
   - **Verify:** the new table is checked in memory, written, re-read by
     the OS, then read back from disk and compared.
   - **Scope:** only the table changes. Partitions are never moved and
@@ -250,8 +254,8 @@ Every operation that writes is a two-step **dry run → confirm**:
 
 ```bash
 cargo build --release
-./target/release/diskscope [PATH]
-./target/release/diskscope-gui [PATH] [--tab overview|usage|health|tests|partitions|recovery|…]
+./target/release/disksight [PATH]
+./target/release/disksight-gui [PATH] [--tab overview|usage|health|tests|partitions|recovery|…]
                               [--image FILE] [--theme aurora|midnight|ocean|…] [--renderer glow|wgpu]
 ```
 
@@ -266,7 +270,7 @@ Windows package (zip with a per-user installer: Start menu shortcuts and an
 entry in Installed apps, no admin needed), built from Linux:
 
 ```bash
-sh packaging/make-windows-zip.sh           # -> target/dist/diskscope-<ver>-windows-x64.zip
+sh packaging/make-windows-zip.sh           # -> target/dist/disksight-<ver>-windows-x64.zip
 ```
 
 NTFS reader check against a real NTFS image (needs `ntfs-3g` for `mkntfs`):
@@ -290,12 +294,12 @@ the system's own font (Microsoft YaHei / JhengHei on Windows, Noto Sans
 CJK on Linux). The terminal version is English only for now.
 
 TUI themes: Terminal (your terminal's colours), Dark, Light, High contrast
-and No colour. **Ctrl+T** cycles and saves them (`~/.config/diskscope/tui`);
-`diskscope --theme light` picks one for a single run. With `NO_COLOR` set
+and No colour. **Ctrl+T** cycles and saves them (`~/.config/disksight/tui`);
+`disksight --theme light` picks one for a single run. With `NO_COLOR` set
 and nothing saved, the TUI starts without colour.
 
 Settings (theme, accent, text size, layout, Usage view mode, last folder) are saved as soon as they
-change in `~/.config/diskscope/settings` or `%APPDATA%\diskscope\settings`.
+change in `~/.config/disksight/settings` or `%APPDATA%\disksight\settings`.
 
 SMART, drive info, the storage map, the surface scan and the recovery
 tools need raw disk access. **Restart as admin** (sidebar, or the button
@@ -305,11 +309,11 @@ on Linux. In the TUI, press `!` (sudo in the same terminal, or UAC).
 Settings, history and reports still go to your own folders.
 
 By hand: *Run as administrator* on Windows; on Linux,
-`sudo ~/.local/bin/diskscope` for the TUI and, for the GUI, keep the
+`sudo ~/.local/bin/disksight` for the TUI and, for the GUI, keep the
 display variables so it can open a window:
 
 ```bash
-sudo --preserve-env=WAYLAND_DISPLAY,XDG_RUNTIME_DIR,DISPLAY,XAUTHORITY ~/.local/bin/diskscope-gui
+sudo --preserve-env=WAYLAND_DISPLAY,XDG_RUNTIME_DIR,DISPLAY,XAUTHORITY ~/.local/bin/disksight-gui
 ```
 
 Windows cross-build from Linux: `rustup target add x86_64-pc-windows-gnu`
@@ -335,21 +339,21 @@ GUI shortcuts: `--tab speed|verify|drive-info|storage-map|recovery|image|lost|fi
 ### Self-test
 
 ```bash
-sudo ./target/release/diskscope --selftest
+sudo ./target/release/disksight --selftest
 ```
 
 Tries every feature on this machine (SMART, drive info, storage map, raw
 reads, imaging of the first 32 MiB, lost-partition scan, NTFS file
 listing, a real NTFS delete-and-recover round trip, speed test, fill &
 verify, report) and saves a pass/fail list to Documents. Disks are only
-read; temporary files are removed. On Windows run `diskscope.exe
+read; temporary files are removed. On Windows run `disksight.exe
 --selftest` from a Command Prompt opened as Administrator.
 
 ### Practise on an image first
 
 ```bash
 truncate -s 2G practice.img          # sparse, uses no space
-./target/release/diskscope-gui --tab partitions --image practice.img
+./target/release/disksight-gui --tab partitions --image practice.img
 ```
 
 ## Tests
@@ -363,7 +367,7 @@ The tests build small disk images in `target/ptest` and never touch real
 disks. `crates/core/src/fuzz.rs` feeds random and corrupted bytes to every
 parser that reads from a disk (NTFS, partition tables, filesystem headers,
 drive identify data, imaging maps, backups) and fails on any panic; set
-`DISKSCOPE_FUZZ_SEED=<n>` to try other inputs. CI runs everything on Linux
+`DISKSIGHT_FUZZ_SEED=<n>` to try other inputs. CI runs everything on Linux
 and Windows; pushing a `v*` tag builds and publishes a release.
 
 ## Layout

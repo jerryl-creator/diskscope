@@ -52,7 +52,7 @@ fn live(b: &[u8]) -> Vec<usize> {
 
 /// Seed from the environment so a failure can be replayed.
 fn rng() -> Rng {
-    let seed = std::env::var("DISKSCOPE_FUZZ_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5EED);
+    let seed = std::env::var("DISKSIGHT_FUZZ_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5EED);
     Rng(seed)
 }
 

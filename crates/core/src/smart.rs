@@ -108,7 +108,7 @@ pub fn unsupported(disk: &Disk, e: io::Error) -> io::Error {
         // VirtualBox answers with "I/O device error" (1117), others vary.
         crate::t!("This is a virtual disk: it has no SMART data. That is normal in a virtual machine.")
     } else if disk.bus == Bus::Usb {
-        crate::t!("This USB drive does not pass SMART data through. diskscope tried standard ATA pass-through and the JMicron, ASMedia and Realtek NVMe bridges. Most flash drives and some enclosures pass nothing: that is normal, not a fault.")
+        crate::t!("This USB drive does not pass SMART data through. DiskSight tried standard ATA pass-through and the JMicron, ASMedia and Realtek NVMe bridges. Most flash drives and some enclosures pass nothing: that is normal, not a fault.")
     } else {
         crate::t!("This drive or its controller does not answer SMART queries.")
     };

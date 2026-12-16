@@ -1,11 +1,11 @@
 //! Health tab → History: trend alerts and a chart of one value over time.
 
-use diskscope_core::{t, tf};
+use disksight_core::{t, tf};
 use crate::icons;
 use crate::theme::{GREEN, RED, YELLOW, card, pal};
-use diskscope_core::drives::Disk;
-use diskscope_core::history::{self, Alert, Metric, Sample};
-use diskscope_core::smart::Status;
+use disksight_core::drives::Disk;
+use disksight_core::history::{self, Alert, Metric, Sample};
+use disksight_core::smart::Status;
 use eframe::egui::{self, Align2, Color32, FontId, RichText, Sense, Stroke, pos2, vec2};
 use std::path::PathBuf;
 use std::time::SystemTime;
@@ -52,7 +52,7 @@ pub fn level_style(level: Status) -> (Color32, &'static str) {
 }
 
 fn day(t: u64) -> String {
-    diskscope_core::report::utc(t).split(' ').next().unwrap_or_default().to_string()
+    disksight_core::report::utc(t).split(' ').next().unwrap_or_default().to_string()
 }
 
 pub fn view(ui: &mut egui::Ui, st: &mut HistoryUi, disk: &Disk) {
@@ -125,7 +125,7 @@ pub fn view(ui: &mut egui::Ui, st: &mut HistoryUi, disk: &Disk) {
             ui.end_row();
             for s in samples.iter().rev().take(8) {
                 let (c, _) = level_style(s.status);
-                ui.label(diskscope_core::report::utc(s.t));
+                ui.label(disksight_core::report::utc(s.t));
                 ui.colored_label(c, s.status.text());
                 ui.label(s.temp.map_or("-".into(), |t| format!("{t} °C")));
                 ui.label(s.hours.map_or("-".into(), |h| h.to_string()));
@@ -191,7 +191,7 @@ fn chart(ui: &mut egui::Ui, pts: &[(u64, f64)], metric: Metric) {
         painter.line_segment([pos2(q.x, plot.top()), pos2(q.x, plot.bottom())], Stroke::new(1.0, p.weak));
         painter.circle_stroke(*q, 5.0, Stroke::new(2.0, p.text));
         let (t, v) = pts[i];
-        let label = format!("{}  ·  {}", metric.format(v), diskscope_core::report::utc(t));
+        let label = format!("{}  ·  {}", metric.format(v), disksight_core::report::utc(t));
         let anchor = if q.x > plot.center().x { Align2::RIGHT_BOTTOM } else { Align2::LEFT_BOTTOM };
         let at = q.to_vec2() + vec2(if q.x > plot.center().x { -8.0 } else { 8.0 }, -8.0);
         painter.text(at.to_pos2(), anchor, label, FontId::proportional(12.0), p.text);
@@ -200,7 +200,7 @@ fn chart(ui: &mut egui::Ui, pts: &[(u64, f64)], metric: Metric) {
 
 /// "Automatic checks": a daily background SMART read with notifications.
 fn auto_card(ui: &mut egui::Ui, st: &mut HistoryUi) {
-    use diskscope_core::autocheck;
+    use disksight_core::autocheck;
     let p = pal(ui);
     let on = *st.auto.get_or_insert_with(autocheck::installed);
     card(ui, |ui| {
@@ -210,7 +210,7 @@ fn auto_card(ui: &mut egui::Ui, st: &mut HistoryUi) {
         });
         ui.label(RichText::new(autocheck::describe()).color(p.weak));
         ui.add_space(4.0);
-        if diskscope_core::is_elevated() == Some(true) {
+        if disksight_core::is_elevated() == Some(true) {
             let label = if on { t!("Turn off") } else { t!("Turn on daily checks") };
             if ui.button(label).clicked() {
                 let r = if on { autocheck::remove() } else { autocheck::install() };

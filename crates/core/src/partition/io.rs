@@ -374,7 +374,7 @@ pub fn same(a: &Table, b: &Table) -> bool {
 pub(crate) const MAGIC: &[u8; 8] = b"DSPTBAK1";
 
 pub fn backup_dir() -> PathBuf {
-    if let Some(d) = std::env::var_os("DISKSCOPE_BACKUP_DIR") {
+    if let Some(d) = std::env::var_os("DISKSIGHT_BACKUP_DIR") {
         return PathBuf::from(d);
     }
     #[cfg(windows)]
@@ -383,7 +383,7 @@ pub fn backup_dir() -> PathBuf {
     let base = std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")));
-    base.unwrap_or_else(std::env::temp_dir).join("diskscope").join("backups")
+    base.unwrap_or_else(std::env::temp_dir).join("disksight").join("backups")
 }
 
 fn now() -> u64 {
@@ -444,7 +444,7 @@ pub struct Backup {
 
 pub fn read_backup(file: &Path) -> io::Result<Backup> {
     let data = std::fs::read(file)?;
-    let bad = || io::Error::other(crate::t!("not a diskscope partition-table backup (or damaged)"));
+    let bad = || io::Error::other(crate::t!("not a DiskSight partition-table backup (or damaged)"));
     let mut p = 0usize;
     let mut take = |n: usize| -> io::Result<&[u8]> {
         let s = data.get(p..p + n).ok_or_else(bad)?;

@@ -1,9 +1,9 @@
 //! Search by content speed on an image file:
-//!     cargo run --release -p diskscope-core --example carvebench -- IMAGE [LIST]
+//!     cargo run --release -p disksight-core --example carvebench -- IMAGE [LIST]
 //! Prints files found, time, throughput and how much was read from the
 //! image (1.0x = every byte once); LIST saves the names and sizes found.
-use diskscope_core::rawio::Volume;
-use diskscope_core::recover::carve;
+use disksight_core::rawio::Volume;
+use disksight_core::recover::carve;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
 struct Counted<'a>(&'a std::fs::File, AtomicU64);

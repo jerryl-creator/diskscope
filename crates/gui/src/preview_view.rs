@@ -2,13 +2,13 @@
 //! lines of text or a hex dump, and whether the content still looks like
 //! what the name says (the honest answer to "will this file be any good?").
 
-use diskscope_core::{t, tf};
+use disksight_core::{t, tf};
 use crate::icons;
 use crate::theme::{GREEN, RED, YELLOW, card, pal};
-use diskscope_core::preview::{self, Verdict};
-use diskscope_core::recover::{self, Listing, Source};
-use diskscope_core::task::Task;
-use diskscope_core::units::human;
+use disksight_core::preview::{self, Verdict};
+use disksight_core::recover::{self, Listing, Source};
+use disksight_core::task::Task;
+use disksight_core::units::human;
 use eframe::egui::{self, RichText};
 use std::sync::Arc;
 

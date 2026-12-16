@@ -966,7 +966,7 @@ pub(super) fn list_ext(vol: &(impl Volume + ?Sized), mut progress: impl FnMut(u6
     let deleted = items.iter().filter(|i| i.deleted).count();
     if ext.journal_ino.is_some() {
         notes.push(
-            crate::t!("ext4 wipes the block list of a deleted file; diskscope finds it in older copies kept in the journal, which holds only the most recent changes. Files not listed may still turn up with \"Deep: search by content\".").into(),
+            crate::t!("ext4 wipes the block list of a deleted file; DiskSight finds it in older copies kept in the journal, which holds only the most recent changes. Files not listed may still turn up with \"Deep: search by content\".").into(),
         );
     }
     Ok(Listing { items, cluster: ext.bs, base: 0, deleted, note: (!notes.is_empty()).then(|| notes.join(" ")) })
@@ -989,7 +989,7 @@ mod tests {
     }
 
     fn img(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("diskscope-ext-{}-{name}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("disksight-ext-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d

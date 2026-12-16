@@ -1,8 +1,8 @@
 //! Partitions tab: state, dialogs and keys. Every edit is queued in the
 //! editor (dry run); only the Write dialog's `y` touches the disk.
 
-use diskscope_core::drives::Disk;
-use diskscope_core::partition::{self as pt, Editor, Op, Style, Target, io as ptio};
+use disksight_core::drives::Disk;
+use disksight_core::partition::{self as pt, Editor, Op, Style, Target, io as ptio};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::path::PathBuf;
 

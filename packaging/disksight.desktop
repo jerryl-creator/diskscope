@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=diskscope
+Name=DiskSight
 GenericName=Disk Analyzer
 Comment=Disk usage treemap, drive health, surface scan and partitions
-Exec=diskscope-gui %f
-Icon=diskscope
+Exec=disksight-gui %f
+Icon=disksight
 Terminal=false
 Categories=System;Filesystem;
 Keywords=disk;usage;space;treemap;smart;partition;
-StartupWMClass=diskscope
+StartupWMClass=disksight

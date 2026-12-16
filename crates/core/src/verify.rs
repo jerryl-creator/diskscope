@@ -93,7 +93,7 @@ pub fn plan(dir: &Path, amount: Option<u64>, disks: &[crate::drives::Disk], heal
     let stamp = crate::report::utc(crate::report::now_unix()).replace(' ', "-").replace(':', "");
     let mut p = Plan {
         dir: dir.to_path_buf(),
-        folder: dir.join(format!("diskscope-verify-{stamp}")),
+        folder: dir.join(format!("disksight-verify-{stamp}")),
         bytes: 0,
         free: 0,
         ssd: false,
@@ -296,7 +296,7 @@ pub fn test_dir_for(mount: &Path) -> PathBuf {
 
 /// Whether new files can be created in `dir` (tries one and deletes it).
 pub fn writable(dir: &Path) -> Result<(), String> {
-    let probe = dir.join(format!(".diskscope-probe-{}", std::process::id()));
+    let probe = dir.join(format!(".disksight-probe-{}", std::process::id()));
     match std::fs::OpenOptions::new().write(true).create_new(true).open(&probe) {
         Ok(_) => {
             let _ = std::fs::remove_file(&probe);

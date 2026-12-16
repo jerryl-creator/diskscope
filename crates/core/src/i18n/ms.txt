@@ -1,4 +1,4 @@
-# diskscope: Malay (Bahasa Melayu). Format: see crates/core/src/i18n.rs.
+# DiskSight: Malay (Bahasa Melayu). Format: see crates/core/src/i18n.rs.
 
 = I deleted files by mistake
 > Saya terpadam fail secara tidak sengaja
@@ -249,11 +249,11 @@
 = {}: no SMART (normal for USB drives)
 > {}: tiada SMART (biasa bagi pemacu USB)
 
-= diskscope: a drive is failing
-> diskscope: sebuah pemacu semakin rosak
+= DiskSight: a drive is failing
+> DiskSight: sebuah pemacu semakin rosak
 
-= diskscope: drive health warning
-> diskscope: amaran kesihatan pemacu
+= DiskSight: drive health warning
+> DiskSight: amaran kesihatan pemacu
 
 = notify-send failed ({status})
 > notify-send gagal ({status})
@@ -261,11 +261,11 @@
 = run this with sudo (or Restart as administrator) as the user whose desktop should get the warnings
 > jalankan ini dengan sudo (atau Mula semula sebagai pentadbir) sebagai pengguna yang desktopnya patut menerima amaran
 
-= systemd was not found; schedule `diskscope --check-health` as root with your own tool
-> systemd tidak ditemui; jadualkan `diskscope --check-health` sebagai root dengan alat anda sendiri
+= systemd was not found; schedule `disksight --check-health` as root with your own tool
+> systemd tidak ditemui; jadualkan `disksight --check-health` sebagai root dengan alat anda sendiri
 
-= Off: readings are only saved while diskscope is open with administrator rights.
-> Mati: bacaan hanya disimpan semasa diskscope dibuka dengan hak pentadbir.
+= Off: readings are only saved while DiskSight is open with administrator rights.
+> Mati: bacaan hanya disimpan semasa DiskSight dibuka dengan hak pentadbir.
 
 = On: Task Scheduler checks all drives daily at 12:00 and shows a message if a problem appears.
 > Hidup: Penjadual Tugas memeriksa semua pemacu setiap hari pada 12:00 dan menunjukkan mesej jika masalah muncul.
@@ -670,8 +670,8 @@
 = only Linux and Windows are supported
 > hanya Linux dan Windows disokong
 
-= Right-click diskscope and choose "Run as administrator"
-> Klik kanan diskscope dan pilih "Jalankan sebagai pentadbir"
+= Right-click DiskSight and choose "Run as administrator"
+> Klik kanan DiskSight dan pilih "Jalankan sebagai pentadbir"
 
 = pkexec is not installed. Run this in a terminal instead:\n{}
 > pkexec tidak dipasang. Jalankan ini dalam terminal sebaliknya:\n{}
@@ -1264,8 +1264,8 @@
 = internal check failed: rendered table differs from the plan
 > semakan dalaman gagal: jadual yang dijana berbeza daripada pelan
 
-= not a diskscope partition-table backup (or damaged)
-> bukan sandaran jadual petak diskscope (atau rosak)
+= not a DiskSight partition-table backup (or damaged)
+> bukan sandaran jadual petak DiskSight (atau rosak)
 
 = the disk is busy (in use by a mount, swap, LVM or another program)
 > cakera sibuk (digunakan oleh lekapan, swap, LVM atau program lain)
@@ -1597,8 +1597,8 @@
 = This is a virtual disk: it has no SMART data. That is normal in a virtual machine.
 > Ini cakera maya: ia tiada data SMART. Itu normal dalam mesin maya.
 
-= This USB drive does not pass SMART data through. diskscope tried standard ATA pass-through and the JMicron, ASMedia and Realtek NVMe bridges. Most flash drives and some enclosures pass nothing: that is normal, not a fault.
-> Pemacu USB ini tidak menghantar data SMART. diskscope telah mencuba laluan terus ATA standard serta jambatan NVMe JMicron, ASMedia dan Realtek. Kebanyakan pemacu kilat dan sesetengah kepungan tidak menghantar apa-apa: itu normal, bukan kerosakan.
+= This USB drive does not pass SMART data through. DiskSight tried standard ATA pass-through and the JMicron, ASMedia and Realtek NVMe bridges. Most flash drives and some enclosures pass nothing: that is normal, not a fault.
+> Pemacu USB ini tidak menghantar data SMART. DiskSight telah mencuba laluan terus ATA standard serta jambatan NVMe JMicron, ASMedia dan Realtek. Kebanyakan pemacu kilat dan sesetengah kepungan tidak menghantar apa-apa: itu normal, bukan kerosakan.
 
 = This drive or its controller does not answer SMART queries.
 > Pemacu ini atau pengawalnya tidak menjawab pertanyaan SMART.
@@ -2074,8 +2074,8 @@
 = Enter your password in the system dialog.
 > Masukkan kata laluan anda dalam dialog sistem.
 
-= {how} A new diskscope window opens on this page, and this one closes.
-> {how} Tetingkap diskscope baharu dibuka pada halaman ini, dan yang ini ditutup.
+= {how} A new DiskSight window opens on this page, and this one closes.
+> {how} Tetingkap DiskSight baharu dibuka pada halaman ini, dan yang ini ditutup.
 
 = No answer yet? The dialog may be behind other windows.
 > Belum ada jawapan? Dialog mungkin berada di belakang tetingkap lain.
@@ -2146,8 +2146,8 @@
 = Copy a whole drive onto another one, e.g. before the old one fails.
 > Salin seluruh pemacu ke pemacu lain, cth. sebelum yang lama rosak.
 
-= Show this screen when diskscope opens
-> Tunjukkan skrin ini apabila diskscope dibuka
+= Show this screen when DiskSight opens
+> Tunjukkan skrin ini apabila DiskSight dibuka
 
 = Where were the files?
 > Di manakah fail itu?
@@ -2278,8 +2278,8 @@
 = Something looks missing or damaged: a scan only reads the disk.
 > Sesuatu kelihatan hilang atau rosak: imbasan hanya membaca cakera.
 
-= diskscope could not open its window.\n\n{}\n\nThis usually means the graphics driver is missing or too old. Updating the GPU driver normally fixes it.\n\nLog: {}
-> diskscope tidak dapat membuka tetingkapnya.\n\n{}\n\nIni biasanya bermakna pemacu grafik tiada atau terlalu lama. Mengemas kini pemacu GPU biasanya membetulkannya.\n\nLog: {}
+= DiskSight could not open its window.\n\n{}\n\nThis usually means the graphics driver is missing or too old. Updating the GPU driver normally fixes it.\n\nLog: {}
+> DiskSight tidak dapat membuka tetingkapnya.\n\n{}\n\nIni biasanya bermakna pemacu grafik tiada atau terlalu lama. Mengemas kini pemacu GPU biasanya membetulkannya.\n\nLog: {}
 
 = Tests
 > Ujian
@@ -3316,8 +3316,8 @@
 = {}\n{}\nClick to preview
 > {}\n{}\nKlik untuk pratonton
 
-= diskscope stopped because of an internal error:\n\n{info}\n\nDetails were saved to {}
-> diskscope berhenti kerana ralat dalaman:\n\n{info}\n\nButiran telah disimpan ke {}
+= DiskSight stopped because of an internal error:\n\n{info}\n\nDetails were saved to {}
+> DiskSight berhenti kerana ralat dalaman:\n\n{info}\n\nButiran telah disimpan ke {}
 
 = Midnight
 > Tengah malam
@@ -3679,8 +3679,8 @@
 = {} could not be fixed
 > {} tidak dapat dibaiki
 
-= A drive swaps an unreadable sector for a spare when the sector is written. diskscope can write them for you: sectors that still read keep their data; the rest become zeros.
-> Pemacu menukar sektor yang tidak boleh dibaca dengan sektor simpanan apabila sektor itu ditulis. diskscope boleh menulisnya untuk anda: sektor yang masih boleh dibaca mengekalkan datanya; selebihnya menjadi sifar.
+= A drive swaps an unreadable sector for a spare when the sector is written. DiskSight can write them for you: sectors that still read keep their data; the rest become zeros.
+> Pemacu menukar sektor yang tidak boleh dibaca dengan sektor simpanan apabila sektor itu ditulis. DiskSight boleh menulisnya untuk anda: sektor yang masih boleh dibaca mengekalkan datanya; selebihnya menjadi sifar.
 
 = Very slow blocks can be read and written back unchanged, so the drive can move weak sectors before they fail.
 > Blok yang sangat perlahan boleh dibaca dan ditulis semula tanpa diubah, supaya pemacu boleh memindahkan sektor lemah sebelum ia rosak.
@@ -3805,8 +3805,8 @@
 = The journal could not be read ({e}), so fewer deleted files are found.
 > Jurnal tidak dapat dibaca ({e}), jadi lebih sedikit fail yang dipadam ditemui.
 
-= ext4 wipes the block list of a deleted file; diskscope finds it in older copies kept in the journal, which holds only the most recent changes. Files not listed may still turn up with "Deep: search by content".
-> ext4 memadam senarai blok fail yang dipadam; diskscope menemuinya dalam salinan lama yang disimpan dalam jurnal, yang hanya menyimpan perubahan terkini. Fail yang tidak disenaraikan mungkin masih ditemui dengan "Mendalam: cari mengikut kandungan".
+= ext4 wipes the block list of a deleted file; DiskSight finds it in older copies kept in the journal, which holds only the most recent changes. Files not listed may still turn up with "Deep: search by content".
+> ext4 memadam senarai blok fail yang dipadam; DiskSight menemuinya dalam salinan lama yang disimpan dalam jurnal, yang hanya menyimpan perubahan terkini. Fail yang tidak disenaraikan mungkin masih ditemui dengan "Mendalam: cari mengikut kandungan".
 
 = the journal could not be read
 > jurnal tidak dapat dibaca

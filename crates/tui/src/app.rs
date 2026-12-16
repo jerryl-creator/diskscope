@@ -1,6 +1,6 @@
 //! TUI state and key handling.
 
-use diskscope_core::{drives, prealloc, scan, smart, surface, trash, units};
+use disksight_core::{drives, prealloc, scan, smart, surface, trash, units};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -83,7 +83,7 @@ pub struct App {
     pub disk_sel: usize,
     pub health: HashMap<String, Result<smart::Health, String>>,
     /// Saved readings and trend alerts per disk, loaded with its health.
-    pub history: HashMap<String, (Vec<diskscope_core::history::Sample>, Vec<diskscope_core::history::Alert>)>,
+    pub history: HashMap<String, (Vec<disksight_core::history::Sample>, Vec<disksight_core::history::Alert>)>,
     pub surface: Option<Arc<surface::Scan>>,
     pub parts: crate::parts::Parts,
     /// Recovery tab (caches what it reads while drawing).
@@ -282,9 +282,9 @@ impl App {
     fn load_health(&mut self, force: bool) {
         let Some(d) = self.disk().cloned() else { return };
         if force || !self.health.contains_key(&d.name) {
-            let r = diskscope_core::history::read_smart(&d).map_err(|e| e.to_string());
-            let samples = diskscope_core::history::read(&d);
-            let alerts = diskscope_core::history::alerts(&samples);
+            let r = disksight_core::history::read_smart(&d).map_err(|e| e.to_string());
+            let samples = disksight_core::history::read(&d);
+            let alerts = disksight_core::history::alerts(&samples);
             self.history.insert(d.name.clone(), (samples, alerts));
             self.health.insert(d.name, r);
         }
@@ -297,7 +297,7 @@ impl App {
 
     /// "!": restart as administrator (sudo in this terminal, or UAC).
     fn request_admin(&mut self) {
-        use diskscope_core::elevate;
+        use disksight_core::elevate;
         if !elevate::available() {
             self.flash(format!("Run as administrator: {}", elevate::manual_command(false)));
             return;
@@ -368,7 +368,7 @@ impl App {
                 self.modal = Some(Modal::Help);
                 return;
             }
-            KeyCode::Char('!') if diskscope_core::is_elevated() == Some(false) => {
+            KeyCode::Char('!') if disksight_core::is_elevated() == Some(false) => {
                 self.request_admin();
                 return;
             }
@@ -484,7 +484,7 @@ impl App {
     }
 
     /// Surface-scan results for the diagnostics report.
-    fn surface_extras(&self) -> Vec<diskscope_core::report::Extra> {
+    fn surface_extras(&self) -> Vec<disksight_core::report::Extra> {
         let Some(s) = self.surface.as_ref().filter(|s| s.is_finished()) else { return Vec::new() };
         let bad = s.bad.lock().unwrap();
         let mut lines = vec![format!(
@@ -497,7 +497,7 @@ impl App {
         if !bad.is_empty() {
             lines.push(format!("Unreadable LBAs ({}): {}", bad.len(), bad.iter().take(50).map(u64::to_string).collect::<Vec<_>>().join(", ")));
         }
-        vec![diskscope_core::report::Extra { title: "Surface scan".into(), lines }]
+        vec![disksight_core::report::Extra { title: "Surface scan".into(), lines }]
     }
 
     fn set_tab(&mut self, t: Tab) {

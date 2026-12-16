@@ -69,7 +69,7 @@ pub fn default_path() -> PathBuf {
     // The user's Documents, also when running under sudo / pkexec.
     let dir = crate::userdirs::documents();
     let stamp = utc(now_unix()).replace(' ', "-").replace(':', "");
-    dir.join(format!("diskscope-report-{stamp}UTC.html"))
+    dir.join(format!("disksight-report-{stamp}UTC.html"))
 }
 
 fn os_line() -> String {
@@ -95,7 +95,7 @@ pub fn html(infos: &[DiskInfo], extras: &[Extra]) -> String {
     let _ = write!(
         h,
         r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>diskscope report {}</title><style>
+<title>DiskSight report {}</title><style>
 :root{{--bg:#fff;--fg:#1b1d22;--weak:#5d6470;--line:#e3e6ea;--card:#f7f8fa;--good:#1f8a4c;--warn:#b7791f;--bad:#c0392b}}
 @media (prefers-color-scheme:dark){{:root{{--bg:#16181d;--fg:#e8eaee;--weak:#9aa3b0;--line:#2b2f37;--card:#1e2128}}}}
 body{{font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);max-width:1040px;margin:0 auto;padding:28px}}
@@ -106,7 +106,7 @@ th{{color:var(--weak);font-weight:600}}.kv td:first-child{{color:var(--weak);wid
 .good{{color:var(--good)}}.warn{{color:var(--warn)}}.bad{{color:var(--bad)}}.pill{{font-weight:700}}
 ul{{margin:4px 0;padding-left:20px}}@media print{{body{{padding:0}}h2{{break-before:auto}}}}
 </style></head><body>
-<h1>diskscope report</h1><div class="weak">{} UTC · diskscope {} · {} · {}</div>
+<h1>DiskSight report</h1><div class="weak">{} UTC · DiskSight {} · {} · {}</div>
 <p class="weak">Contains drive models and serial numbers. Read-only: creating this report changed nothing on any disk.</p>"#,
         esc(&utc(now)),
         esc(&utc(now)),
@@ -288,11 +288,11 @@ mod tests {
         assert!(h.ends_with("</html>\n"));
     }
 
-    /// Writes a report of this machine: `DISKSCOPE_REPORT=out.html cargo test -- --ignored real_report`.
+    /// Writes a report of this machine: `DISKSIGHT_REPORT=out.html cargo test -- --ignored real_report`.
     #[test]
     #[ignore]
     fn real_report() {
-        let out = std::env::var("DISKSCOPE_REPORT").expect("set DISKSCOPE_REPORT");
+        let out = std::env::var("DISKSIGHT_REPORT").expect("set DISKSIGHT_REPORT");
         let disks = crate::drives::list().unwrap();
         let infos = gather(&disks, &HashMap::new());
         let _ = std::fs::remove_file(&out);

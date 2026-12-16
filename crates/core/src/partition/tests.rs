@@ -13,7 +13,7 @@ fn scratch(name: &str, size: u64) -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/ptest");
     std::fs::create_dir_all(&dir).unwrap();
     // Same value for every test, so parallel tests do not race on it.
-    unsafe { std::env::set_var("DISKSCOPE_BACKUP_DIR", dir.join("backups")) };
+    unsafe { std::env::set_var("DISKSIGHT_BACKUP_DIR", dir.join("backups")) };
     let p = dir.join(format!("{name}-{}.img", std::process::id()));
     let _ = std::fs::remove_file(&p);
     let f = std::fs::File::create(&p).unwrap();

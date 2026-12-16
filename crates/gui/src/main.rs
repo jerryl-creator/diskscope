@@ -1,4 +1,4 @@
-//! diskscope desktop app (egui).
+//! DiskSight desktop app (egui).
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -24,10 +24,10 @@ mod theme;
 mod treemap;
 mod widgets;
 
-use diskscope_core::{t, tf};
-use diskscope_core::surface::{self, Cell};
-use diskscope_core::units::human;
-use diskscope_core::{cleanup, drives, prealloc, scan, smart, trash, units};
+use disksight_core::{t, tf};
+use disksight_core::surface::{self, Cell};
+use disksight_core::units::human;
+use disksight_core::{cleanup, drives, prealloc, scan, smart, trash, units};
 use std::collections::BTreeSet;
 use eframe::egui::{self, Align2, Color32, FontId, RichText, Sense, vec2};
 use theme::{GREEN, RED, YELLOW, card, pal};
@@ -55,12 +55,15 @@ struct Startup {
 fn main() {
     perf::start();
     report::install_panic_hook();
+    // Before 0.8 the app was called diskscope: take its settings along.
+    disksight_core::userdirs::migrate_old_name();
+    disksight_core::autocheck::upgrade_old();
     // The scheduled health check (Windows Task Scheduler runs the GUI
     // program because it has no console window to flash).
     if std::env::args().nth(1).as_deref() == Some("--check-health") {
-        std::process::exit(diskscope_core::autocheck::main());
+        std::process::exit(disksight_core::autocheck::main());
     }
-    // diskscope-gui [PATH] [--tab usage|health|drive-info|storage-map|surface|partitions|
+    // disksight-gui [PATH] [--tab usage|health|drive-info|storage-map|surface|partitions|
     //                       tests|speed|verify|recovery|image|lost|files|clone|report|
     //                       start|start-recover|start-health|start-space]
     // With no arguments it opens on the guided start (unless turned off).
@@ -72,7 +75,7 @@ fn main() {
     let mut recover_image: Option<PathBuf> = None;
     let mut theme_pref = None;
     let mut page = None;
-    let mut renderer = std::env::var("DISKSCOPE_RENDERER").ok();
+    let mut renderer = std::env::var("DISKSIGHT_RENDERER").or_else(|_| std::env::var("DISKSCOPE_RENDERER")).ok();
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         if a == "--theme" {
@@ -114,7 +117,7 @@ fn main() {
     // OpenGL first, wgpu (DirectX 12 / Vulkan) second. OpenGL has mature
     // drivers everywhere and no shader compiler on the main thread; on
     // Linux it also opened the window ~70 ms sooner and used ~65 MB less
-    // memory than Vulkan (measured with DISKSCOPE_PERF). If the previous
+    // memory than Vulkan (measured with DISKSIGHT_PERF). If the previous
     // launch died while starting a renderer, try the other one first.
     let mut order = match forced {
         Some(r) => vec![r],
@@ -143,7 +146,7 @@ fn main() {
             }
         }
     }
-    report::fatal(&tf!("diskscope could not open its window.\n\n{}\n\nThis usually means the graphics driver is missing or too old. \
+    report::fatal(&tf!("DiskSight could not open its window.\n\n{}\n\nThis usually means the graphics driver is missing or too old. \
          Updating the GPU driver normally fixes it.\n\nLog: {}",
         errors.join("\n"),
         report::log_path().display()
@@ -154,10 +157,10 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
     let options = eframe::NativeOptions {
         renderer,
         viewport: egui::ViewportBuilder::default()
-            .with_title("diskscope")
-            .with_app_id("diskscope")
+            .with_title("DiskSight")
+            .with_app_id("disksight")
             .with_icon(std::sync::Arc::new(
-                eframe::icon_data::from_png_bytes(include_bytes!("../../../packaging/diskscope-256.png"))
+                eframe::icon_data::from_png_bytes(include_bytes!("../../../packaging/disksight-256.png"))
                     .expect("bundled icon is a valid PNG"),
             ))
             .with_inner_size(window_size())
@@ -166,7 +169,7 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
     };
     let s = s.clone();
     eframe::run_native(
-        "diskscope",
+        "disksight",
         options,
         Box::new(move |cc| {
             perf::mark(&format!("window created ({renderer:?})"));
@@ -174,7 +177,7 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
             report::set_state(&format!("ok:{renderer:?}"));
             let saved = settings::Settings::load();
             // Before the fonts: Chinese needs one more.
-            diskscope_core::i18n::set(saved.language.as_deref().and_then(diskscope_core::i18n::Lang::parse).unwrap_or_else(diskscope_core::i18n::Lang::system));
+            disksight_core::i18n::set(saved.language.as_deref().and_then(disksight_core::i18n::Lang::parse).unwrap_or_else(disksight_core::i18n::Lang::system));
             theme::install(&cc.egui_ctx);
             if let Some(c) = saved.accent.as_deref().and_then(theme::from_hex) {
                 theme::set_accent(&cc.egui_ctx, Some(c));
@@ -267,7 +270,7 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
             report::log(&tf!("ready: {} disk(s)", app.disks.len()));
             perf::mark("ready");
             // Started by "Restart as administrator": tell the old window.
-            diskscope_core::elevate::signal_ready();
+            disksight_core::elevate::signal_ready();
             Ok(Box::new(app))
         }),
     )
@@ -406,7 +409,7 @@ struct App {
     elevating: Option<elevation::Elevating>,
     perf: perf::Frames,
     /// Recovery sources for the guided start, until the drive list changes.
-    guide_sources: Option<Vec<diskscope_core::recover::Source>>,
+    guide_sources: Option<Vec<disksight_core::recover::Source>>,
 }
 
 /// Zoom range for the Appearance dialog and saved settings.
@@ -415,7 +418,7 @@ const ZOOM_MAX: f32 = 2.5;
 
 impl App {
     fn new(root: Option<PathBuf>) -> Self {
-        let root = root.map(|r| diskscope_core::scan::clean_path(std::fs::canonicalize(&r).unwrap_or(r)));
+        let root = root.map(|r| disksight_core::scan::clean_path(std::fs::canonicalize(&r).unwrap_or(r)));
         let start_scan = root.is_some();
         let root = root.unwrap_or_default();
         let mut app = App {
@@ -487,7 +490,7 @@ impl App {
         let (tx, rx) = channel();
         std::thread::spawn(move || {
             for d in disks {
-                let r = diskscope_core::history::read_smart(&d).map_err(|e| e.to_string());
+                let r = disksight_core::history::read_smart(&d).map_err(|e| e.to_string());
                 if tx.send((d.name, r)).is_err() {
                     return;
                 }
@@ -712,17 +715,17 @@ impl App {
     fn load_health(&mut self, force: bool) {
         let Some(d) = self.disk().cloned() else { return };
         if force || !self.health.contains_key(&d.name) {
-            let r = diskscope_core::history::read_smart(&d).map_err(|e| e.to_string());
+            let r = disksight_core::history::read_smart(&d).map_err(|e| e.to_string());
             self.health.insert(d.name, r);
         }
     }
 }
 
 impl eframe::App for App {
-    /// DISKSCOPE_SCREENSHOT=1 (docs/make-screenshots.sh): ignore the mouse,
+    /// DISKSIGHT_SCREENSHOT=1 (docs/make-screenshots.sh): ignore the mouse,
     /// so wherever the pointer happens to be, no tooltip or hover shows.
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
-        if std::env::var_os("DISKSCOPE_SCREENSHOT").is_some() {
+        if std::env::var_os("DISKSIGHT_SCREENSHOT").is_some() {
             raw.events.retain(|e| !matches!(e, egui::Event::PointerMoved(_) | egui::Event::MouseMoved(_)));
         }
     }
@@ -902,11 +905,11 @@ impl App {
 
     fn admin_badge(&self, ui: &mut egui::Ui, with_text: bool) {
         let p = pal(ui);
-        match diskscope_core::is_elevated() {
+        match disksight_core::is_elevated() {
             Some(true) if with_text => theme::pill(ui, &tf!("{} admin", icons::CROWN_SIMPLE), YELLOW),
             Some(false) if with_text => {
                 theme::pill(ui, &tf!("{} user", icons::USER_CIRCLE), p.weak);
-                if diskscope_core::elevate::available()
+                if disksight_core::elevate::available()
                     && ui.link(RichText::new(t!("Restart as admin")).small()).on_hover_text(t!("Health, surface scan, partitions and recovery need administrator rights")).clicked()
                 {
                     elevation::request();
@@ -920,7 +923,7 @@ impl App {
                 let r = ui
                     .add(egui::Label::new(RichText::new(icons::USER_CIRCLE).size(18.0).color(p.weak)).sense(Sense::click()))
                     .on_hover_text(t!("Running as a normal user: health, surface scan and partitions need admin. Click to restart as administrator."));
-                if r.clicked() && diskscope_core::elevate::available() {
+                if r.clicked() && disksight_core::elevate::available() {
                     elevation::request();
                 }
             }
@@ -931,8 +934,8 @@ impl App {
     /// Icon rail that slides open over the page while hovered.
     fn nav_rail(&mut self, ctx: &egui::Context, panel: egui::Rect) {
         let p = theme::palette();
-        // Debug builds: DISKSCOPE_RAIL_OPEN=1 keeps it open (for screenshots).
-        let forced = cfg!(debug_assertions) && std::env::var_os("DISKSCOPE_RAIL_OPEN").is_some();
+        // Debug builds: DISKSIGHT_RAIL_OPEN=1 keeps it open (for screenshots).
+        let forced = cfg!(debug_assertions) && std::env::var_os("DISKSIGHT_RAIL_OPEN").is_some();
         let open_target = forced || self.rail_hover_since.is_some_and(|t| t.elapsed() >= RAIL_DELAY);
         let t = ctx.animate_bool_with_time(egui::Id::unique("rail-open"), open_target, 0.14);
         let w = RAIL_W + t * (RAIL_OPEN_W - RAIL_W);
@@ -974,7 +977,7 @@ impl App {
                 let logo_y = area.top() + 30.0;
                 painter.text(egui::pos2(cx, logo_y), Align2::CENTER_CENTER, icons::HARD_DRIVES, FontId::proportional(24.0), p.accent);
                 if t > 0.05 {
-                    painter.text(egui::pos2(tx, logo_y), Align2::LEFT_CENTER, "diskscope", FontId::proportional(18.0), label_color(p.text));
+                    painter.text(egui::pos2(tx, logo_y), Align2::LEFT_CENTER, "disksight", FontId::proportional(18.0), label_color(p.text));
                 }
 
                 let item = |ui: &mut egui::Ui, y: f32, selected: bool, icon: &str, label: &str, id: &str| -> bool {
@@ -994,7 +997,7 @@ impl App {
                 };
 
                 let mut y = area.top() + 72.0;
-                for (tab, icon, label) in NAV.map(|(a, b, c)| (a, b, diskscope_core::i18n::tr(c))) {
+                for (tab, icon, label) in NAV.map(|(a, b, c)| (a, b, disksight_core::i18n::tr(c))) {
                     if item(ui, y, self.tab == tab, icon, label, label) {
                         clicked_tab = Some(tab);
                     }
@@ -1005,12 +1008,12 @@ impl App {
                     appearance = true;
                 }
                 // Admin / user status; as a user, a click restarts as admin.
-                if diskscope_core::is_elevated() == Some(false) && diskscope_core::elevate::available() {
+                if disksight_core::is_elevated() == Some(false) && disksight_core::elevate::available() {
                     if item(ui, bottom - 48.0, false, icons::USER_CIRCLE, t!("Restart as admin"), "elevate") {
                         elevation::request();
                     }
                 } else {
-                    let (icon, text, color) = match diskscope_core::is_elevated() {
+                    let (icon, text, color) = match disksight_core::is_elevated() {
                         Some(true) => (icons::CROWN_SIMPLE, t!("Administrator"), YELLOW),
                         _ => (icons::USER_CIRCLE, t!("Normal user"), p.weak),
                     };
@@ -1038,7 +1041,7 @@ impl App {
         let logo = ui
             .horizontal(|ui| {
                 ui.label(RichText::new(icons::HARD_DRIVES).size(22.0).color(p.accent));
-                ui.label(RichText::new("diskscope").size(19.0).strong().color(p.text));
+                ui.label(RichText::new("disksight").size(19.0).strong().color(p.text));
             })
             .response;
         let logo = ui.interact(logo.rect, egui::Id::unique("nav-logo"), Sense::click()).on_hover_text(t!("Start screen: what would you like to do?"));
@@ -1046,7 +1049,7 @@ impl App {
             self.guiding = true;
         }
         ui.add_space(22.0);
-        for (t, icon, label) in NAV.map(|(a, b, c)| (a, b, diskscope_core::i18n::tr(c))) {
+        for (t, icon, label) in NAV.map(|(a, b, c)| (a, b, disksight_core::i18n::tr(c))) {
             if nav_item(ui, self.tab == t, icon, label).clicked() {
                 self.select_tab(t);
             }
@@ -1101,9 +1104,9 @@ impl App {
         let p = pal(ui);
         ui.horizontal(|ui| {
             ui.label(RichText::new(icons::HARD_DRIVES).size(20.0).color(p.accent));
-            ui.label(RichText::new("diskscope").size(16.0).strong().color(p.text));
+            ui.label(RichText::new("disksight").size(16.0).strong().color(p.text));
             ui.add_space(16.0);
-            for (t, icon, label) in NAV.map(|(a, b, c)| (a, b, diskscope_core::i18n::tr(c))) {
+            for (t, icon, label) in NAV.map(|(a, b, c)| (a, b, disksight_core::i18n::tr(c))) {
                 let text = RichText::new(format!("{icon}  {label}")).color(if self.tab == t { p.accent } else { p.text });
                 if ui.add(egui::Button::selectable(self.tab == t, text)).clicked() {
                     self.select_tab(t);
@@ -1447,7 +1450,7 @@ impl App {
             });
             ui.add_space(12.0);
             egui::Grid::new("layoutopts").num_columns(2).spacing([16.0, 10.0]).show(ui, |ui| {
-                use diskscope_core::i18n::Lang;
+                use disksight_core::i18n::Lang;
                 ui.label(RichText::new(t!("Language")).strong());
                 let chosen = self.settings.language.as_deref().and_then(Lang::parse);
                 let system = Lang::system();
@@ -1631,7 +1634,7 @@ impl App {
         // The big answer, slim so the treemap keeps its room.
         {
             let sizes = node.category_sizes();
-            let top = diskscope_core::category::Category::ALL.into_iter().filter(|c| sizes[c.index()] > 0).max_by_key(|c| sizes[c.index()]);
+            let top = disksight_core::category::Category::ALL.into_iter().filter(|c| sizes[c.index()] > 0).max_by_key(|c| sizes[c.index()]);
             let line = match top {
                 Some(c) => tf!("{} files · {} take the most: {}", thousands(node.files), c.label(), human(sizes[c.index()])),
                 None => tf!("{} files", thousands(node.files)),
@@ -2205,7 +2208,7 @@ impl App {
                         // Temperature and hours are already in the tiles above.
                         let shown = |k: &str| (k == "Temperature" && h.temperature_c.is_some()) || (k == "Power-on hours" && h.power_on_hours.is_some());
                         for (k, (key, v)) in h.facts.iter().filter(|(k, _)| !shown(k)).enumerate() {
-                            ui.label(RichText::new(diskscope_core::i18n::tr(key)).color(p.weak));
+                            ui.label(RichText::new(disksight_core::i18n::tr(key)).color(p.weak));
                             ui.label(RichText::new(v).strong().color(p.text));
                             if k % 2 == 1 {
                                 ui.end_row();
@@ -2232,7 +2235,7 @@ impl App {
                                         p.text
                                     };
                                     ui.colored_label(c, a.id.to_string());
-                                    ui.colored_label(c, diskscope_core::i18n::tr(a.name));
+                                    ui.colored_label(c, disksight_core::i18n::tr(a.name));
                                     ui.colored_label(c, a.current.to_string());
                                     ui.colored_label(c, a.worst.to_string());
                                     ui.colored_label(c, a.threshold.map_or("-".into(), |t| t.to_string()));
@@ -2251,7 +2254,7 @@ impl App {
     }
 
     /// Surface-scan results for the diagnostics report.
-    fn surface_extras(&self) -> Vec<diskscope_core::report::Extra> {
+    fn surface_extras(&self) -> Vec<disksight_core::report::Extra> {
         let Some(s) = &self.surface else { return Vec::new() };
         if !s.is_finished() {
             return Vec::new();
@@ -2269,12 +2272,12 @@ impl App {
             let list: Vec<String> = bad.iter().take(50).map(u64::to_string).collect();
             lines.push(tf!("Unreadable LBAs ({}): {}", bad.len(), list.join(", ")));
         }
-        vec![diskscope_core::report::Extra { title: t!("Surface scan").into(), lines }]
+        vec![disksight_core::report::Extra { title: t!("Surface scan").into(), lines }]
     }
 
     /// Acts on what the Recovery tab asked for.
     fn recovery_out(&mut self, o: recovery::Out) {
-        use diskscope_core::assistant::Tool;
+        use disksight_core::assistant::Tool;
         match o {
             recovery::Out::Restore { image, ops } => {
                 let disk = self.disk().cloned();
@@ -2310,11 +2313,11 @@ impl App {
     /// `height`: the visible height, so the block map fits the window.
     fn surface_view(&mut self, ui: &mut egui::Ui, height: f32) {
         let top = ui.cursor().top();
-        // Debug builds, for screenshots: DISKSCOPE_DEMO=scan|plan|repair
-        // scans the simulated drive (see diskscope_core::fault) by itself.
+        // Debug builds, for screenshots: DISKSIGHT_DEMO=scan|plan|repair
+        // scans the simulated drive (see disksight_core::fault) by itself.
         #[cfg(debug_assertions)]
         if self.surface.is_none()
-            && let Ok(step) = std::env::var("DISKSCOPE_DEMO")
+            && let Ok(step) = std::env::var("DISKSIGHT_DEMO")
             && let Some(i) = self.disks.iter().position(|d| d.name == "test0")
         {
             self.disk_sel = i;
@@ -2703,9 +2706,9 @@ fn theme_card(ui: &mut egui::Ui, t: theme::ThemeName, selected: bool, mode: Opti
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-/// Initial window size; DISKSCOPE_WINDOW=WxH (docs/make-screenshots.sh) overrides it.
+/// Initial window size; DISKSIGHT_WINDOW=WxH (docs/make-screenshots.sh) overrides it.
 fn window_size() -> [f32; 2] {
-    std::env::var("DISKSCOPE_WINDOW")
+    std::env::var("DISKSIGHT_WINDOW")
         .ok()
         .and_then(|v| {
             let (w, h) = v.split_once('x')?;

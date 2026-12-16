@@ -241,7 +241,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn scans_a_file() {
-        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../target/diskscope-surface-{}", std::process::id()));
+        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../target/disksight-surface-{}", std::process::id()));
         std::fs::write(&p, vec![7u8; 3 * CHUNK as usize]).unwrap();
         let disk = Disk {
             name: "test".into(),

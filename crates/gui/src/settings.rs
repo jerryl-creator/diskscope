@@ -1,6 +1,6 @@
 //! Settings saved the moment they change, so a crash or power loss
-//! does not lose them. File: `%APPDATA%\diskscope\settings` on Windows,
-//! `~/.config/diskscope/settings` elsewhere. One `key=value` per line.
+//! does not lose them. File: `%APPDATA%\disksight\settings` on Windows,
+//! `~/.config/disksight/settings` elsewhere. One `key=value` per line.
 //! (Window size and position are saved by eframe on a normal close.)
 
 use crate::theme::ThemeName;
@@ -37,7 +37,7 @@ pub struct Settings {
 
 /// The user's config folder, also when running as administrator.
 fn dir() -> Option<PathBuf> {
-    Some(diskscope_core::userdirs::config_dir())
+    Some(disksight_core::userdirs::config_dir())
 }
 
 impl Settings {
@@ -111,6 +111,6 @@ impl Settings {
             out.push_str(&format!("start={v}\n"));
         }
         // Written as the user even when running as administrator.
-        let _ = diskscope_core::userdirs::write(&dir.join("settings"), out.as_bytes());
+        let _ = disksight_core::userdirs::write(&dir.join("settings"), out.as_bytes());
     }
 }
