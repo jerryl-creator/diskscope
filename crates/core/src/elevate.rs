@@ -18,10 +18,15 @@ pub const READY_VAR: &str = "DISKSCOPE_READY_FILE";
 
 /// Whether a restart as administrator is possible and useful here.
 pub fn available() -> bool {
-    #[cfg(unix)]
-    let tool = which("pkexec").is_some() || which("sudo").is_some();
-    #[cfg(not(unix))]
-    let tool = cfg!(windows);
+    // Searching PATH stats a dozen folders; the desktop app asks every frame.
+    static TOOL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let tool = *TOOL.get_or_init(|| {
+        #[cfg(unix)]
+        let t = which("pkexec").is_some() || which("sudo").is_some();
+        #[cfg(not(unix))]
+        let t = cfg!(windows);
+        t
+    });
     crate::is_elevated() == Some(false) && tool
 }
 

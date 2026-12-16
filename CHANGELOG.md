@@ -6,6 +6,26 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- **Faster start, less memory**: the desktop app now opens with OpenGL
+  on every system (Vulkan / DirectX 12 stay as the fallback). On Linux
+  the window opens about 70 ms sooner and the app uses about 65 MB less
+  memory.
+- The guided start no longer reads every disk's partitions on every
+  frame (as admin this meant constant disk reads); it reads them once.
+- Less stutter when a big folder scan finishes: finding clean-up
+  suggestions no longer copies data for every file, and the old scan is
+  freed in the background (the frame where a 350,000-file scan appears
+  went from 57 to 24 ms).
+- The treemap draws about 20% faster, and admin / sudo checks are no
+  longer repeated every frame.
+- `DISKSCOPE_PERF=1` prints a startup timeline and frame times
+  (`DISKSCOPE_PERF=300` draws 300 frames, prints stats and quits).
+
+### Fixed
+- Browser-cache clean-up suggestions were never found with the app in
+  Chinese or Malay (the folder name was translated before matching).
+
 ### Added
 - **File recovery from ext2/3/4** (Linux drives, NAS disks, Raspberry Pi
   and Android SD cards), alongside NTFS, FAT and exFAT. Existing files are

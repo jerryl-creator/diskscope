@@ -78,19 +78,24 @@ pub fn keep_awake() -> impl Drop {
 }
 
 /// True when running as root (Unix) or as Administrator (Windows).
+/// Asked once: it cannot change while the program runs, and the desktop
+/// app asks every frame.
 pub fn is_elevated() -> Option<bool> {
-    #[cfg(unix)]
-    {
-        Some(unsafe { libc::geteuid() } == 0)
-    }
-    #[cfg(windows)]
-    {
-        Some(win::is_elevated())
-    }
-    #[cfg(not(any(unix, windows)))]
-    {
-        None
-    }
+    static ONCE: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
+    *ONCE.get_or_init(|| {
+        #[cfg(unix)]
+        {
+            Some(unsafe { libc::geteuid() } == 0)
+        }
+        #[cfg(windows)]
+        {
+            Some(win::is_elevated())
+        }
+        #[cfg(not(any(unix, windows)))]
+        {
+            None
+        }
+    })
 }
 
 /// Hint shown next to "permission denied" errors.

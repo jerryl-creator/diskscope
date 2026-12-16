@@ -12,6 +12,7 @@ mod history_view;
 mod icons;
 mod info;
 mod parts;
+mod perf;
 mod platform;
 mod preview_view;
 mod recovery;
@@ -52,6 +53,7 @@ struct Startup {
 }
 
 fn main() {
+    perf::start();
     report::install_panic_hook();
     // The scheduled health check (Windows Task Scheduler runs the GUI
     // program because it has no console window to flash).
@@ -109,14 +111,14 @@ fn main() {
     let s = Startup { root, tab, image, theme: theme_pref, page, recover_image };
     report::log(&tf!("start: version {} root {:?}", env!("CARGO_PKG_VERSION"), s.root));
 
-    // Windows: OpenGL first (mature drivers, no shader compiler on the
-    // main thread), wgpu (DirectX 12 / Vulkan) second. Elsewhere wgpu first.
-    // If the previous launch died while starting a renderer, try the other
-    // one first.
+    // OpenGL first, wgpu (DirectX 12 / Vulkan) second. OpenGL has mature
+    // drivers everywhere and no shader compiler on the main thread; on
+    // Linux it also opened the window ~70 ms sooner and used ~65 MB less
+    // memory than Vulkan (measured with DISKSCOPE_PERF). If the previous
+    // launch died while starting a renderer, try the other one first.
     let mut order = match forced {
         Some(r) => vec![r],
-        None if cfg!(windows) => vec![eframe::Renderer::Glow, eframe::Renderer::Wgpu],
-        None => vec![eframe::Renderer::Wgpu, eframe::Renderer::Glow],
+        None => vec![eframe::Renderer::Glow, eframe::Renderer::Wgpu],
     };
     if let Some(dead) = report::crashed_renderer()
         && forced.is_none()
@@ -124,6 +126,7 @@ fn main() {
         report::log(&tf!("previous launch died while starting {dead}; trying the other renderer first"));
         order.sort_by_key(|r| format!("{r:?}") == dead);
     }
+    perf::mark("arguments read");
     let mut errors = Vec::new();
     for r in order {
         report::log(&tf!("trying renderer {r:?}"));
@@ -166,6 +169,7 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
         "diskscope",
         options,
         Box::new(move |cc| {
+            perf::mark(&format!("window created ({renderer:?})"));
             report::log(&tf!("window created ({renderer:?})"));
             report::set_state(&format!("ok:{renderer:?}"));
             let saved = settings::Settings::load();
@@ -178,8 +182,10 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
             if let Some(z) = saved.zoom.as_deref().and_then(|z| z.parse::<f32>().ok()) {
                 cc.egui_ctx.set_zoom_factor(z.clamp(ZOOM_MIN, ZOOM_MAX));
             }
+            perf::mark("settings, language and theme");
             let plain = s.page.is_none() && s.root.is_none() && s.image.is_none() && s.recover_image.is_none();
             let mut app = App::new(s.root);
+            perf::mark("app created (drives listed)");
             app.zoom_seen = cc.egui_ctx.zoom_factor();
             app.theme_dark = saved.theme_dark.filter(|t| t.palette().dark).unwrap_or(theme::ThemeName::Aurora);
             app.theme_light = saved.theme_light.filter(|t| !t.palette().dark).unwrap_or(theme::ThemeName::Paper);
@@ -259,6 +265,7 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
                 app.disk_sel = app.first_non_system();
             }
             report::log(&tf!("ready: {} disk(s)", app.disks.len()));
+            perf::mark("ready");
             // Started by "Restart as administrator": tell the old window.
             diskscope_core::elevate::signal_ready();
             Ok(Box::new(app))
@@ -397,6 +404,9 @@ struct App {
     history: history_view::HistoryUi,
     /// "Restart as administrator" waiting for the new window.
     elevating: Option<elevation::Elevating>,
+    perf: perf::Frames,
+    /// Recovery sources for the guided start, until the drive list changes.
+    guide_sources: Option<Vec<diskscope_core::recover::Source>>,
 }
 
 /// Zoom range for the Appearance dialog and saved settings.
@@ -457,6 +467,8 @@ impl App {
             checks: Default::default(),
             history: Default::default(),
             elevating: None,
+            perf: Default::default(),
+            guide_sources: None,
         };
         app.path_input.clear();
         app.reload_disks();
@@ -501,15 +513,15 @@ impl App {
 
     /// Writes settings to disk if they changed.
     fn persist(&mut self) {
-        let mut next = self.settings.clone();
-        next.usage_mode = Some(match self.usage_mode {
-            UsageMode::List => "list".into(),
-            UsageMode::Treemap => "treemap".into(),
-            UsageMode::Files => "files".into(),
-        });
-        if next != self.settings {
-            next.save();
-            self.settings = next;
+        let mode = match self.usage_mode {
+            UsageMode::List => "list",
+            UsageMode::Treemap => "treemap",
+            UsageMode::Files => "files",
+        };
+        // Runs every frame: compare before allocating anything.
+        if self.settings.usage_mode.as_deref() != Some(mode) {
+            self.settings.usage_mode = Some(mode.into());
+            self.settings.save();
         }
     }
 
@@ -538,7 +550,11 @@ impl App {
                 self.running = None;
                 match res {
                     Ok(t) => {
-                        self.tree = Some(t);
+                        // Freeing a big old tree takes a while (15 ms for
+                        // 350k files): do it off the UI thread.
+                        if let Some(old) = self.tree.replace(t) {
+                            std::thread::spawn(move || drop(old));
+                        }
                         self.tree_gen += 1;
                         self.multi.clear();
                         self.nav.clear();
@@ -559,6 +575,7 @@ impl App {
     }
 
     fn reload_disks(&mut self) {
+        self.guide_sources = None;
         match drives::list() {
             Ok(d) => {
                 self.disks = d;
@@ -710,7 +727,28 @@ impl eframe::App for App {
         }
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        let t0 = Instant::now();
+        self.ui_inner(ui, frame);
+        if self.perf.frame(ui.ctx(), t0.elapsed()) {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        if let Some(r) = &self.running {
+            r.progress.cancel();
+        }
+        if let Some(s) = &self.surface {
+            s.stop();
+        }
+        self.recovery.stop_all();
+        self.checks.stop_all();
+    }
+}
+
+impl App {
+    fn ui_inner(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.poll();
         self.persist();
         self.sync_system_theme(ui.ctx());
@@ -849,17 +887,6 @@ impl eframe::App for App {
             let disk = self.disks.get(self.disk_sel).cloned();
             self.parts.modal(ui.ctx(), disk.as_ref());
         }
-    }
-
-    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        if let Some(r) = &self.running {
-            r.progress.cancel();
-        }
-        if let Some(s) = &self.surface {
-            s.stop();
-        }
-        self.recovery.stop_all();
-        self.checks.stop_all();
     }
 }
 
@@ -1035,9 +1062,10 @@ impl App {
 
     /// The guided start, full window; hands over to a page when a path ends.
     fn guided(&mut self, ui: &mut egui::Ui) {
-        let sources = recovery::all_sources(&self.disks);
+        // Probing partitions reads every disk: once, not every frame.
+        let sources = self.guide_sources.get_or_insert_with(|| recovery::all_sources(&self.disks));
         let mut at_start = self.settings.start.as_deref() != Some("tools");
-        let out = self.guide.show(ui, &self.disks, &sources, home_dir(), &mut at_start);
+        let out = self.guide.show(ui, &self.disks, sources, home_dir(), &mut at_start);
         if at_start != (self.settings.start.as_deref() != Some("tools")) {
             self.settings.start = Some(if at_start { "guide" } else { "tools" }.into());
             self.settings.save();

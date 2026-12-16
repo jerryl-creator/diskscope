@@ -369,8 +369,6 @@
 = Crash reports, only useful for debugging a past crash
 > Laporan ranap, hanya berguna untuk menyahpepijat ranap yang lalu
 
-= user data
-> data pengguna
 
 = Browser cache; the browser downloads it again when needed
 > Cache pelayar; pelayar memuat turunnya semula apabila perlu

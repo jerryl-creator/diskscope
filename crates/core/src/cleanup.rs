@@ -58,76 +58,93 @@ fn has_child(n: &Node, name: &str) -> bool {
 /// Decides whether folder `n` (with lowercase ancestor names `up`, nearest
 /// last, and its parent folder) is a cleanup target.
 fn classify_dir(n: &Node, up: &[String], parent: Option<&Node>) -> Option<(Kind, String)> {
-    let name = n.name.to_lowercase();
+    // Every name below is ASCII: compare without lowercasing (no
+    // allocation; this runs for every folder of a scan).
+    let is = |s: &str| n.name.eq_ignore_ascii_case(s);
     let p1 = up.last().map(String::as_str).unwrap_or("");
     let p2 = up.len().checked_sub(2).map_or("", |i| up[i].as_str());
     let under = |s: &str| up.iter().any(|u| u == s);
 
     // Windows user temp: AppData\Local\Temp; system temp: Windows\Temp.
-    if name == "temp" && ((p1 == "local" && p2 == "appdata") || p1 == "windows") {
+    if is("temp") && ((p1 == "local" && p2 == "appdata") || p1 == "windows") {
         return Some((Kind::Temp, crate::t!("Temporary files left by installers and apps").into()));
     }
-    if name == "crashdumps" && p1 == "local" || name == "minidump" && p1 == "windows" {
+    if is("crashdumps") && p1 == "local" || is("minidump") && p1 == "windows" {
         return Some((Kind::CrashDumps, crate::t!("Crash reports, only useful for debugging a past crash").into()));
     }
     // Chromium browsers (Chrome, Edge, Brave…): caches inside a profile.
-    if matches!(name.as_str(), "cache" | "code cache" | "gpucache" | "shadercache" | "grshadercache")
-        && under(crate::t!("user data"))
+    if ["cache", "code cache", "gpucache", "shadercache", "grshadercache"].into_iter().any(is)
+        && under("user data")
     {
         return Some((Kind::BrowserCache, crate::t!("Browser cache; the browser downloads it again when needed").into()));
     }
     // Firefox profile cache.
-    if name == "cache2" && (under("profiles") || under("firefox")) {
+    if is("cache2") && (under("profiles") || under("firefox")) {
         return Some((Kind::BrowserCache, crate::t!("Firefox cache; downloaded again when needed").into()));
     }
     // Linux/XDG user cache folder.
-    if name == ".cache" && !up.is_empty() {
+    if is(".cache") && !up.is_empty() {
         return Some((Kind::AppCache, crate::t!("App caches in your home folder; apps rebuild them").into()));
     }
     // Build output next to its project file.
     if let Some(parent) = parent {
-        if name == "target" && has_child(parent, "Cargo.toml") {
+        if is("target") && has_child(parent, "Cargo.toml") {
             return Some((Kind::BuildOutput, crate::t!("Rust build output; `cargo build` recreates it").into()));
         }
-        if name == "node_modules" && has_child(parent, "package.json") {
+        if is("node_modules") && has_child(parent, "package.json") {
             return Some((Kind::BuildOutput, crate::t!("Node packages; `npm install` restores them").into()));
         }
     }
-    if name == "__pycache__" {
+    if is("__pycache__") {
         return Some((Kind::BuildOutput, crate::t!("Compiled Python files; recreated automatically").into()));
     }
     None
 }
 
+/// A folder still to look at: it, its index path, and the lowercase
+/// names of its ancestors.
+type Folder<'a> = (&'a Node, Vec<usize>, std::rc::Rc<Vec<String>>);
+
 /// Finds cleanup suggestions in `root`, largest first. `now` is the
 /// current Unix time (for the age of downloads).
 pub fn suggest(root: &Node, now: u32) -> Vec<Suggestion> {
+    use std::rc::Rc;
     let mut out = Vec::new();
-    // (folder, its index path, lowercase names of its ancestors)
-    let mut stack: Vec<(&Node, Vec<usize>, Vec<String>)> = vec![(root, Vec::new(), Vec::new())];
+    // (folder, its index path, lowercase names of its ancestors). The
+    // ancestor list is built once per folder and shared by its subfolders:
+    // this walks every file of a scan, so nothing is allocated per file.
+    let mut stack: Vec<Folder> = vec![(root, Vec::new(), Rc::new(Vec::new()))];
     let old_before = now.saturating_sub(OLD_DAYS * 86_400);
     while let Some((n, path, up)) = stack.pop() {
         let in_downloads = n.name.eq_ignore_ascii_case("downloads");
-        for (i, c) in n.children.iter().enumerate() {
-            let mut p = path.clone();
+        let mut here: Option<Rc<Vec<String>>> = None;
+        let child = |i: usize| {
+            let mut p = Vec::with_capacity(path.len() + 1);
+            p.extend_from_slice(&path);
             p.push(i);
+            p
+        };
+        for (i, c) in n.children.iter().enumerate() {
             if c.is_dir {
-                if let Some((kind, why)) = classify_dir(c, &up_with(&up, &n.name), Some(n)) {
+                let here = here.get_or_insert_with(|| Rc::new(up_with(&up, &n.name)));
+                if let Some((kind, why)) = classify_dir(c, here, Some(n)) {
                     if c.size >= MIN_SIZE {
-                        out.push(Suggestion { path: p, size: c.size, kind, why });
+                        out.push(Suggestion { path: child(i), size: c.size, kind, why });
                     }
                     continue; // never suggest something inside a suggestion
                 }
-                stack.push((c, p, up_with(&up, &n.name)));
+                if !c.children.is_empty() {
+                    stack.push((c, child(i), here.clone()));
+                }
             } else if in_downloads
                 && c.size >= MIN_SIZE
-                && INSTALLER_EXT.contains(&ext(&c.name).as_str())
                 && c.modified != 0
                 && c.modified < old_before
+                && INSTALLER_EXT.contains(&ext(&c.name).as_str())
             {
                 let days = (now.saturating_sub(c.modified)) / 86_400;
                 out.push(Suggestion {
-                    path: p,
+                    path: child(i),
                     size: c.size,
                     kind: Kind::OldDownload,
                     why: crate::tf!("Installer or archive in Downloads, untouched for {days} days"),

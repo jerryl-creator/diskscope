@@ -181,7 +181,12 @@ pub fn show(ui: &mut egui::Ui, node: &Node, selected: &[usize], height: f32) -> 
                     None => p.track,
                 };
                 ui.painter().rect_filled(sr, radius(sr, 4.0), col);
-                if let Some(k) = sidx {
+                // Most nested tiles are too small for a label: check
+                // before building its text.
+                if let Some(k) = sidx
+                    && sr.width() >= 38.0
+                    && sr.height() >= 18.0
+                {
                     let cc = &c.children[*k];
                     let name = if cc.is_dir { format!("{}  {}", icons::FOLDER_SIMPLE, cc.name) } else { cc.name.clone() };
                     label(ui.painter(), sr, &name, &human(*ssize), theme::text_on(col));
@@ -199,17 +204,20 @@ pub fn show(ui: &mut egui::Ui, node: &Node, selected: &[usize], height: f32) -> 
         } else if resp.hovered() {
             ui.painter().rect_stroke(r, radius(r, 7.0), Stroke::new(2.0, theme::text_on(base)), StrokeKind::Inside);
         }
-        let kind = if c.is_dir {
-            tf!("Folder · mostly {}", c.dominant().label().to_lowercase())
-        } else {
-            Category::of(&c.name).label().to_string()
-        };
-        let resp = resp.on_hover_text(tf!("{}\n{} · {pct:.1}% of this folder\n{} file(s) · {}",
-            c.name,
-            human(c.size),
-            c.files,
-            format!("{kind}{}", if c.is_dir && !c.children.is_empty() { t!("\nClick to open · Ctrl+click to select") } else { t!("\nCtrl+click to select more") })
-        ));
+        // Built only while hovered, not for every tile every frame.
+        let resp = resp.on_hover_ui(|ui| {
+            let kind = if c.is_dir {
+                tf!("Folder · mostly {}", c.dominant().label().to_lowercase())
+            } else {
+                Category::of(&c.name).label().to_string()
+            };
+            ui.label(tf!("{}\n{} · {pct:.1}% of this folder\n{} file(s) · {}",
+                c.name,
+                human(c.size),
+                c.files,
+                format!("{kind}{}", if c.is_dir && !c.children.is_empty() { t!("\nClick to open · Ctrl+click to select") } else { t!("\nCtrl+click to select more") })
+            ));
+        });
         if resp.clicked() {
             hit = Some(if c.is_dir && !c.children.is_empty() { Hit::Open(i) } else { Hit::Select(i) });
         }

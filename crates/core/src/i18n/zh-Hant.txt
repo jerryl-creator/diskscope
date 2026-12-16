@@ -369,8 +369,6 @@
 = Crash reports, only useful for debugging a past crash
 > 崩潰報告，只對除錯過去的崩潰有用
 
-= user data
-> 使用者資料
 
 = Browser cache; the browser downloads it again when needed
 > 瀏覽器快取；需要時瀏覽器會重新下載
