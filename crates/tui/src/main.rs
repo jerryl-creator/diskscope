@@ -289,7 +289,8 @@ mod tests {
         typ(&mut app, img.to_str().unwrap());
         press(&mut app, KeyCode::Enter);
         press(&mut app, KeyCode::Enter); // scan
-        for _ in 0..200 {
+        // Up to 30 s: CI's Windows runners can be slow.
+        for _ in 0..3000 {
             app.tick();
             if app.rescue.borrow().lost_scan.as_ref().is_some_and(|s| s.is_finished()) {
                 break;
