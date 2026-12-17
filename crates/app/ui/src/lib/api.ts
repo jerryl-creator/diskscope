@@ -39,6 +39,18 @@ export interface Health {
   written: number | null;
   spare: number | null;
   facts: [string, string][];
+  attributes: Attribute[];
+}
+
+export interface Attribute {
+  id: number;
+  name: string;
+  current: number;
+  worst: number;
+  threshold: number | null;
+  raw: number;
+  failing: boolean;
+  watch: boolean;
 }
 
 export interface Job {
@@ -151,4 +163,76 @@ export const spaceApi = {
   trashApply: (generation: number, items: number[][]) => invoke<string[]>('trash_apply', { generation, items }),
   reveal: (path: number[]) => invoke<void>('reveal', { path }),
   home: () => invoke<string>('home'),
+};
+
+// ---- Health
+
+export interface Alert {
+  level: Status;
+  text: string;
+}
+
+export interface Series {
+  label: string;
+  points: [number, number, string][];
+  from_zero: boolean;
+  unit: string;
+}
+
+export interface Reading {
+  when: string;
+  status: Status;
+  status_text: string;
+  temp: number | null;
+  hours: number | null;
+}
+
+export interface HistoryData {
+  summary: string;
+  count: number;
+  alerts: Alert[];
+  series: Series[];
+  latest: Reading[];
+  auto_on: boolean;
+  auto_text: string;
+}
+
+export interface Identity {
+  notes: string[];
+  sections: { title: string; facts: [string, string][] }[];
+}
+
+export interface MapRow {
+  kind: 'partition' | 'free' | 'whole';
+  title: string;
+  start: number;
+  size: number;
+  fs: string;
+  label: string | null;
+  mount: string | null;
+  align: 'mib' | 'physical' | 'misaligned';
+  align_text: string;
+  facts: string[];
+  stack: string[];
+  notes: string[];
+}
+
+export interface StorageMap {
+  style: string;
+  disk_id: string | null;
+  size: number;
+  unallocated: number;
+  warnings: string[];
+  detailed: boolean;
+  rows: MapRow[];
+  suspicious: boolean;
+}
+
+export const healthApi = {
+  history: (name: string) => invoke<HistoryData>('history', { name }),
+  setAutoCheck: (on: boolean) => invoke<string>('set_auto_check', { on }),
+  identity: (name: string) => invoke<Identity>('identity', { name }),
+  storageMap: (name: string) => invoke<StorageMap>('storage_map', { name }),
+  restartAsAdmin: (tab: string) => invoke<void>('restart_as_admin', { tab }),
+  elevateAvailable: () => invoke<boolean>('elevate_available'),
 };

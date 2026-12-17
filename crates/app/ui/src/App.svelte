@@ -9,6 +9,7 @@
   import AllDrives from './pages/AllDrives.svelte';
   import NotYet from './pages/NotYet.svelte';
   import Space from './pages/Space.svelte';
+  import Health from './pages/Health.svelte';
   import Menu from './components/Menu.svelte';
 
   onMount(() => {
@@ -39,6 +40,8 @@
                 <DriveOverview drive={app.drive} index={app.sel} />
               {:else if app.tab === 'space'}
                 <Space drive={app.drive} />
+              {:else if app.tab === 'health'}
+                <Health drive={app.drive} />
               {:else}
                 <NotYet name={t(names[app.tab])} />
               {/if}

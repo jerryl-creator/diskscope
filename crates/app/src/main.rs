@@ -7,11 +7,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod dto;
+mod health;
 mod jobs;
 mod settings;
 mod space;
 
-use disksight_core::{drives, history, i18n};
+use disksight_core::{drives, history, i18n, tf};
 use dto::{Drive, Health};
 use jobs::Jobs;
 use std::collections::HashMap;
@@ -164,6 +165,87 @@ fn reveal(app: State<'_, App>, path: Vec<usize>) -> Result<(), String> {
     app.space.reveal(path)
 }
 
+#[tauri::command]
+async fn history(name: String) -> Result<health::History, String> {
+    tauri::async_runtime::spawn_blocking(move || health::history(&name)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn set_auto_check(on: bool) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || health::set_auto(on)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn identity(name: String) -> Result<health::Identity, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let d = health::disk(&name)?;
+        // The identity adds SMART facts when they can be read.
+        let h = disksight_core::smart::read(&d).ok();
+        health::identity(&name, h.as_ref())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn storage_map(app: State<'_, App>, name: String) -> Result<health::Map, String> {
+    let job = app.jobs.add("TREE_STRUCTURE", i18n::tr("Reading the partition table…"), "health", None);
+    let r = tauri::async_runtime::spawn_blocking(move || health::storage_map(&name)).await.map_err(|e| e.to_string())?;
+    job.finish();
+    r
+}
+
+/// Starts the app again with administrator rights on page `tab`, then
+/// closes this one once the new window is open. Waits for the password
+/// prompt (or UAC) to be answered.
+#[tauri::command]
+async fn restart_as_admin(handle: tauri::AppHandle, tab: String) -> Result<(), String> {
+    use disksight_core::elevate;
+    if !elevate::available() {
+        return Err(i18n::tr_fmt("Needs administrator rights: {}", format!("Needs administrator rights: {}", elevate::manual_command(true))));
+    }
+    let args = vec!["--tab".to_string(), tab];
+    let r = tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+        #[cfg(unix)]
+        {
+            let ready = std::env::temp_dir().join(format!("disksight-ready-{}", std::process::id()));
+            let mut child = elevate::spawn_gui(&args, &ready).map_err(|e| e.to_string())?;
+            loop {
+                if ready.exists() {
+                    let _ = std::fs::remove_file(&ready);
+                    return Ok(());
+                }
+                match child.try_wait() {
+                    Ok(None) => std::thread::sleep(std::time::Duration::from_millis(200)),
+                    Ok(Some(s)) if matches!(s.code(), Some(126 | 127)) => return Err(i18n::tr("Not restarted: permission was not given.").into()),
+                    Ok(Some(s)) => return Err(tf!("The administrator window closed before it opened ({s}).")),
+                    Err(e) => return Err(e.to_string()),
+                }
+            }
+        }
+        #[cfg(windows)]
+        {
+            elevate::runas(&args).map_err(|e| {
+                if e.kind() == std::io::ErrorKind::PermissionDenied {
+                    i18n::tr("Not restarted: the administrator prompt was declined.").to_string()
+                } else {
+                    tf!("Could not restart as administrator: {e}")
+                }
+            })
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    r?;
+    handle.exit(0);
+    Ok(())
+}
+
+#[tauri::command]
+fn elevate_available() -> bool {
+    disksight_core::elevate::available()
+}
+
 /// Home folder, for the Folders page's first scan.
 #[tauri::command]
 fn home() -> String {
@@ -174,9 +256,14 @@ fn main() {
     disksight_core::userdirs::migrate_old_name();
     tauri::Builder::default()
         .manage(App::default())
+        // An elevated copy tells the one that started it that its window is up.
+        .setup(|_| {
+            disksight_core::elevate::signal_ready();
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             info, translations, set_setting, drives, health, jobs, scan_start, scan_cancel, scan_status, folder, cleanup, find_files,
-            trash_plan, trash_apply, reveal, home
+            trash_plan, trash_apply, reveal, home, history, set_auto_check, identity, storage_map, restart_as_admin, elevate_available
         ])
         .run(tauri::generate_context!())
         .expect("error while running DiskSight");

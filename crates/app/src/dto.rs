@@ -77,6 +77,20 @@ pub struct Health {
     pub written: Option<u64>,
     pub spare: Option<u32>,
     pub facts: Vec<(&'static str, String)>,
+    pub attributes: Vec<Attribute>,
+}
+
+#[derive(Serialize, Clone)]
+pub struct Attribute {
+    pub id: u8,
+    pub name: &'static str,
+    pub current: u8,
+    pub worst: u8,
+    pub threshold: Option<u8>,
+    pub raw: u64,
+    pub failing: bool,
+    /// An error counter that should stay at zero.
+    pub watch: bool,
 }
 
 impl From<&smart::Health> for Health {
@@ -95,6 +109,20 @@ impl From<&smart::Health> for Health {
             written: h.written,
             spare: h.spare,
             facts: h.facts.iter().map(|(k, v)| (i18n::tr(k), v.clone())).collect(),
+            attributes: h
+                .attributes
+                .iter()
+                .map(|a| Attribute {
+                    id: a.id,
+                    name: i18n::tr(a.name),
+                    current: a.current,
+                    worst: a.worst,
+                    threshold: a.threshold,
+                    raw: a.raw,
+                    failing: a.failing,
+                    watch: a.watch,
+                })
+                .collect(),
         }
     }
 }
