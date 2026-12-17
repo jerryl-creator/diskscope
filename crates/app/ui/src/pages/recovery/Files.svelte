@@ -2,7 +2,7 @@
   // Recover files: pick a drive, find files (file list or content search),
   // tick them, save them to a different drive. The source is only read.
   import { onDestroy, untrack } from 'svelte';
-  import { filesApi, type FilePreview, type FileRow, type FilesQuery, type FilesStatus } from '../../lib/api';
+  import { filesApi, recApi, type FilePreview, type FileRow, type FilesQuery, type FilesStatus } from '../../lib/api';
   import { GREEN, RED, YELLOW, human } from '../../lib/format';
   import { t, tf } from '../../lib/i18n';
   import { app } from '../../lib/state.svelte';
@@ -464,7 +464,7 @@
     {#if st.result && !st.selected && !st.copying}
       <Callout color={st.result.ok ? GREEN : YELLOW} icon={st.result.ok ? 'CHECK_CIRCLE' : 'WARNING'} title={st.result.title} body={st.result.body}>
         <button onclick={() => filesApi.clearResult()}>{t('Recover more')}</button>
-        {#if st.result.dest}<button onclick={() => filesApi.clearResult().then(() => import('../../lib/api').then((m) => m.recApi.revealFile(st!.result!.dest!)))}><Icon name="FOLDER_OPEN" /> {t('Open folder')}</button>{/if}
+        {#if st.result.dest}<button onclick={() => recApi.revealFile(st!.result!.dest!)}><Icon name="FOLDER_OPEN" /> {t('Open folder')}</button>{/if}
       </Callout>
     {:else}
       <div class="row">

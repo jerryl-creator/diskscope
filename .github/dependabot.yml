@@ -17,3 +17,12 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  # The Tauri app's interface (Svelte, Vite, Tauri JS API and CLI).
+  - package-ecosystem: npm
+    directory: /crates/app/ui
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5

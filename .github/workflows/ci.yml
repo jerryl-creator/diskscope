@@ -26,10 +26,23 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      # Lets the FAT / exFAT recovery tests build real images (they skip without).
-      - name: Filesystem tools
+      # Lets the FAT / exFAT recovery tests build real images (they skip
+      # without); WebKitGTK and GTK headers for the Tauri app.
+      - name: Filesystem tools and app libraries
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y mtools dosfstools exfatprogs
+        run: sudo apt-get update && sudo apt-get install -y mtools dosfstools exfatprogs libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev
+      # The Tauri app embeds its built interface (crates/app/ui/dist).
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: crates/app/ui/package-lock.json
+      - name: App interface (type check and build)
+        working-directory: crates/app/ui
+        run: |
+          npm ci
+          npm run check
+          npm run build
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Tests
@@ -50,7 +63,8 @@ jobs:
           targets: x86_64-pc-windows-gnu
       - uses: Swatinem/rust-cache@v2
       - run: sudo apt-get update && sudo apt-get install -y mingw-w64
-      - run: cargo build --release --target x86_64-pc-windows-gnu
+      # The Tauri app is built natively on Windows (app.yml), not here.
+      - run: cargo build --release --target x86_64-pc-windows-gnu --workspace --exclude disksight-app
 
   audit:
     name: Security audit

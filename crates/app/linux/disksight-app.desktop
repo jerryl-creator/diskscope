@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=DiskSight
+GenericName=Disk analyzer
+Comment={{comment}}
+Exec={{exec}}
+Icon={{icon}}
+StartupWMClass=disksight-app
+Categories={{categories}}
+Keywords=disk;drive;space;SMART;health;partition;recovery;
+Terminal=false

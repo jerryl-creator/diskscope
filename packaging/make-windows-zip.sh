@@ -4,7 +4,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-cargo build --release --target x86_64-pc-windows-gnu
+cargo build --release --target x86_64-pc-windows-gnu -p disksight -p disksight-gui
 OUT=target/dist/disksight-$VERSION-windows-x64
 rm -rf "$OUT" "$OUT.zip"
 mkdir -p "$OUT"

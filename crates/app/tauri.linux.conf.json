@@ -1,0 +1,11 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "disksight-app",
+  "bundle": {
+    "linux": {
+      "deb": { "desktopTemplate": "linux/disksight-app.desktop" },
+      "rpm": { "desktopTemplate": "linux/disksight-app.desktop" },
+      "appimage": {}
+    }
+  }
+}
