@@ -3944,3 +3944,12 @@
 
 = Do not unplug the disk or turn off the computer.
 > 请勿拔下磁盘或关闭电脑。
+
+= nothing written: {e}
+> 未写入任何内容：{e}
+
+= a volume on this disk is in use by a program and could not be locked ({e}); close it and try again
+> 此磁盘上的某个卷正被程序使用，无法锁定（{e}）；请关闭该程序后重试
+
+= a volume on this disk could not be dismounted ({e})
+> 无法卸除此磁盘上的某个卷（{e}）

@@ -210,3 +210,47 @@ pub fn lock_volumes(mounts: &[String]) -> io::Result<Vec<Handle>> {
     }
     Ok(out)
 }
+
+/// Flushes, locks and dismounts every volume on disk `disk` (the N of
+/// PhysicalDriveN), with or without a drive letter, before its partition
+/// table is written. A volume can still hold writes in memory after its
+/// letter was removed; when Windows re-reads the table those would be
+/// lost. Fails, so nothing is written, if a program has files open on one.
+/// The locks hold until the handles are dropped.
+pub fn lock_disk_volumes(disk: u32) -> io::Result<Vec<Handle>> {
+    use windows_sys::Win32::Storage::FileSystem::{FindFirstVolumeW, FindNextVolumeW, FindVolumeClose, FlushFileBuffers};
+    const IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS: u32 = 0x0056_0000;
+    const FSCTL_LOCK_VOLUME: u32 = 0x0009_0018;
+    const FSCTL_DISMOUNT_VOLUME: u32 = 0x0009_0020;
+    let mut names = Vec::new();
+    let mut buf = [0u16; 260];
+    let find = unsafe { FindFirstVolumeW(buf.as_mut_ptr(), buf.len() as u32) };
+    if find == INVALID_HANDLE_VALUE {
+        return Err(io::Error::last_os_error());
+    }
+    loop {
+        let n = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+        names.push(String::from_utf16_lossy(&buf[..n]));
+        if unsafe { FindNextVolumeW(find, buf.as_mut_ptr(), buf.len() as u32) } == 0 {
+            break;
+        }
+    }
+    unsafe { FindVolumeClose(find) };
+    let mut out = Vec::new();
+    for name in names {
+        // "\\?\Volume{…}\": the volume itself is the name without the slash.
+        let v = name.trim_end_matches('\\');
+        let Ok(q) = Handle::open_query(v) else { continue };
+        let Ok(ext) = q.ioctl(IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, &[], 8 + 24 * 8) else { continue };
+        let count = u32_at(&ext, 0) as usize;
+        if !(0..count).any(|e| 8 + e * 24 + 24 <= ext.len() && u32_at(&ext, 8 + e * 24) == disk) {
+            continue;
+        }
+        let h = Handle::open_rw(v)?;
+        unsafe { FlushFileBuffers(h.0) };
+        h.ioctl(FSCTL_LOCK_VOLUME, &[], 0).map_err(|e| io::Error::other(crate::tf!("a volume on this disk is in use by a program and could not be locked ({e}); close it and try again")))?;
+        h.ioctl(FSCTL_DISMOUNT_VOLUME, &[], 0).map_err(|e| io::Error::other(crate::tf!("a volume on this disk could not be dismounted ({e})")))?;
+        out.push(h);
+    }
+    Ok(out)
+}

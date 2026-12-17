@@ -3944,3 +3944,12 @@
 
 = Do not unplug the disk or turn off the computer.
 > Jangan cabut cakera atau matikan komputer.
+
+= nothing written: {e}
+> tiada apa-apa ditulis: {e}
+
+= a volume on this disk is in use by a program and could not be locked ({e}); close it and try again
+> satu volum pada cakera ini sedang digunakan oleh program dan tidak dapat dikunci ({e}); tutup program itu dan cuba lagi
+
+= a volume on this disk could not be dismounted ({e})
+> satu volum pada cakera ini tidak dapat dinyahlekap ({e})

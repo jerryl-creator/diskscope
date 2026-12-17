@@ -570,6 +570,13 @@ fn write_window(
     expect_before: &Table,
     change: impl FnOnce(&mut Window) -> Result<Table, String>,
 ) -> Result<Report, String> {
+    // Windows: save and set aside the disk's volumes first, held until the
+    // new table is verified (see win::lock_disk_volumes).
+    #[cfg(windows)]
+    let _locks = match target.disk.as_ref().and_then(|d| d.name.strip_prefix("PhysicalDrive")?.parse::<u32>().ok()) {
+        Some(n) => crate::win::lock_disk_volumes(n).map_err(|e| crate::tf!("nothing written: {e}"))?,
+        None => Vec::new(),
+    };
     let f = open_rw(&target.path).map_err(|e| e.to_string())?;
     let mut w = Window::load(&f, target.size).map_err(|e| crate::tf!("read failed: {e}"))?;
     if !same(&parse(&w, target.sector), expect_before) {

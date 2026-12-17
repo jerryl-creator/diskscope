@@ -516,7 +516,7 @@ $p = New-Partition -DiskNumber $d.Number -Size 64MB -AssignDriveLetter
 Format-Volume -Partition $p -FileSystem NTFS -NewFileSystemLabel DSGROW -Confirm:$false | Out-Null
 $p = Get-Partition -DiskNumber $d.Number -PartitionNumber $p.PartitionNumber
 Set-Content -Path "$($p.DriveLetter):\keep.txt" -Value 'kept by DiskSight'
-Write-VolumeCache -DriveLetter $p.DriveLetter
+# No Write-VolumeCache: the table write must flush the volume itself.
 Get-ChildItem "$($p.DriveLetter):\" | ForEach-Object {{ "before: $($_.Name)" }}
 Remove-PartitionAccessPath -DiskNumber $d.Number -PartitionNumber $p.PartitionNumber -AccessPath "$($p.DriveLetter):\"
 "$($d.Number) $($p.Offset) $($p.Size)"
