@@ -22,6 +22,10 @@ class AppState {
   health = $state<Record<string, Health | string>>({});
   jobs = $state<Job[]>([]);
   theme = $state('aurora');
+  /** A sub-page for the next page to open on (e.g. 'map' of Health). */
+  sub: string | null = null;
+  /** Bumped by go(), so the page opens again on its sub-page. */
+  navGen = $state(0);
   /** Bumped when the translations change, so text re-renders. */
   langGen = $state(0);
 
@@ -39,7 +43,11 @@ class AppState {
     const start = this.info.start_tab;
     // Debug screenshots of the Tests page: the simulated drive, or a folder.
     const testDemo = ['surface', 'speed', 'verify'].includes(this.info.demo ?? '');
-    if (testDemo) {
+    if (this.info.demo?.startsWith('parts')) {
+      this.tab = 'partitions';
+    } else if (['assistant', 'image', 'lost', 'report', 'files', 'clone'].includes(this.info.demo ?? '')) {
+      this.tab = 'recover';
+    } else if (testDemo) {
       this.tab = 'tests';
       const i = this.drives.findIndex((d) => d.name === 'test0');
       if (i >= 0) this.sel = i;
@@ -83,6 +91,29 @@ class AppState {
       this.place = 'drive';
       this.tab = 'overview';
     }
+  }
+
+  /** Opens a page, as "tab" or "tab/sub" (job tray, assistant buttons). */
+  go(page: string) {
+    const [tab, sub] = page.split('/');
+    if (tab === 'folders') {
+      this.place = 'folders';
+      return;
+    }
+    if (!(TABS as string[]).includes(tab)) return;
+    this.sub = sub ?? null;
+    this.navGen++;
+    // The Recovery tools page shows the same thing: stay there.
+    if (tab === 'recover' && this.place === 'recovery') return;
+    if (this.place !== 'drive') this.place = 'drive';
+    this.tab = tab as Tab;
+  }
+
+  /** Takes the sub-page asked for, if it is one of `allowed`. */
+  takeSub<T extends string>(allowed: readonly T[], fallback: T): T {
+    const s = this.sub;
+    this.sub = null;
+    return (allowed as readonly string[]).includes(s ?? '') ? (s as T) : fallback;
   }
 
   setTheme(name: string, save = true) {

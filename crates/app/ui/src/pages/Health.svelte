@@ -13,7 +13,7 @@
   type Sub = 'smart' | 'history' | 'info' | 'map';
   // Debug builds (DISKSIGHT_DEMO=history|info|map) open a sub-page for screenshots.
   const demo = app.info?.demo ?? '';
-  let sub = $state<Sub>((['history', 'info', 'map'].includes(demo) ? demo : 'smart') as Sub);
+  let sub = $state<Sub>((['history', 'info', 'map'].includes(demo) ? demo : app.takeSub(['smart', 'history', 'info', 'map'] as const, 'smart')) as Sub);
   let hist = $state<HistoryData | null>(null);
   let metric = $state(0);
   let ident = $state<Identity | string | null>(null);

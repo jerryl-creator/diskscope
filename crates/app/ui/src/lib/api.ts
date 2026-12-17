@@ -305,3 +305,149 @@ export const testsApi = {
   verifyStop: () => invoke<void>('verify_stop'),
   verifyStatus: (squares: number) => invoke<VerifyView | null>('verify_status', { squares }),
 };
+
+// ---- Partitions
+
+export interface PartRow {
+  kind: 'part' | 'free';
+  mark: '' | '+' | '~';
+  number: number;
+  start: number;
+  end: number;
+  size: string;
+  type_label: string;
+  name: string;
+  bootable: boolean;
+  free: number;
+  grow_hint: string;
+  free_hint: string;
+}
+
+export interface PartSeg {
+  start: number;
+  len: number;
+  type_label: string;
+  label: string;
+  tip: string;
+  mark: '' | '+' | '~';
+}
+
+export interface PartsView {
+  image: string | null;
+  error: string | null;
+  blockers: string[];
+  title: string;
+  info: string;
+  read_only: string | null;
+  style: 'gpt' | 'mbr' | null;
+  kinds: string[];
+  rows: PartRow[];
+  segs: PartSeg[];
+  total: number;
+  ops: string[];
+  message: string | null;
+  pending: boolean;
+  backup_dir: string;
+}
+
+export interface TokenPlan {
+  ok: boolean;
+  text: string;
+  token: number;
+}
+
+export interface Done {
+  ok: boolean;
+  text: string;
+  growing: boolean;
+}
+
+export type OpSpec =
+  | { kind: 'new'; free: number; size: string; type_idx: number; name: string }
+  | { kind: 'grow'; number: number; size: string }
+  | { kind: 'rename'; number: number; name: string }
+  | { kind: 'set_type'; number: number; type_idx: number }
+  | { kind: 'boot'; number: number; on: boolean }
+  | { kind: 'delete'; number: number }
+  | { kind: 'new_table'; gpt: boolean };
+
+export const partsApi = {
+  open: (disk: string | null, image: string | null, force: boolean) => invoke<PartsView>('parts_open', { disk, image, force }),
+  view: () => invoke<PartsView>('parts_view'),
+  push: (op: OpSpec) => invoke<PartsView>('parts_push', { op }),
+  undo: () => invoke<PartsView>('parts_undo'),
+  clear: () => invoke<PartsView>('parts_clear'),
+  writePlan: () => invoke<TokenPlan>('parts_write_plan'),
+  write: (disk: string | null, token: number) => invoke<Done>('parts_write', { disk, token }),
+  growStatus: (disk: string | null) => invoke<{ finished: boolean; note: string; text: string } | null>('parts_grow_status', { disk }),
+  restorePlan: (disk: string | null, file: string) => invoke<TokenPlan>('parts_restore_plan', { disk, file }),
+  restore: (disk: string | null, token: number) => invoke<Done>('parts_restore', { disk, token }),
+};
+
+// ---- Recovery
+
+export interface SituationView {
+  id: number;
+  title: string;
+  blurb: string;
+}
+
+export interface StepView {
+  title: string;
+  detail: string;
+  caution: boolean;
+  tool: string | null;
+  tool_label: string | null;
+}
+
+export interface ImgSource {
+  path: string;
+  label: string;
+  disk: string | null;
+}
+
+export interface ImgView {
+  finished: boolean;
+  state: 'running' | 'done' | 'stopped' | 'bad';
+  state_text: string;
+  line: string;
+  fraction: number;
+  error: string | null;
+  cells: number[];
+  square: string;
+  legend: [number, string][];
+  dest: string;
+}
+
+export interface LostView {
+  finished: boolean;
+  line: string;
+  fraction: number;
+  error: string | null;
+  summary: string;
+  missing: number;
+  read_only: string | null;
+  found: { start: string; size: string; fs: string; label: string; by: string; state: 'in_table' | 'backup_only' | 'missing' }[];
+  default_chosen: number[];
+  image: string | null;
+}
+
+export const recApi = {
+  situations: () => invoke<SituationView[]>('rec_situations'),
+  steps: (id: number, disk: string | null) => invoke<StepView[]>('rec_steps', { id, disk }),
+  imgSources: () => invoke<ImgSource[]>('img_sources'),
+  imgSuggest: (source: string) => invoke<string | null>('img_suggest', { source }),
+  imgPlan: (source: string, dest: string, retries: number) => invoke<TokenPlan>('img_plan', { source, dest, retries }),
+  imgStart: (token: number) => invoke<void>('img_start', { token }),
+  imgStop: () => invoke<void>('img_stop'),
+  imgStatus: (squares: number) => invoke<ImgView | null>('img_status', { squares }),
+  lostStart: (disk: string | null, image: string | null, deep: boolean) => invoke<void>('lost_start', { disk, image, deep }),
+  lostStop: () => invoke<void>('lost_stop'),
+  lostStatus: () => invoke<LostView | null>('lost_status'),
+  lostStyle: (chosen: number[], gpt: boolean | null) => invoke<{ gpt: boolean; rebuild: boolean; overlap: boolean } | null>('lost_style', { chosen, gpt }),
+  lostRestore: (chosen: number[], gpt: boolean) => invoke<string | null>('lost_restore', { chosen, gpt }),
+  reportInfo: () => invoke<[string, string[]]>('report_info'),
+  reportStart: (path: string) => invoke<void>('report_start', { path }),
+  revealFile: (path: string) => invoke<void>('reveal_file', { path }),
+  reportStatus: () => invoke<{ running: boolean; path: string | null; error: string | null } | null>('report_status'),
+};

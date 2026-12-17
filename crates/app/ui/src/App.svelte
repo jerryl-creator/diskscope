@@ -11,6 +11,8 @@
   import Space from './pages/Space.svelte';
   import Health from './pages/Health.svelte';
   import Tests from './pages/Tests.svelte';
+  import Partitions from './pages/Partitions.svelte';
+  import Recovery from './pages/Recovery.svelte';
   import Menu from './components/Menu.svelte';
 
   onMount(() => {
@@ -35,7 +37,7 @@
       <main class="scroll">
         {#if app.place === 'drive' && app.drive}
           <DriveHeader drive={app.drive} />
-          {#key app.drive.name + app.tab}
+          {#key `${app.drive.name}/${app.tab}/${app.navGen}`}
             <div class="page">
               {#if app.tab === 'overview'}
                 <DriveOverview drive={app.drive} index={app.sel} />
@@ -45,6 +47,10 @@
                 <Health drive={app.drive} />
               {:else if app.tab === 'tests'}
                 <Tests drive={app.drive} />
+              {:else if app.tab === 'partitions'}
+                <Partitions drive={app.drive} />
+              {:else if app.tab === 'recover'}
+                <Recovery drive={app.drive} />
               {:else}
                 <NotYet name={t(names[app.tab])} />
               {/if}
@@ -54,6 +60,11 @@
           <AllDrives />
         {:else if app.place === 'folders'}
           <Space />
+        {:else if app.place === 'recovery'}
+          {#key app.navGen}
+            <h1 class="ptitle">{t('Recovery tools')}</h1>
+            <Recovery drive={app.drive} />
+          {/key}
         {:else}
           <NotYet name={t(names[app.place])} />
         {/if}
@@ -65,6 +76,10 @@
 {/key}
 
 <style>
+  .ptitle {
+    font-size: 22px;
+    margin: 0 0 6px;
+  }
   .shell {
     display: flex;
     height: 100%;

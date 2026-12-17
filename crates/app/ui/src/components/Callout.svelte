@@ -32,4 +32,7 @@
   strong {
     color: var(--c);
   }
+  .small {
+    white-space: pre-line;
+  }
 </style>

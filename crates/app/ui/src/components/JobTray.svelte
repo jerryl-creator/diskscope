@@ -6,8 +6,7 @@
   import type { Job } from '../lib/api';
 
   function open(j: Job) {
-    const tab = j.page as typeof app.tab;
-    if (app.place === 'drive') app.tab = tab;
+    app.go(j.page);
   }
 </script>
 

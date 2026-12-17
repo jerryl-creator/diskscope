@@ -147,3 +147,9 @@ select {
 input[type='checkbox'] {
   accent-color: var(--accent);
 }
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  filter: saturate(0.6);
+}

@@ -9,6 +9,8 @@
 mod dto;
 mod health;
 mod jobs;
+mod parts;
+mod recovery;
 mod settings;
 mod tests;
 mod space;
@@ -27,6 +29,10 @@ struct App {
     /// Health per drive name, read once unless asked again.
     health: Mutex<HashMap<String, Result<Health, String>>>,
     tests: tests::Tests,
+    parts: parts::Parts,
+    recovery: recovery::Recovery,
+    /// Health as read, for the report.
+    health_raw: Mutex<HashMap<String, Result<disksight_core::smart::Health, String>>>,
 }
 
 /// Facts the interface needs once at start.
@@ -109,10 +115,12 @@ async fn health(app: State<'_, App>, name: String, force: bool) -> Result<Health
         .find(|d| d.name == name)
         .ok_or_else(|| i18n::tr("That drive is no longer connected.").to_string())?;
     let job = app.jobs.add("HEARTBEAT", i18n::tr("Reading drive health"), "health", None);
-    let r = tauri::async_runtime::spawn_blocking(move || history::read_smart(&disk).map(|h| Health::from(&h)).map_err(|e| e.to_string()))
+    let raw = tauri::async_runtime::spawn_blocking(move || history::read_smart(&disk).map_err(|e| e.to_string()))
         .await
         .map_err(|e| e.to_string())?;
     job.finish();
+    let r = raw.as_ref().map(Health::from).map_err(Clone::clone);
+    app.health_raw.lock().unwrap().insert(name.clone(), raw);
     app.health.lock().unwrap().insert(name, r.clone());
     r
 }
@@ -167,6 +175,12 @@ fn reveal(app: State<'_, App>, path: Vec<usize>) -> Result<(), String> {
     app.space.reveal(path)
 }
 
+/// Shows a file (a saved report, an image) in the file manager.
+#[tauri::command]
+fn reveal_file(path: String) -> Result<(), String> {
+    disksight_core::platform::reveal(std::path::Path::new(&path))
+}
+
 #[tauri::command]
 async fn history(name: String) -> Result<health::History, String> {
     tauri::async_runtime::spawn_blocking(move || health::history(&name)).await.map_err(|e| e.to_string())?
@@ -191,7 +205,7 @@ async fn identity(name: String) -> Result<health::Identity, String> {
 
 #[tauri::command]
 async fn storage_map(app: State<'_, App>, name: String) -> Result<health::Map, String> {
-    let job = app.jobs.add("TREE_STRUCTURE", i18n::tr("Reading the partition table…"), "health", None);
+    let job = app.jobs.add("TREE_STRUCTURE", i18n::tr("Reading the partition table…"), "health/map", None);
     let r = tauri::async_runtime::spawn_blocking(move || health::storage_map(&name)).await.map_err(|e| e.to_string())?;
     job.finish();
     r
@@ -321,6 +335,153 @@ fn verify_status(app: State<'_, App>, squares: usize) -> Option<tests::VerifyVie
     app.tests.verify_status(squares)
 }
 
+/// The drive `name`, when given and still connected.
+fn disk_opt(name: Option<&str>) -> Option<drives::Disk> {
+    name.and_then(|n| health::disk(n).ok())
+}
+
+#[tauri::command]
+fn parts_open(app: State<'_, App>, disk: Option<String>, image: Option<String>, force: bool) -> parts::View {
+    app.parts.open(disk_opt(disk.as_deref()).as_ref(), image, force)
+}
+
+#[tauri::command]
+fn parts_view(app: State<'_, App>) -> parts::View {
+    app.parts.view()
+}
+
+#[tauri::command]
+fn parts_push(app: State<'_, App>, op: parts::OpSpec) -> Result<parts::View, String> {
+    app.parts.push(op)
+}
+
+#[tauri::command]
+fn parts_undo(app: State<'_, App>) -> parts::View {
+    app.parts.undo()
+}
+
+#[tauri::command]
+fn parts_clear(app: State<'_, App>) -> parts::View {
+    app.parts.clear()
+}
+
+#[tauri::command]
+fn parts_write_plan(app: State<'_, App>) -> Result<parts::Plan, String> {
+    app.parts.write_plan()
+}
+
+#[tauri::command]
+async fn parts_write(app: State<'_, App>, disk: Option<String>, token: u64) -> Result<parts::Done, String> {
+    let d = disk_opt(disk.as_deref());
+    app.parts.write(&app.jobs, d.as_ref(), token)
+}
+
+#[tauri::command]
+fn parts_grow_status(app: State<'_, App>, disk: Option<String>) -> Option<parts::GrowView> {
+    app.parts.grow_status(disk_opt(disk.as_deref()).as_ref())
+}
+
+#[tauri::command]
+fn parts_restore_plan(app: State<'_, App>, disk: Option<String>, file: String) -> Result<parts::Plan, String> {
+    app.parts.restore_plan(disk_opt(disk.as_deref()).as_ref(), &file)
+}
+
+#[tauri::command]
+async fn parts_restore(app: State<'_, App>, disk: Option<String>, token: u64) -> Result<parts::Done, String> {
+    let d = disk_opt(disk.as_deref());
+    app.parts.restore(d.as_ref(), token)
+}
+
+#[tauri::command]
+fn rec_situations() -> Vec<recovery::SituationView> {
+    recovery::situations()
+}
+
+#[tauri::command]
+async fn rec_steps(app: State<'_, App>, id: usize, disk: Option<String>) -> Result<Vec<recovery::StepView>, String> {
+    let h = health_of(&app, disk.as_deref());
+    tauri::async_runtime::spawn_blocking(move || {
+        let d = disk_opt(disk.as_deref());
+        // TRIM changes the advice for deleted files on an SSD.
+        let trim = d.as_ref().and_then(|d| disksight_core::identity::read(d, None).trim);
+        recovery::steps(id, d, h, trim)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn img_sources() -> Vec<recovery::ImgSource> {
+    recovery::img_sources()
+}
+
+#[tauri::command]
+fn img_suggest(source: String) -> Option<String> {
+    recovery::img_suggest(&source)
+}
+
+#[tauri::command]
+async fn img_plan(app: State<'_, App>, source: String, dest: String, retries: u8) -> Result<recovery::Plan, String> {
+    app.recovery.img_plan(&source, &dest, retries)
+}
+
+#[tauri::command]
+fn img_start(app: State<'_, App>, token: u64) -> Result<(), String> {
+    app.recovery.img_start(&app.jobs, token)
+}
+
+#[tauri::command]
+fn img_stop(app: State<'_, App>) {
+    app.recovery.img_stop()
+}
+
+#[tauri::command]
+fn img_status(app: State<'_, App>, squares: usize) -> Option<recovery::ImgView> {
+    app.recovery.img_status(squares)
+}
+
+#[tauri::command]
+fn lost_start(app: State<'_, App>, disk: Option<String>, image: Option<String>, deep: bool) -> Result<(), String> {
+    let d = disk_opt(disk.as_deref());
+    app.recovery.lost_start(&app.jobs, d.as_ref(), image, deep)
+}
+
+#[tauri::command]
+fn lost_stop(app: State<'_, App>) {
+    app.recovery.lost_stop()
+}
+
+#[tauri::command]
+fn lost_status(app: State<'_, App>) -> Option<recovery::LostView> {
+    app.recovery.lost_status()
+}
+
+#[tauri::command]
+fn lost_style(app: State<'_, App>, chosen: Vec<usize>, gpt: Option<bool>) -> Option<recovery::StyleHint> {
+    app.recovery.lost_style(&chosen, gpt)
+}
+
+#[tauri::command]
+fn lost_restore(app: State<'_, App>, chosen: Vec<usize>, gpt: bool) -> Result<Option<String>, String> {
+    app.recovery.lost_restore(&app.parts, &chosen, gpt)
+}
+
+#[tauri::command]
+fn report_info(app: State<'_, App>) -> (String, Vec<String>) {
+    (recovery::default_report_path(), app.recovery.extra_titles(&app.tests.extras()))
+}
+
+#[tauri::command]
+fn report_start(app: State<'_, App>, path: String) -> Result<(), String> {
+    let health = app.health_raw.lock().unwrap().clone();
+    app.recovery.report_start(&app.jobs, &path, health, app.tests.extras())
+}
+
+#[tauri::command]
+fn report_status(app: State<'_, App>) -> Option<recovery::ReportView> {
+    app.recovery.report_status()
+}
+
 /// Home folder, for the Folders page's first scan.
 #[tauri::command]
 fn home() -> String {
@@ -340,7 +501,11 @@ fn main() {
             info, translations, set_setting, drives, health, jobs, scan_start, scan_cancel, scan_status, folder, cleanup, find_files,
             trash_plan, trash_apply, reveal, home, history, set_auto_check, identity, storage_map, restart_as_admin, elevate_available,
             test_volumes, surface_start, surface_stop, surface_status, bench_plan, bench_start, bench_stop, bench_status,
-            verify_plan, verify_start, verify_stop, verify_status
+            verify_plan, verify_start, verify_stop, verify_status,
+            parts_open, parts_view, parts_push, parts_undo, parts_clear, parts_write_plan, parts_write, parts_grow_status,
+            parts_restore_plan, parts_restore,
+            rec_situations, rec_steps, img_sources, img_suggest, img_plan, img_start, img_stop, img_status,
+            lost_start, lost_stop, lost_status, lost_style, lost_restore, report_info, report_start, report_status, reveal_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running DiskSight");

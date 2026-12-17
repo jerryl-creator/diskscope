@@ -15,7 +15,7 @@
   let { drive }: { drive: Drive } = $props();
   type Sub = 'surface' | 'speed' | 'verify';
   const demo = app.info?.demo ?? '';
-  let sub = $state<Sub>((['speed', 'verify'].includes(demo) ? demo : 'surface') as Sub);
+  let sub = $state<Sub>((['speed', 'verify'].includes(demo) ? demo : app.takeSub(['surface', 'speed', 'verify'] as const, 'surface')) as Sub);
 
   // ---- shared
   let vols = $state<Vol[]>([]);

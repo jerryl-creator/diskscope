@@ -68,6 +68,37 @@ fn buckets(len: usize, n: usize, worst: impl Fn(usize, usize) -> u8) -> (Vec<u8>
     ((0..len.div_ceil(per)).map(|k| worst(k * per, (k + 1) * per)).collect(), per)
 }
 
+impl Tests {
+    /// Finished results, for the diagnostics report.
+    pub fn extras(&self) -> Vec<disksight_core::report::Extra> {
+        use disksight_core::report::Extra;
+        let mut out = Vec::new();
+        if let Some(s) = self.surface.lock().unwrap().clone().filter(|s| s.is_finished()) {
+            let bad = s.bad.lock().unwrap();
+            let mut lines = vec![tf!("{}: {} of {} read in {}, {} block(s) with read errors, {} slow (>200 ms)",
+                s.disk_name,
+                human(s.done.load(Relaxed)),
+                human(s.total),
+                fmt_dur(s.elapsed().as_secs()),
+                s.count(surface::Cell::Error),
+                s.count(surface::Cell::VerySlow)
+            )];
+            if !bad.is_empty() {
+                let list: Vec<String> = bad.iter().take(50).map(u64::to_string).collect();
+                lines.push(tf!("Unreadable LBAs ({}): {}", bad.len(), list.join(", ")));
+            }
+            out.push(Extra { title: i18n::tr("Surface scan").into(), lines });
+        }
+        if let Some(b) = self.bench.lock().unwrap().clone().filter(|b| b.is_finished() && !b.rows.lock().unwrap().is_empty()) {
+            out.push(Extra { title: i18n::tr("Speed test").into(), lines: b.summary() });
+        }
+        if let Some(v) = self.verify.lock().unwrap().clone().filter(|v| v.is_finished()) {
+            out.push(Extra { title: i18n::tr("Fill & verify").into(), lines: vec![v.plan.dir.display().to_string(), v.verdict().text] });
+        }
+        out
+    }
+}
+
 // ------------------------------------------------------------ surface
 
 #[derive(Serialize)]
@@ -100,7 +131,7 @@ impl Tests {
         let job = jobs.add_live(
             "GRID_FOUR",
             Box::new(move || tf!("Surface scan · {}", name)),
-            "tests",
+            "tests/surface",
             Some(Box::new(move || Some(a.fraction()))),
         );
         // The job ends when the scan does.
@@ -179,7 +210,7 @@ impl Tests {
         let job = jobs.add_live(
             "LIGHTNING",
             Box::new(move || tf!("Speed test · {}", i18n::tr_any(c.phase()))),
-            "tests",
+            "tests/speed",
             Some(Box::new(move || Some(a.fraction() as f64))),
         );
         std::thread::spawn(move || {
@@ -269,7 +300,7 @@ impl Tests {
         }
         let v = verify::start(plan, keep);
         let (a, d) = (v.clone(), v.clone());
-        let job = jobs.add("SHIELD_CHECK", i18n::tr("Fill & verify"), "tests", Some(Box::new(move || Some(a.fraction() as f64))));
+        let job = jobs.add("SHIELD_CHECK", i18n::tr("Fill & verify"), "tests/verify", Some(Box::new(move || Some(a.fraction() as f64))));
         std::thread::spawn(move || {
             while !d.is_finished() {
                 std::thread::sleep(std::time::Duration::from_millis(300));
