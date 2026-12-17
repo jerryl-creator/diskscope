@@ -408,6 +408,9 @@ fn tiff(c: &mut Cursor<'_, dyn Volume + '_>, s: u64) -> Option<(u64, &'static st
     if !image || end < 1024 {
         return None;
     }
+    // TIFF keeps blocks on even offsets: a last block of odd length is
+    // followed by one padding byte that ends the file.
+    let end = end.next_multiple_of(2);
     let make = String::from_utf8_lossy(&make).to_ascii_uppercase();
     let ext = match &head[..4] {
         b"IIRO" | b"IIRS" | b"MMOR" => "orf",
@@ -639,6 +642,8 @@ pub fn search_free(vol: &(impl Volume + ?Sized), total: u64, used: Option<&super
                             // them by it, so a pile of finds sorts by date.
                             let taken = match ext {
                                 "jpg" => exif_date(&mut cur, at),
+                                // RAF: the EXIF is in the preview JPEG it starts with.
+                                "raf" => cur.be32(at + 84).and_then(|o| exif_date(&mut cur, at + o)),
                                 "mp4" | "mov" | "m4a" | "3gp" | "cr3" => movie_date(&mut cur, at, len),
                                 "cr2" | "nef" | "arw" | "dng" | "pef" | "srw" | "orf" | "rw2" | "dcr" | "tif" => raw_date(&mut cur, at),
                                 _ => None,

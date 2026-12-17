@@ -135,3 +135,25 @@ fn decode(name: &str, bytes: &[u8]) -> Result<Pixels, Option<Verdict>> {
     let t = img.thumbnail(SIDE, SIDE).to_rgba8();
     Ok((t.width() as usize, t.height() as usize, t.into_raw()))
 }
+
+#[cfg(test)]
+mod tests {
+    /// Manual check: DISKSIGHT_RAW_DIR=<folder of camera RAW files> makes a
+    /// thumbnail of each from the first bytes, as the photo grid does.
+    #[test]
+    #[ignore]
+    fn real_raw_thumbnails() {
+        let Some(dir) = std::env::var_os("DISKSIGHT_RAW_DIR") else { return };
+        for e in std::fs::read_dir(dir).unwrap() {
+            let p = e.unwrap().path();
+            let name = p.file_name().unwrap().to_string_lossy().to_string();
+            let mut b = std::fs::read(&p).unwrap();
+            b.truncate(disksight_core::preview::RAW_READ as usize);
+            let t = std::time::Instant::now();
+            match super::decode(&name, &b) {
+                Ok((w, h, _)) => println!("OK {name}: {w}x{h} in {:?}", t.elapsed()),
+                Err(v) => panic!("{name}: no thumbnail ({v:?})"),
+            }
+        }
+    }
+}
