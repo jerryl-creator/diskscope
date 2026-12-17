@@ -3953,3 +3953,87 @@
 
 = a volume on this disk could not be dismounted ({e})
 > satu volum pada cakera ini tidak dapat dinyahlekap ({e})
+
+= Running
+> Sedang berjalan
+
+= Imaging a drive
+> Membuat imej pemacu
+
+= Looking for lost partitions
+> Mencari petak yang hilang
+
+= Searching by content
+> Mencari mengikut kandungan
+
+= Reading the file list
+> Membaca senarai fail
+
+= Recovering files
+> Memulihkan fail
+
+= Checking found files
+> Menyemak fail yang ditemui
+
+= Writing the report
+> Menulis laporan
+
+= Cloning: {}
+> Mengklon: {}
+
+= Scanning {} · {} files
+> Mengimbas {} · {} fail
+
+= Reading drive health
+> Membaca kesihatan pemacu
+
+= Repairing bad sectors
+> Membaiki sektor rosak
+
+= Drives list
+> Senarai pemacu
+
+= Drives
+> Pemacu
+
+= More
+> Lagi
+
+= All drives
+> Semua pemacu
+
+= Folders
+> Folder
+
+= Recovery tools
+> Alat pemulihan
+
+= Health needs admin
+> Kesihatan perlukan pentadbir
+
+= Reading health…
+> Membaca kesihatan…
+
+= Space
+> Ruang
+
+= Recover
+> Pulihkan
+
+= Free space
+> Ruang kosong
+
+= Not mounted
+> Tidak dilekap
+
+= {} hours
+> {} jam
+
+= {} of {}
+> {} daripada {}
+
+= Nothing on this drive is mounted, so there are no folders to look into.
+> Tiada apa-apa pada pemacu ini yang dilekap, jadi tiada folder untuk dilihat.
+
+= Scan a folder instead
+> Imbas folder sebaliknya

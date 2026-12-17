@@ -229,6 +229,36 @@ impl RecoveryUi {
             || self.clone.busy()
     }
 
+    /// Running jobs, for the job tray, with the page that shows each.
+    pub fn jobs(&self) -> Vec<crate::jobs::Job<Page>> {
+        use crate::jobs::Job;
+        let mut v = Vec::new();
+        if let Some(j) = self.img_job.as_ref().filter(|j| !j.is_finished()) {
+            v.push(Job::new(icons::COPY, t!("Imaging a drive"), Some(j.fraction()), Page::Image));
+        }
+        if let Some(s) = self.lost_scan.as_ref().filter(|s| !s.is_finished()) {
+            v.push(Job::new(icons::MAGNIFYING_GLASS, t!("Looking for lost partitions"), Some(s.fraction()), Page::Lost));
+        }
+        if let Some((_, t)) = &self.rec_list {
+            let label = if self.rec_carving { t!("Searching by content") } else { t!("Reading the file list") };
+            let frac = (t.total.load(std::sync::atomic::Ordering::Relaxed) > 0).then(|| t.fraction() as f64);
+            v.push(Job::new(icons::MAGNIFYING_GLASS, label, frac, Page::Files));
+        }
+        if let Some(t) = &self.rec_job {
+            v.push(Job::new(icons::LIFEBUOY, t!("Recovering files"), Some(t.fraction() as f64), Page::Files));
+        }
+        if let Some(c) = self.rec_check.as_ref().filter(|c| !c.task.is_finished()) {
+            v.push(Job::new(icons::SHIELD_CHECK, t!("Checking found files"), Some(c.task.fraction() as f64), Page::Files));
+        }
+        if self.rep_job.is_some() {
+            v.push(Job::new(icons::CLIPBOARD_TEXT, t!("Writing the report"), None, Page::Report));
+        }
+        if let Some((label, frac)) = self.clone.progress() {
+            v.push(Job::new(icons::COPY, label, frac, Page::Clone));
+        }
+        v
+    }
+
     pub fn stop_all(&self) {
         if let Some(j) = &self.img_job {
             j.stop();

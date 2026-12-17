@@ -3953,3 +3953,87 @@
 
 = a volume on this disk could not be dismounted ({e})
 > 無法卸除此磁碟上的某個磁碟區（{e}）
+
+= Running
+> 執行中
+
+= Imaging a drive
+> 正在製作磁碟映像
+
+= Looking for lost partitions
+> 正在尋找遺失的分割區
+
+= Searching by content
+> 正在依內容搜尋
+
+= Reading the file list
+> 正在讀取檔案清單
+
+= Recovering files
+> 正在復原檔案
+
+= Checking found files
+> 正在檢查找到的檔案
+
+= Writing the report
+> 正在寫入報告
+
+= Cloning: {}
+> 複製：{}
+
+= Scanning {} · {} files
+> 正在掃描 {} · {} 個檔案
+
+= Reading drive health
+> 正在讀取磁碟健康狀態
+
+= Repairing bad sectors
+> 正在修復壞軌
+
+= Drives list
+> 磁碟清單
+
+= Drives
+> 磁碟
+
+= More
+> 更多
+
+= All drives
+> 所有磁碟
+
+= Folders
+> 資料夾
+
+= Recovery tools
+> 復原工具
+
+= Health needs admin
+> 健康狀態需要系統管理員權限
+
+= Reading health…
+> 正在讀取健康狀態…
+
+= Space
+> 空間
+
+= Recover
+> 復原
+
+= Free space
+> 可用空間
+
+= Not mounted
+> 未掛載
+
+= {} hours
+> {} 小時
+
+= {} of {}
+> {} / {}
+
+= Nothing on this drive is mounted, so there are no folders to look into.
+> 此磁碟上沒有已掛載的磁碟區，因此沒有可查看的資料夾。
+
+= Scan a folder instead
+> 改為掃描資料夾

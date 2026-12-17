@@ -291,7 +291,7 @@ Midnight, Graphite, Frost, Ocean, Forest, Ember, Paper, Sand, Mint, High
 contrast), **Match system light/dark mode** (pick one dark and one light
 theme; on by default on first run), an accent colour (theme's own, 8
 presets or any colour), text size (also Ctrl + / Ctrl − / Ctrl 0),
-icon rail / full sidebar / top tabs, comfortable or compact, details panel
+drives list / icon rail / full sidebar / top tabs, comfortable or compact, details panel
 on/off.
 
 Languages: English, Simplified Chinese (简体中文), Traditional Chinese

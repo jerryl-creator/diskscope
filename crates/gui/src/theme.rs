@@ -546,9 +546,24 @@ pub fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
         .inner
 }
 
+static PLAIN_TITLES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Leave out the big icon and title of `page_title` (the page sits under
+/// a header that already names it); the subtitle stays.
+pub fn set_plain_titles(on: bool) {
+    PLAIN_TITLES.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Page title with an icon and an optional subtitle.
 pub fn page_title(ui: &mut egui::Ui, icon: &str, title: &str, subtitle: &str) {
     let p = pal(ui);
+    if PLAIN_TITLES.load(std::sync::atomic::Ordering::Relaxed) {
+        if !subtitle.is_empty() {
+            ui.label(RichText::new(subtitle).color(p.weak));
+            ui.add_space(8.0);
+        }
+        return;
+    }
     ui.horizontal(|ui| {
         ui.label(RichText::new(icon).size(24.0).color(p.accent));
         ui.heading(RichText::new(title).strong());

@@ -11,6 +11,7 @@ mod guide;
 mod history_view;
 mod icons;
 mod info;
+mod jobs;
 mod parts;
 mod perf;
 mod platform;
@@ -93,7 +94,7 @@ fn main() {
                 Some("drive-info" | "storage-map" | "history") => Tab::Health,
                 Some("speed" | "verify" | "tests") => Tab::Surface,
                 Some("image" | "lost" | "files" | "clone" | "report" | "assistant") => Tab::Recovery,
-                Some("usage") => Tab::Usage,
+                Some("usage" | "space") => Tab::Usage,
                 Some("health") => Tab::Health,
                 Some("surface") => Tab::Surface,
                 Some("partitions") => Tab::Partitions,
@@ -206,7 +207,8 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
             app.sidebar = match saved.sidebar.as_deref() {
                 Some("full") => Sidebar::Full,
                 Some("top") => Sidebar::Top,
-                _ => Sidebar::Rail,
+                Some("rail") => Sidebar::Rail,
+                _ => Sidebar::Drives,
             };
             app.details = saved.details.as_deref() != Some("off");
             theme::set_density(&cc.egui_ctx, saved.density.as_deref() == Some("compact"));
@@ -229,6 +231,13 @@ fn run(s: &Startup, renderer: eframe::Renderer) -> eframe::Result {
                 app.settings.save();
             }
             app.tab = s.tab;
+            // A folder given on the command line opens outside any drive.
+            app.drive_ctx = s.tab != Tab::Usage;
+            // --tab space: the first drive's Space tab (drives layout).
+            if s.page.as_deref() == Some("space") && app.running.is_none() {
+                app.drive_ctx = true;
+                app.scan_drive();
+            }
             // A plain launch opens on the guided start, unless turned off.
             app.guiding = plain && app.settings.start.as_deref() != Some("tools");
             if let Some(img) = s.image {
@@ -287,6 +296,14 @@ enum Tab {
     Recovery,
 }
 
+/// Where a click on a job in the tray goes.
+#[derive(Clone, Copy)]
+enum Go {
+    Tab(Tab),
+    Test(TestPage),
+    Recovery(recovery::Page),
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum TestPage {
     Surface,
@@ -311,6 +328,8 @@ enum Modal {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Sidebar {
+    /// Drives listed on the left; each drive's pages as tabs.
+    Drives,
     Rail,
     Full,
     Top,
@@ -355,6 +374,11 @@ struct App {
     root_path: PathBuf,
     tree: Option<scan::Node>,
     running: Option<Running>,
+    /// Drives layout: a drive is picked (its tabs show), not Folders or
+    /// Recovery from the lower part of the list.
+    drive_ctx: bool,
+    /// Drives layout: the drive whose largest volume the Space tab scanned.
+    drive_scanned: Option<String>,
     scan_error: Option<String>,
     nav: Vec<usize>,
     selected: Option<usize>,
@@ -435,7 +459,9 @@ impl App {
             usage_mode: UsageMode::Treemap,
             settings: settings::Settings::default(),
             files: Default::default(),
-            sidebar: Sidebar::Rail,
+            sidebar: Sidebar::Drives,
+            drive_ctx: !start_scan,
+            drive_scanned: None,
             details: true,
             details_cache: None,
             multi: BTreeSet::new(),
@@ -505,6 +531,9 @@ impl App {
     }
 
     fn scan_path(&mut self, path: PathBuf) {
+        // A folder of your choosing: out of the drives layout's drive tabs.
+        self.drive_ctx = false;
+        self.drive_scanned = None;
         self.root_path = path;
         self.tab = Tab::Usage;
         self.start_scan();
@@ -775,6 +804,13 @@ impl App {
                 .show(ui, |ui| self.guided(ui));
         } else {
         match self.sidebar {
+            Sidebar::Drives => {
+                egui::Panel::left("nav")
+                    .resizable(false)
+                    .exact_size(252.0)
+                    .frame(egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(12, 14)))
+                    .show(ui, |ui| self.drive_panel(ui));
+            }
             Sidebar::Rail => {
                 // The panel only reserves the 64 px; the rail itself is an
                 // overlay that widens on hover without moving the page.
@@ -815,11 +851,43 @@ impl App {
             }
         }
 
+        // Every background job, along the bottom.
+        let jobs = self.jobs();
+        if !jobs.is_empty() {
+            let go = egui::Panel::bottom("jobs")
+                .resizable(false)
+                .frame(egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(16, 8)))
+                .show(ui, |ui| jobs::tray(ui, &jobs))
+                .inner;
+            if let Some(go) = go {
+                self.go(go);
+            }
+        }
+
+        let drive_tabs = self.sidebar == Sidebar::Drives && self.drive_ctx && !self.disks.is_empty();
+        theme::set_plain_titles(drive_tabs);
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(p.bg).inner_margin(egui::Margin::symmetric(28, 22)))
             .show(ui, |ui| {
+            if drive_tabs {
+                self.drive_header(ui);
+            }
+            let unscanned = drive_tabs && self.tab == Tab::Usage && self.drive_scanned.as_deref() != self.disk().map(|d| d.name.as_str());
             match self.tab {
+                Tab::Overview if drive_tabs => self.drive_overview(ui),
                 Tab::Overview => self.overview(ui),
+                Tab::Usage if unscanned => {
+                    let p = pal(ui);
+                    ui.add_space(30.0);
+                    ui.vertical_centered(|ui| {
+                        ui.label(RichText::new(icons::FOLDER_SIMPLE).size(40.0).color(p.weak));
+                        ui.label(RichText::new(t!("Nothing on this drive is mounted, so there are no folders to look into.")).color(p.weak));
+                        ui.add_space(8.0);
+                        if ui.add(theme::icon_button(icons::FOLDER_OPEN, t!("Scan a folder instead"))).clicked() {
+                            self.drive_ctx = false;
+                        }
+                    });
+                }
                 Tab::Usage => self.usage(ui),
                 Tab::Health => self.health_view(ui),
                 Tab::Surface => {
@@ -900,6 +968,320 @@ impl App {
         self.tab = t;
         if t == Tab::Health {
             self.load_health(false);
+        }
+    }
+
+    // ------------------------------------------------ drives layout + jobs
+
+    /// Every running background job, for the tray.
+    fn jobs(&self) -> Vec<jobs::Job<Go>> {
+        use jobs::Job;
+        let mut v = Vec::new();
+        if let Some(r) = &self.running {
+            let files = r.progress.files.load(Relaxed);
+            v.push(Job::new(icons::CHART_PIE_SLICE, tf!("Scanning {} · {} files", self.root_path.display(), thousands(files)), None, Go::Tab(Tab::Usage)));
+        }
+        if self.health_pending > 0 {
+            v.push(Job::new(icons::HEARTBEAT, t!("Reading drive health"), None, Go::Tab(Tab::Health)));
+        }
+        if let Some(s) = self.surface.as_ref().filter(|s| !s.is_finished()) {
+            v.push(Job::new(icons::GRID_FOUR, t!("Surface scan"), Some(s.fraction()), Go::Test(TestPage::Surface)));
+        }
+        if let Some(f) = self.remap.progress() {
+            v.push(Job::new(icons::GRID_FOUR, t!("Repairing bad sectors"), Some(f), Go::Test(TestPage::Surface)));
+        }
+        for (speed, f) in self.checks.progress() {
+            if speed {
+                v.push(Job::new(icons::LIGHTNING, t!("Speed test"), Some(f), Go::Test(TestPage::Speed)));
+            } else {
+                v.push(Job::new(icons::SHIELD_CHECK, t!("Fill & verify"), Some(f), Go::Test(TestPage::Verify)));
+            }
+        }
+        for j in self.recovery.jobs() {
+            v.push(Job { icon: j.icon, label: j.label, frac: j.frac, go: Go::Recovery(j.go) });
+        }
+        v
+    }
+
+    fn go(&mut self, go: Go) {
+        match go {
+            Go::Tab(Tab::Usage) => {
+                if self.drive_scanned.is_none() {
+                    self.drive_ctx = false;
+                }
+                self.tab = Tab::Usage;
+            }
+            Go::Tab(t) => self.select_tab(t),
+            Go::Test(page) => {
+                self.test_page = page;
+                self.tab = Tab::Surface;
+            }
+            Go::Recovery(page) => {
+                self.recovery.page = page;
+                self.tab = Tab::Recovery;
+            }
+        }
+    }
+
+    /// The largest mounted volume of a drive: what its Space tab shows.
+    fn main_mount(d: &drives::Disk) -> Option<String> {
+        d.partitions
+            .iter()
+            .filter(|x| x.fs_total.is_some() && x.mount.as_deref().is_some_and(|m| m != "[swap]"))
+            .max_by_key(|x| x.size)
+            .and_then(|x| x.mount.clone())
+    }
+
+    /// Space tab: scan the drive's main volume, once per drive.
+    fn scan_drive(&mut self) {
+        let Some(d) = self.disk() else { return };
+        let name = d.name.clone();
+        if self.drive_scanned.as_deref() == Some(name.as_str()) {
+            return;
+        }
+        if let Some(m) = Self::main_mount(d) {
+            self.path_input = m.clone();
+            self.scan_path(PathBuf::from(m));
+            self.drive_ctx = true;
+            self.drive_scanned = Some(name);
+        }
+    }
+
+    fn select_drive(&mut self, i: usize) {
+        self.disk_sel = i;
+        if !self.drive_ctx {
+            self.drive_ctx = true;
+            self.tab = Tab::Overview;
+        }
+        match self.tab {
+            Tab::Usage => self.scan_drive(),
+            Tab::Health => self.load_health(false),
+            _ => {}
+        }
+    }
+
+    /// The left column of the drives layout.
+    fn drive_panel(&mut self, ui: &mut egui::Ui) {
+        let p = pal(ui);
+        let logo = ui
+            .horizontal(|ui| {
+                ui.label(RichText::new(icons::HARD_DRIVES).size(22.0).color(p.accent));
+                ui.label(RichText::new("DiskSight").size(19.0).strong().color(p.text));
+            })
+            .response;
+        let logo = ui.interact(logo.rect, egui::Id::unique("nav-logo"), Sense::click()).on_hover_text(t!("Start screen: what would you like to do?"));
+        if logo.clicked() {
+            self.guiding = true;
+        }
+        ui.add_space(18.0);
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(t!("Drives")).small().strong().color(p.weak));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let r = ui.add(egui::Button::new(RichText::new(icons::ARROW_CLOCKWISE).size(13.0).color(p.weak)).frame(false));
+                if r.on_hover_text(t!("Refresh")).clicked() {
+                    self.reload_disks();
+                    self.load_all_health();
+                }
+            });
+        });
+        ui.add_space(4.0);
+        let mut pick = None;
+        let list_h = (ui.available_height() - 190.0).max(120.0);
+        egui::ScrollArea::vertical().max_height(list_h).auto_shrink([false, true]).show(ui, |ui| {
+            for (i, d) in self.disks.iter().enumerate() {
+                if self.drive_item(ui, d, self.drive_ctx && i == self.disk_sel) {
+                    pick = Some(i);
+                }
+                ui.add_space(6.0);
+            }
+            if let Some(e) = &self.disk_error {
+                ui.label(RichText::new(e).small().color(RED));
+            }
+        });
+        ui.add_space(10.0);
+        ui.label(RichText::new(t!("More")).small().strong().color(p.weak));
+        ui.add_space(2.0);
+        let here = |t: Tab| !self.drive_ctx && self.tab == t;
+        let (all, folders, rescue) = (here(Tab::Overview), here(Tab::Usage), here(Tab::Recovery));
+        if nav_item(ui, all, icons::SQUARES_FOUR, t!("All drives")).clicked() {
+            self.drive_ctx = false;
+            self.tab = Tab::Overview;
+        }
+        if nav_item(ui, folders, icons::FOLDER_OPEN, t!("Folders")).clicked() {
+            self.drive_ctx = false;
+            self.tab = Tab::Usage;
+        }
+        if nav_item(ui, rescue, icons::LIFEBUOY, t!("Recovery tools")).clicked() {
+            self.drive_ctx = false;
+            self.tab = Tab::Recovery;
+        }
+        ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+            ui.horizontal(|ui| self.admin_badge(ui, true));
+            ui.add_space(4.0);
+            if nav_item(ui, false, icons::PALETTE, t!("Appearance")).clicked() {
+                self.appearance_open = true;
+            }
+        });
+        if let Some(i) = pick {
+            self.select_drive(i);
+        }
+    }
+
+    /// Health colour and words for a drive, as far as they are known.
+    fn health_mark(&self, d: &drives::Disk, p: &theme::Palette) -> (Color32, String) {
+        match self.health.get(&d.name) {
+            Some(Ok(h)) => {
+                let c = match h.status {
+                    smart::Status::Good => GREEN,
+                    smart::Status::Warning => YELLOW,
+                    smart::Status::Failing => RED,
+                };
+                (c, h.status.text().to_string())
+            }
+            Some(Err(_)) => (p.weak, t!("Health needs admin").to_string()),
+            None => (p.weak, t!("Reading health…").to_string()),
+        }
+    }
+
+    /// One drive in the list; true when clicked.
+    fn drive_item(&self, ui: &mut egui::Ui, d: &drives::Disk, selected: bool) -> bool {
+        let p = pal(ui);
+        let (used, cap) = d
+            .partitions
+            .iter()
+            .filter_map(|x| Some((x.fs_total? - x.fs_free?, x.fs_total?)))
+            .fold((0u64, 0u64), |a, b| (a.0 + b.0, a.1 + b.1));
+        let (dot, health) = self.health_mark(d, &p);
+        let title = if d.model.trim().is_empty() { d.name.clone() } else { d.model.clone() };
+        let id = egui::Id::unique(("drive-item", &d.name));
+        let hovered = ui.ctx().read_response(id).is_some_and(|r| r.hovered());
+        let fill = if selected {
+            p.accent_soft
+        } else if hovered {
+            p.track
+        } else {
+            Color32::TRANSPARENT
+        };
+        let frame = egui::Frame::new()
+            .fill(fill)
+            .stroke(egui::Stroke::new(1.0, if selected { p.accent.gamma_multiply(0.45) } else { p.border.gamma_multiply(0.5) }))
+            .corner_radius(12)
+            .inner_margin(egui::Margin::symmetric(10, 8))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    let icon = if d.removable { icons::USB } else { icons::HARD_DRIVE };
+                    ui.label(RichText::new(icon).size(20.0).color(if selected { p.accent } else { p.text }));
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        ui.add(egui::Label::new(RichText::new(&title).strong().color(p.text)).truncate());
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 5.0;
+                            let (r, _) = ui.allocate_exact_size(vec2(8.0, 8.0), Sense::hover());
+                            ui.painter().circle_filled(r.center(), 4.0, dot);
+                            let line = format!("{} · {}", human(d.size), d.kind());
+                            ui.add(egui::Label::new(RichText::new(line).small().color(p.weak)).truncate()).on_hover_text(&health);
+                        });
+                    });
+                });
+                if cap > 0 {
+                    ui.add_space(4.0);
+                    let frac = used as f32 / cap as f32;
+                    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 4.0), Sense::hover());
+                    ui.painter().rect_filled(r, 2.0, p.track);
+                    let w = (r.width() * frac).max(3.0);
+                    ui.painter().rect_filled(egui::Rect::from_min_size(r.min, vec2(w, r.height())), 2.0, widgets::fill_color(frac, p.accent));
+                    ui.label(RichText::new(tf!("{} free of {}", human(cap - used), human(cap))).small().color(p.weak));
+                }
+            });
+        let resp = ui.interact(frame.response.rect, id, Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+        resp.clicked()
+    }
+
+    /// The picked drive's name, health and tabs, above its page.
+    fn drive_header(&mut self, ui: &mut egui::Ui) {
+        let p = pal(ui);
+        let Some(d) = self.disk().cloned() else { return };
+        let (dot, health) = self.health_mark(&d, &p);
+        let title = if d.model.trim().is_empty() { d.name.clone() } else { d.model.clone() };
+        ui.horizontal(|ui| {
+            let icon = if d.removable { icons::USB } else { icons::HARD_DRIVE };
+            ui.label(RichText::new(icon).size(30.0).color(p.accent));
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                ui.horizontal(|ui| {
+                    ui.heading(RichText::new(&title).strong());
+                    theme::pill(ui, &health, dot);
+                    if d.is_system {
+                        theme::pill(ui, t!("system"), p.accent);
+                    }
+                });
+                ui.label(RichText::new(format!("{} · {} · {}", d.name, human(d.size), d.kind())).color(p.weak));
+            });
+        });
+        ui.add_space(10.0);
+        let before = self.tab;
+        widgets::segmented(
+            ui,
+            &mut self.tab,
+            &[
+                (Tab::Overview, icons::HOUSE, t!("Overview")),
+                (Tab::Usage, icons::CHART_PIE_SLICE, t!("Space")),
+                (Tab::Health, icons::HEARTBEAT, t!("Health")),
+                (Tab::Surface, icons::GAUGE, t!("Tests")),
+                (Tab::Partitions, icons::SQUARES_FOUR, t!("Partitions")),
+                (Tab::Recovery, icons::LIFEBUOY, t!("Recover")),
+            ],
+        );
+        if self.tab != before {
+            match self.tab {
+                Tab::Usage => self.scan_drive(),
+                Tab::Health => self.load_health(false),
+                _ => {}
+            }
+        }
+        ui.add_space(6.0);
+        ui.separator();
+        ui.add_space(10.0);
+    }
+
+    /// Overview tab of one drive: the key numbers, then its card.
+    fn drive_overview(&mut self, ui: &mut egui::Ui) {
+        let i = self.disk_sel;
+        let Some(d) = self.disks.get(i).cloned() else { return };
+        let (free, cap) = d
+            .partitions
+            .iter()
+            .filter_map(|x| Some((x.fs_free?, x.fs_total?)))
+            .fold((0u64, 0u64), |a, b| (a.0 + b.0, a.1 + b.1));
+        let h = self.health.get(&d.name).and_then(|h| h.as_ref().ok());
+        let dash = || "—".to_string();
+        let tiles = [
+            (icons::CHART_PIE_SLICE, t!("Free space"), if cap > 0 { tf!("{} of {}", human(free), human(cap)) } else { t!("Not mounted").to_string() }),
+            (icons::HEARTBEAT, t!("Health"), self.health_mark(&d, &pal(ui)).1),
+            (icons::THERMOMETER, t!("Temperature"), h.and_then(|h| h.temperature_c).map_or_else(dash, |t| format!("{t} °C"))),
+            (icons::CLOCK, t!("Powered on"), h.and_then(|h| h.power_on_hours).map_or_else(dash, |n| tf!("{} hours", thousands(n)))),
+        ];
+        let (mut action, mut scan, mut prealloc_dir) = (None, None, None);
+        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            theme::stat_tiles(ui, &tiles);
+            ui.add_space(14.0);
+            card(ui, |ui| self.disk_card(ui, i, &d, &mut action, &mut scan, &mut prealloc_dir));
+        });
+        if let Some((_, t)) = action {
+            self.select_tab(t);
+        }
+        if let Some(m) = scan {
+            if Self::main_mount(&d).is_some_and(|x| Path::new(&x) == m) {
+                self.tab = Tab::Usage;
+                self.scan_drive();
+            } else {
+                self.path_input = m.display().to_string();
+                self.scan_path(m);
+            }
+        }
+        if let Some(dir) = prealloc_dir {
+            self.ask_prealloc(dir);
         }
     }
 
@@ -1473,7 +1855,7 @@ impl App {
                 ui.end_row();
                 ui.label(RichText::new(t!("Sidebar")).strong());
                 ui.horizontal(|ui| {
-                    for (v, label) in [(Sidebar::Rail, t!("Icon rail (opens on hover)")), (Sidebar::Full, t!("Full sidebar")), (Sidebar::Top, t!("Top tabs"))] {
+                    for (v, label) in [(Sidebar::Drives, t!("Drives list")), (Sidebar::Rail, t!("Icon rail (opens on hover)")), (Sidebar::Full, t!("Full sidebar")), (Sidebar::Top, t!("Top tabs"))] {
                         if ui.selectable_value(&mut self.sidebar, v, label).clicked() {
                             changed = true;
                         }
@@ -1546,6 +1928,7 @@ impl App {
         });
         if changed {
             self.settings.sidebar = Some(match self.sidebar {
+                Sidebar::Drives => "drives",
                 Sidebar::Rail => "rail",
                 Sidebar::Full => "full",
                 Sidebar::Top => "top",

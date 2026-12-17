@@ -116,6 +116,18 @@ impl ChecksUi {
         self.bench.as_ref().is_some_and(|b| !b.is_finished()) || self.verify.as_ref().is_some_and(|v| !v.is_finished())
     }
 
+    /// Running tests, for the job tray: (is the speed test, fraction).
+    pub fn progress(&self) -> Vec<(bool, f64)> {
+        let mut v = Vec::new();
+        if let Some(b) = self.bench.as_ref().filter(|b| !b.is_finished()) {
+            v.push((true, b.fraction() as f64));
+        }
+        if let Some(x) = self.verify.as_ref().filter(|x| !x.is_finished()) {
+            v.push((false, x.fraction() as f64));
+        }
+        v
+    }
+
     pub fn stop_all(&self) {
         if let Some(b) = &self.bench {
             b.stop();

@@ -6,6 +6,18 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- **New default layout: drives on the left.** Each drive is listed with
+  its health and free space; picking one shows its pages as tabs
+  (Overview, Space, Health, Tests, Partitions, Recover). Folders, all
+  drives and the recovery tools sit below the list. The icon rail, full
+  sidebar and top tabs are still in Appearance.
+
+### Added
+- **Job tray.** Scans, tests, recoveries and clones that are running show
+  along the bottom of the window with their progress, on every page; a
+  click opens the job's page.
+
 ## [0.9.0] - 2026-12-17
 
 ### Fixed

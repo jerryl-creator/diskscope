@@ -3953,3 +3953,87 @@
 
 = a volume on this disk could not be dismounted ({e})
 > 无法卸除此磁盘上的某个卷（{e}）
+
+= Running
+> 运行中
+
+= Imaging a drive
+> 正在制作驱动器镜像
+
+= Looking for lost partitions
+> 正在查找丢失的分区
+
+= Searching by content
+> 正在按内容搜索
+
+= Reading the file list
+> 正在读取文件列表
+
+= Recovering files
+> 正在恢复文件
+
+= Checking found files
+> 正在检查找到的文件
+
+= Writing the report
+> 正在写入报告
+
+= Cloning: {}
+> 克隆：{}
+
+= Scanning {} · {} files
+> 正在扫描 {} · {} 个文件
+
+= Reading drive health
+> 正在读取驱动器健康状况
+
+= Repairing bad sectors
+> 正在修复坏扇区
+
+= Drives list
+> 驱动器列表
+
+= Drives
+> 驱动器
+
+= More
+> 更多
+
+= All drives
+> 所有驱动器
+
+= Folders
+> 文件夹
+
+= Recovery tools
+> 恢复工具
+
+= Health needs admin
+> 健康状况需要管理员权限
+
+= Reading health…
+> 正在读取健康状况…
+
+= Space
+> 空间
+
+= Recover
+> 恢复
+
+= Free space
+> 可用空间
+
+= Not mounted
+> 未挂载
+
+= {} hours
+> {} 小时
+
+= {} of {}
+> {} / {}
+
+= Nothing on this drive is mounted, so there are no folders to look into.
+> 此驱动器上没有已挂载的卷，因此没有可查看的文件夹。
+
+= Scan a folder instead
+> 改为扫描文件夹
