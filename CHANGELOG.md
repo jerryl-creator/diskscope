@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-17
+
 ### Fixed
 - **Windows: files written just before a partition-table change could be
   lost.** A volume whose drive letter was removed can still hold writes
@@ -349,7 +351,8 @@ First release (withdrawn; use 0.1.1).
 - TUI: the same tabs, keyboard-driven, with five colour themes.
 - Fuzz tests for every parser that reads from a disk.
 
-[Unreleased]: https://github.com/jerryl-creator/disksight/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/jerryl-creator/disksight/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/jerryl-creator/disksight/releases/tag/v0.9.0
 [0.8.0]: https://github.com/jerryl-creator/disksight/releases/tag/v0.8.0
 [0.7.0]: https://github.com/jerryl-creator/disksight/releases/tag/v0.7.0
 [0.6.0]: https://github.com/jerryl-creator/disksight/releases/tag/v0.6.0
