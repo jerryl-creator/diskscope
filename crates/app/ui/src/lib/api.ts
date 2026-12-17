@@ -55,6 +55,9 @@ export interface Info {
   elevate_hint: string;
   lang: string;
   settings: Record<string, string>;
+  start_tab: string | null;
+  start_path: string | null;
+  demo: string | null;
 }
 
 export const api = {
@@ -64,4 +67,88 @@ export const api = {
   drives: () => invoke<Drive[]>('drives'),
   health: (name: string, force = false) => invoke<Health>('health', { name, force }),
   jobs: () => invoke<Job[]>('jobs'),
+};
+
+// ---- Space
+
+export interface ScanStatus {
+  root: string;
+  running: boolean;
+  files: number;
+  bytes: number;
+  errors: number;
+  error: string | null;
+  has_tree: boolean;
+  generation: number;
+  fast: boolean;
+}
+
+export interface Tile {
+  idx: number | null;
+  name: string;
+  size: number;
+  files: number;
+  is_dir: boolean;
+  cat: number;
+  modified: number;
+  partial: boolean;
+  children: Tile[];
+}
+
+export interface Folder {
+  path: number[];
+  full: string;
+  crumbs: string[];
+  size: number;
+  files: number;
+  modified: number;
+  partial: boolean;
+  cats: number[];
+  cat_names: string[];
+  children: Tile[];
+}
+
+export interface Suggestion {
+  path: number[];
+  full: string;
+  size: number;
+  kind: string;
+  why: string;
+}
+
+export interface Hit {
+  path: number[];
+  full: string;
+  name: string;
+  size: number;
+  modified: number;
+  cat: number;
+}
+
+export interface Found {
+  hits: Hit[];
+  count: number;
+  bytes: number;
+}
+
+export interface TrashPlan {
+  path: number[];
+  full: string;
+  size: number;
+  files: number;
+  problems: string[];
+}
+
+export const spaceApi = {
+  start: (path: string) => invoke<void>('scan_start', { path }),
+  cancel: () => invoke<void>('scan_cancel'),
+  status: () => invoke<ScanStatus>('scan_status'),
+  folder: (path: number[]) => invoke<Folder>('folder', { path }),
+  cleanup: () => invoke<Suggestion[]>('cleanup'),
+  find: (path: number[], text: string, category: number | null, olderDays: number | null) =>
+    invoke<Found>('find_files', { path, text, category, olderDays }),
+  trashPlan: (items: number[][]) => invoke<[number, TrashPlan[]]>('trash_plan', { items }),
+  trashApply: (generation: number, items: number[][]) => invoke<string[]>('trash_apply', { generation, items }),
+  reveal: (path: number[]) => invoke<void>('reveal', { path }),
+  home: () => invoke<string>('home'),
 };

@@ -8,6 +8,8 @@
   import DriveOverview from './pages/DriveOverview.svelte';
   import AllDrives from './pages/AllDrives.svelte';
   import NotYet from './pages/NotYet.svelte';
+  import Space from './pages/Space.svelte';
+  import Menu from './components/Menu.svelte';
 
   onMount(() => {
     app.start();
@@ -35,6 +37,8 @@
             <div class="page">
               {#if app.tab === 'overview'}
                 <DriveOverview drive={app.drive} index={app.sel} />
+              {:else if app.tab === 'space'}
+                <Space drive={app.drive} />
               {:else}
                 <NotYet name={t(names[app.tab])} />
               {/if}
@@ -42,6 +46,8 @@
           {/key}
         {:else if app.place === 'all' || app.place === 'drive'}
           <AllDrives />
+        {:else if app.place === 'folders'}
+          <Space />
         {:else}
           <NotYet name={t(names[app.place])} />
         {/if}
@@ -49,6 +55,7 @@
       <JobTray />
     </div>
   </div>
+  <Menu />
 {/key}
 
 <style>
@@ -65,6 +72,13 @@
   main {
     flex: 1;
     padding: 24px 30px;
+    display: flex;
+    flex-direction: column;
+  }
+  .page {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
   }
   .page {
     animation: fade 0.22s var(--ease);

@@ -10,7 +10,7 @@ pub type Progress = Box<dyn Fn() -> Option<f64> + Send + Sync>;
 struct Entry {
     id: u64,
     icon: &'static str,
-    label: String,
+    label: Box<dyn Fn() -> String + Send + Sync>,
     /// The page that shows the job (the interface's route name).
     page: &'static str,
     progress: Option<Progress>,
@@ -47,9 +47,15 @@ pub struct JobView {
 
 impl Jobs {
     pub fn add(&self, icon: &'static str, label: impl Into<String>, page: &'static str, progress: Option<Progress>) -> Handle {
+        let label = label.into();
+        self.add_live(icon, Box::new(move || label.clone()), page, progress)
+    }
+
+    /// A job whose label changes while it runs (counts, the current step).
+    pub fn add_live(&self, icon: &'static str, label: Box<dyn Fn() -> String + Send + Sync>, page: &'static str, progress: Option<Progress>) -> Handle {
         let done = Arc::new(AtomicBool::new(false));
         let id = self.next.fetch_add(1, Relaxed);
-        self.list.lock().unwrap().push(Entry { id, icon, label: label.into(), page, progress, done: done.clone() });
+        self.list.lock().unwrap().push(Entry { id, icon, label, page, progress, done: done.clone() });
         Handle(done)
     }
 
@@ -61,7 +67,7 @@ impl Jobs {
             .map(|e| JobView {
                 id: e.id,
                 icon: e.icon,
-                label: e.label.clone(),
+                label: (e.label)(),
                 page: e.page,
                 frac: e.progress.as_ref().and_then(|p| p()).map(|f| f.clamp(0.0, 1.0)),
             })

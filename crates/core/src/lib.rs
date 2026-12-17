@@ -37,6 +37,7 @@ pub mod layout;
 pub mod lost;
 pub mod ntfs;
 pub mod partition;
+pub mod platform;
 pub mod prealloc;
 pub mod preview;
 pub mod rawio;

@@ -9,6 +9,7 @@
 mod dto;
 mod jobs;
 mod settings;
+mod space;
 
 use disksight_core::{drives, history, i18n};
 use dto::{Drive, Health};
@@ -20,6 +21,7 @@ use tauri::State;
 #[derive(Default)]
 struct App {
     jobs: Jobs,
+    space: space::Space,
     /// Health per drive name, read once unless asked again.
     health: Mutex<HashMap<String, Result<Health, String>>>,
 }
@@ -33,6 +35,26 @@ struct Info {
     elevate_hint: &'static str,
     lang: &'static str,
     settings: HashMap<String, String>,
+    /// `--tab NAME`: the page to open on.
+    start_tab: Option<String>,
+    /// A folder given on the command line, to scan at start.
+    start_path: Option<String>,
+    /// Debug builds, for screenshots: DISKSIGHT_DEMO=list|files|cleanup|trash.
+    demo: Option<String>,
+}
+
+/// `--tab NAME` and a folder path from the command line.
+fn args() -> (Option<String>, Option<String>) {
+    let (mut tab, mut path) = (None, None);
+    let mut it = std::env::args().skip(1);
+    while let Some(a) = it.next() {
+        if a == "--tab" {
+            tab = it.next();
+        } else if !a.starts_with('-') {
+            path = Some(a);
+        }
+    }
+    (tab, path)
 }
 
 #[tauri::command]
@@ -43,7 +65,11 @@ fn info() -> Info {
         .and_then(|l| i18n::Lang::parse(l))
         .unwrap_or_else(i18n::Lang::system);
     i18n::set(lang);
+    let (start_tab, start_path) = args();
     Info {
+        start_tab,
+        start_path,
+        demo: if cfg!(debug_assertions) { std::env::var("DISKSIGHT_DEMO").ok() } else { None },
         version: env!("CARGO_PKG_VERSION"),
         elevated: disksight_core::is_elevated(),
         elevate_hint: disksight_core::elevate_hint(),
@@ -93,11 +119,65 @@ fn jobs(app: State<'_, App>) -> Vec<jobs::JobView> {
     app.jobs.list()
 }
 
+#[tauri::command]
+fn scan_start(app: State<'_, App>, path: String) -> Result<(), String> {
+    app.space.start(&app.jobs, path)
+}
+
+#[tauri::command]
+fn scan_cancel(app: State<'_, App>) {
+    app.space.cancel();
+}
+
+#[tauri::command]
+fn scan_status(app: State<'_, App>) -> space::Status {
+    app.space.status()
+}
+
+#[tauri::command]
+fn folder(app: State<'_, App>, path: Vec<usize>) -> Result<space::Folder, String> {
+    app.space.folder(path)
+}
+
+#[tauri::command]
+fn cleanup(app: State<'_, App>) -> Vec<space::Suggestion> {
+    app.space.cleanup()
+}
+
+#[tauri::command]
+fn find_files(app: State<'_, App>, path: Vec<usize>, text: String, category: Option<usize>, older_days: Option<u32>) -> Result<space::Found, String> {
+    app.space.find(path, text, category, older_days)
+}
+
+#[tauri::command]
+fn trash_plan(app: State<'_, App>, items: Vec<Vec<usize>>) -> (u64, Vec<space::TrashPlan>) {
+    app.space.trash_plan(items)
+}
+
+#[tauri::command]
+fn trash_apply(app: State<'_, App>, generation: u64, items: Vec<Vec<usize>>) -> Result<Vec<String>, String> {
+    app.space.trash_apply(generation, items)
+}
+
+#[tauri::command]
+fn reveal(app: State<'_, App>, path: Vec<usize>) -> Result<(), String> {
+    app.space.reveal(path)
+}
+
+/// Home folder, for the Folders page's first scan.
+#[tauri::command]
+fn home() -> String {
+    disksight_core::userdirs::home().display().to_string()
+}
+
 fn main() {
     disksight_core::userdirs::migrate_old_name();
     tauri::Builder::default()
         .manage(App::default())
-        .invoke_handler(tauri::generate_handler![info, translations, set_setting, drives, health, jobs])
+        .invoke_handler(tauri::generate_handler![
+            info, translations, set_setting, drives, health, jobs, scan_start, scan_cancel, scan_status, folder, cleanup, find_files,
+            trash_plan, trash_apply, reveal, home
+        ])
         .run(tauri::generate_context!())
         .expect("error while running DiskSight");
 }

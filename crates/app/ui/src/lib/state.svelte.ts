@@ -2,6 +2,9 @@
 // health results and running jobs.
 import { api, type Drive, type Health, type Info, type Job } from './api';
 import { setTable } from './i18n';
+import { space } from './space.svelte';
+
+const TABS: Tab[] = ['overview', 'space', 'health', 'tests', 'partitions', 'recover'];
 
 /** Pages of a drive, shown as tabs. */
 export type Tab = 'overview' | 'space' | 'health' | 'tests' | 'partitions' | 'recover';
@@ -32,6 +35,16 @@ class AppState {
     this.langGen++;
     await this.loadDrives();
     for (const d of this.drives) this.loadHealth(d.name);
+    space.demoMode = this.info.demo;
+    const start = this.info.start_tab;
+    if (this.info.start_path) {
+      this.place = 'folders';
+      space.scan(this.info.start_path);
+    } else if (start && (TABS as string[]).includes(start)) {
+      this.tab = start as Tab;
+    } else if (start === 'all' || start === 'folders' || start === 'recovery') {
+      this.place = start;
+    }
     setInterval(() => this.pollJobs(), 400);
   }
 
