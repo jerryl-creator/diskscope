@@ -33,6 +33,11 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Tests
         run: cargo test --workspace
+      # Grows an NTFS partition on a virtual disk (.vhdx) with the app's own
+      # code: table write, then diskpart. The runner is an administrator.
+      - name: Filesystem grow (virtual disk)
+        if: runner.os == 'Windows'
+        run: cargo test -p disksight-core --lib -- --ignored windows_vhd --nocapture
 
   windows-cross:
     name: Windows build (cross-compiled, as released)

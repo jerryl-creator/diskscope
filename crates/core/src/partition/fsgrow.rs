@@ -110,13 +110,23 @@ fn missing<'a>(tools: &[&'a str]) -> Option<&'a str> {
     tools.iter().copied().find(|t| tool(t).is_none())
 }
 
-/// A program in PATH or in the sbin folders (not always in a user's PATH).
+/// A program in PATH or in the sbin folders (not always in a user's PATH);
+/// on Windows `name.exe`, also in System32.
 fn tool(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH").unwrap_or_default();
+    let file = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
+    let system = std::env::var_os("SystemRoot").map(|r| PathBuf::from(r).join("System32"));
     std::env::split_paths(&path)
         .chain(["/usr/sbin", "/sbin", "/usr/bin"].map(PathBuf::from))
-        .map(|d| d.join(name))
+        .chain(system)
+        .chain(system_ps())
+        .map(|d| d.join(&file))
         .find(|p| p.is_file())
+}
+
+/// Where Windows PowerShell lives, which is not always in PATH.
+fn system_ps() -> Option<PathBuf> {
+    cfg!(windows).then(|| std::env::var_os("SystemRoot").map(|r| PathBuf::from(r).join(r"System32\WindowsPowerShell\v1.0"))).flatten()
 }
 
 /// Runs every step of a written plan: one line each, "✓" done, "✗" failed,
@@ -457,5 +467,91 @@ mod tests {
         let text = s[0].describe();
         assert!(text.contains("ext4"), "{text}");
         let _ = std::fs::remove_dir_all(img.parent().unwrap());
+    }
+}
+
+/// Windows: the whole path on a virtual disk (a .vhdx attached like a
+/// drive), as the app runs it. Needs administrator rights; CI runs it:
+/// `cargo test -p disksight-core --lib -- --ignored windows_vhd`.
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::*;
+    use crate::partition::{Editor, Op};
+
+    fn ps(script: &str) -> String {
+        let (code, out) = exec("powershell", &["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script]).unwrap();
+        assert_eq!(code, 0, "PowerShell failed:\n{script}\n{out}");
+        out
+    }
+
+    /// Detaches and deletes the virtual disk, also when the test fails.
+    struct Vhd(PathBuf);
+    impl Drop for Vhd {
+        fn drop(&mut self) {
+            let _ = exec("powershell", &["-NoProfile", "-NonInteractive", "-Command", &format!("Dismount-DiskImage -ImagePath '{}'", self.0.display())]);
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+
+    #[test]
+    #[ignore]
+    fn windows_vhd_end_to_end() {
+        if crate::is_elevated() != Some(true) {
+            eprintln!("needs administrator rights: skipped");
+            return;
+        }
+        let vhd = Vhd(std::env::temp_dir().join(format!("disksight-grow-{}.vhdx", std::process::id())));
+        let v = vhd.0.display().to_string();
+        // A 256 MiB disk with one 64 MiB NTFS partition holding a file, then
+        // no drive letter (the table write refuses mounted partitions).
+        let out = ps(&format!(r#"
+$ErrorActionPreference = 'Stop'
+$s = Join-Path $env:TEMP 'disksight-mkvhd.txt'
+"create vdisk file=""{v}"" maximum=256 type=expandable`r`nattach vdisk" | Out-File -Encoding ascii $s
+diskpart /s $s | Out-Null
+Remove-Item $s
+$d = Get-DiskImage -ImagePath '{v}' | Get-Disk
+Initialize-Disk -Number $d.Number -PartitionStyle GPT
+$p = New-Partition -DiskNumber $d.Number -Size 64MB -AssignDriveLetter
+Format-Volume -Partition $p -FileSystem NTFS -NewFileSystemLabel DSGROW -Confirm:$false | Out-Null
+$p = Get-Partition -DiskNumber $d.Number -PartitionNumber $p.PartitionNumber
+Set-Content -Path "$($p.DriveLetter):\keep.txt" -Value 'kept by DiskSight'
+Remove-PartitionAccessPath -DiskNumber $d.Number -PartitionNumber $p.PartitionNumber -AccessPath "$($p.DriveLetter):\"
+"$($d.Number) $($p.Offset) $($p.Size)"
+"#));
+        let nums: Vec<u64> = out.lines().last().unwrap().split_whitespace().map(|x| x.parse().unwrap()).collect();
+        let (n, offset, size) = (nums[0], nums[1], nums[2]);
+        println!("virtual disk {n}: partition at {offset}, {size} bytes");
+
+        let disk = crate::drives::list().unwrap().into_iter().find(|d| d.name == format!("PhysicalDrive{n}")).expect("virtual disk not listed");
+        let mut ed = Editor::open(Target::disk(&disk)).unwrap();
+        let sector = ed.target.sector;
+        let num = ed.current.entries.iter().find(|e| e.start * sector == offset).expect("partition not in the table").number;
+        let end = ed.current.max_end(num).unwrap();
+        ed.push(Op::Grow { number: num, end }).unwrap();
+        let plan = ed.plan();
+        println!("{}", plan.describe());
+        assert!(plan.ok(), "{:?}", plan.blockers);
+        assert_eq!(plan.grow.iter().map(|s| (s.fs, s.how.clone())).collect::<Vec<_>>(), [(Fs::Ntfs, How::Ntfs)]);
+        let r = crate::partition::io::apply(&plan).unwrap();
+        println!("table written; reload: {:?}", r.reloaded);
+        let lines = run_all(&plan, &mut |n| println!("  {n}"));
+        println!("{}", lines.join("\n"));
+        assert!(lines.iter().all(|l| l.starts_with('✓')), "{lines:?}");
+
+        // Windows sees the bigger volume, and the file is still there.
+        let out = ps(&format!(r#"
+$ErrorActionPreference = 'Stop'
+$p = Get-Partition -DiskNumber {n} | Where-Object Offset -eq {offset}
+if (-not $p.DriveLetter -or $p.DriveLetter -eq [char]0) {{ Add-PartitionAccessPath -DiskNumber {n} -PartitionNumber $p.PartitionNumber -AssignDriveLetter; $p = Get-Partition -DiskNumber {n} | Where-Object Offset -eq {offset} }}
+$v = Get-Volume -Partition $p
+"$($v.Size) $($p.Size)"
+Get-Content "$($p.DriveLetter):\keep.txt"
+"#));
+        println!("{out}");
+        let mut l = out.lines().rev();
+        assert_eq!(l.next().unwrap().trim(), "kept by DiskSight");
+        let sizes: Vec<u64> = l.next().unwrap().split_whitespace().map(|x| x.parse().unwrap()).collect();
+        assert!(sizes[1] > size && sizes[0] > size, "volume {} / partition {} (was {size})", sizes[0], sizes[1]);
     }
 }
