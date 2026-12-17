@@ -14,6 +14,14 @@ follow [Semantic Versioning](https://semver.org/).
   them, so a file comes back whole and the preview JPEG inside it is not
   listed as a file of its own. Like photos, they are named by the time
   they were taken.
+- **Growing a partition grows its filesystem too**, so the new space can
+  be used right away: ext2/3/4 (checked with `e2fsck -f -p`, then
+  `resize2fs`) and NTFS (`ntfsresize` after a read-only test run; on
+  Windows diskpart `extend filesystem`). The write dialog says what will
+  happen to each filesystem; the size the filesystem records is checked
+  before and after. Runs in the background after the table is written.
+  XFS, Btrfs, FAT and encrypted or LVM partitions are left as they are,
+  with what to do instead.
 - RAW files show a thumbnail in the photo grid and preview, from the JPEG
   preview the camera stores inside them.
 

@@ -1336,8 +1336,6 @@
 = Delete partition #{number}
 > 刪除分割區 #{number}
 
-= Grow partition #{number}: {} → {} (filesystem must be grown separately)
-> 擴大分割區 #{number}：{} → {}（檔案系統需要另外擴充套件）
 
 = Rename partition #{number} to "{name}"
 > 把分割區 #{number} 重新命名為“{name}”
@@ -2821,8 +2819,6 @@
 = Free space: {}. "max" uses all of it.
 > 空閒空間：{}。“max”表示使用全部空間。
 
-= Now {}; can grow to {} ("max"). Shrinking is not offered — it would cut off data. Grow the filesystem afterwards too.
-> 當前 {}；最多可擴大到 {}（“max”）。不提供縮小——那會截掉資料。之後也要擴充套件檔案系統。
 
 = Queue change (dry run)
 > 加入佇列（演練）
@@ -3810,3 +3806,141 @@
 
 = the journal could not be read
 > 無法讀取日誌
+
+
+# Growing filesystems
+
+= Grow partition #{number}: {} → {}
+> 擴大分割區 #{number}：{} → {}
+
+= Now {}; can grow to {} ("max"). Shrinking is not offered — it would cut off data. An ext2/3/4 or NTFS filesystem inside is grown too.
+> 目前 {}；最多可擴大到 {}（「max」）。不提供縮小——那會截掉資料。其中的 ext2/3/4 或 NTFS 檔案系統也會一併擴大。
+
+= Then grow the {fs} filesystem on #{n} from {old} to fill the partition ({new}): e2fsck checks it first, then resize2fs grows it.
+> 然後將 #{n} 上的 {fs} 檔案系統從 {old} 擴大到佔滿分割區（{new}）：先由 e2fsck 檢查，再由 resize2fs 擴大。
+
+= Then grow the NTFS filesystem on #{n} from {old} to fill the partition ({new}) with diskpart.
+> 然後用 diskpart 將 #{n} 上的 NTFS 檔案系統從 {old} 擴大到佔滿分割區（{new}）。
+
+= Then grow the NTFS filesystem on #{n} from {old} to fill the partition ({new}) with ntfsresize, after a read-only test run. Windows checks the volume once on its next start.
+> 然後先以唯讀方式試執行，再用 ntfsresize 將 #{n} 上的 NTFS 檔案系統從 {old} 擴大到佔滿分割區（{new}）。Windows 下次啟動時會檢查該磁碟區一次。
+
+= The {fs} filesystem on #{n} stays at {old}: {why}
+> #{n} 上的 {fs} 檔案系統維持 {old}：{why}
+
+= Windows has no tools for ext filesystems; grow it from Linux with resize2fs.
+> Windows 沒有處理 ext 檔案系統的工具；請在 Linux 中用 resize2fs 擴大。
+
+= {t} is not installed (package e2fsprogs).
+> 未安裝 {t}（套件 e2fsprogs）。
+
+= growing it inside an image file needs administrator rights.
+> 擴大映像檔內的檔案系統需要系統管理員權限。
+
+= on Windows only filesystems on a disk can be grown, not inside an image file.
+> 在 Windows 上只能擴大磁碟上的檔案系統，不能擴大映像檔內的。
+
+= ntfsresize is not installed (package ntfs-3g or ntfsprogs).
+> 未安裝 ntfsresize（套件 ntfs-3g 或 ntfsprogs）。
+
+= XFS grows only while mounted: mount it, then run xfs_growfs on the mount point.
+> XFS 只能在掛載時擴大：請掛載後對掛載點執行 xfs_growfs。
+
+= Btrfs grows only while mounted: mount it, then run "btrfs filesystem resize max" on the mount point.
+> Btrfs 只能在掛載時擴大：請掛載後對掛載點執行 "btrfs filesystem resize max"。
+
+= FAT and exFAT cannot be grown in place; copy the files off, format the partition and copy them back.
+> FAT 和 exFAT 無法原地擴大；請先把檔案複製出來，格式化分割區後再複製回去。
+
+= it is a container (encryption or LVM): grow it, and the filesystem inside, with its own tools.
+> 這是一個容器（加密或 LVM）：請用它自己的工具擴大它及其中的檔案系統。
+
+= DiskSight cannot grow this filesystem.
+> DiskSight 無法擴大此檔案系統。
+
+= cannot open {}: {e}
+> 無法開啟 {}：{e}
+
+= no filesystem found on {}
+> {} 上未找到檔案系統
+
+= {} no longer holds the {} filesystem seen before; nothing was changed.
+> {} 上已不再是之前看到的 {} 檔案系統；未做任何變更。
+
+= Checking the {} filesystem (e2fsck)…
+> 正在檢查 {} 檔案系統（e2fsck）…
+
+= e2fsck found problems it cannot fix on its own (code {code}); nothing was grown. Run "e2fsck -f {d}" yourself.\n{out}
+> e2fsck 發現了無法自動修復的問題（代碼 {code}）；未做擴大。請自行執行 "e2fsck -f {d}"。\n{out}
+
+= Growing the {} filesystem (resize2fs)…
+> 正在擴大 {} 檔案系統（resize2fs）…
+
+= resize2fs failed (code {code}):\n{out}
+> resize2fs 失敗（代碼 {code}）：\n{out}
+
+= Test run (ntfsresize --no-action)…
+> 試執行（ntfsresize --no-action）…
+
+= ntfsresize test run failed, nothing was changed. If Windows was hibernated or used Fast Startup, shut it down fully (or run chkdsk /f) and try again.\n{out}
+> ntfsresize 試執行失敗，未做任何變更。如果 Windows 處於休眠或使用了快速啟動，請將其完全關機（或執行 chkdsk /f）後重試。\n{out}
+
+= Growing the NTFS filesystem (ntfsresize)…
+> 正在擴大 NTFS 檔案系統（ntfsresize）…
+
+= ntfsresize failed (code {code}):\n{out}
+> ntfsresize 失敗（代碼 {code}）：\n{out}
+
+= the {} filesystem still reports {} after growing.
+> 擴大後 {} 檔案系統仍顯示為 {}。
+
+= The {} filesystem on #{} now holds {} (was {}).
+> #{1} 上的 {0} 檔案系統現在為 {2}（原為 {3}）。
+
+= {name} is not installed
+> 未安裝 {name}
+
+= could not run {name}: {e}
+> 無法執行 {name}：{e}
+
+= could not attach the image (losetup): {out}
+> 無法掛接映像（losetup）：{out}
+
+= the system still sees the old partition size. Restart the computer (or unplug and replug the disk), then open the disk again: the filesystem can then be grown.
+> 系統仍看到舊的分割區大小。請重新啟動電腦（或拔下再插上磁碟），然後重新開啟該磁碟：之後即可擴大檔案系統。
+
+= partition #{} of {} was not found by the system.
+> 系統找不到 {1} 的分割區 #{0}。
+
+= not a disk
+> 不是磁碟
+
+= unknown disk {}
+> 未知磁碟 {}
+
+= no filesystem found at the partition's start
+> 分割區起始處未找到檔案系統
+
+= the partition no longer holds the NTFS filesystem seen before; nothing was changed.
+> 該分割區上已不再是之前看到的 NTFS 檔案系統；未做任何變更。
+
+= Windows still sees the old partition size. Restart the computer (or unplug and replug the disk), then open the disk again: the filesystem can then be grown.
+> Windows 仍看到舊的分割區大小。請重新啟動電腦（或拔下再插上磁碟），然後重新開啟該磁碟：之後即可擴大檔案系統。
+
+= Growing the NTFS filesystem (diskpart)…
+> 正在擴大 NTFS 檔案系統（diskpart）…
+
+= diskpart failed (code {code}):\n{out}
+> diskpart 失敗（代碼 {code}）：\n{out}
+
+= the NTFS filesystem still reports {} after growing.
+> 擴大後 NTFS 檔案系統仍顯示為 {}。
+
+= The NTFS filesystem on #{} now holds {} (was {}).
+> #{0} 上的 NTFS 檔案系統現在為 {1}（原為 {2}）。
+
+= Growing the filesystem
+> 正在擴大檔案系統
+
+= Do not unplug the disk or turn off the computer.
+> 請勿拔下磁碟或關閉電腦。

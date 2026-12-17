@@ -731,6 +731,7 @@ fn draw_parts_dialog(f: &mut Frame, app: &App) {
     let Some(d) = &app.parts.dialog else { return };
     match d {
         Dialog::Info { title, text, bad } => dialog(f, title, text, "any key to close", *bad),
+        Dialog::Growing { task, text } => dialog(f, "Growing the filesystem", &format!("{text}\n\n{}", task.note()), "please wait: do not unplug the disk", false),
         Dialog::NewTable => dialog(
             f,
             "New partition table",
@@ -770,7 +771,7 @@ fn draw_parts_dialog(f: &mut Frame, app: &App) {
                     let max = t.max_end(n).unwrap_or(0);
                     let e = t.entry(n);
                     format!(
-                        "Now {}; can grow to {} (\"max\").\nShrinking is not offered — it would cut off data.\nAfterwards grow the filesystem too (resize2fs, Disk Management…).\n",
+                        "Now {}; can grow to {} (\"max\").\nShrinking is not offered — it would cut off data.\nAn ext2/3/4 or NTFS filesystem inside is grown too.\n",
                         e.map_or(String::new(), |e| human(e.sectors() * t.sector)),
                         e.map_or(String::new(), |e| human((max - e.start + 1) * t.sector)),
                     )

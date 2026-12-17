@@ -4,7 +4,9 @@
 use disksight_core::drives::Disk;
 use disksight_core::partition::{self as pt, Editor, Op, Style, Target, io as ptio};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use disksight_core::task::Task;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Row {
@@ -63,6 +65,8 @@ pub enum Dialog {
     /// Path prompt: open an image (`restore == false`) or pick a backup.
     Path { restore: bool, text: String, error: Option<String> },
     Info { title: String, text: String, bad: bool },
+    /// Filesystems being grown after a table write: the write's report.
+    Growing { task: Arc<Task<Vec<String>>>, text: String },
 }
 
 #[derive(Default)]
@@ -267,13 +271,28 @@ impl Parts {
         None
     }
 
+    /// Called every tick: shows the result of a finished filesystem grow.
+    pub fn tick(&mut self) {
+        if let Some(Dialog::Growing { task, text }) = &self.dialog
+            && let Some(r) = task.take()
+        {
+            let lines = r.unwrap_or_else(|e| vec![format!("✗ {e}")]);
+            let text = format!("{text}\n\n{}", lines.join("\n"));
+            self.dialog = Some(Dialog::Info { title: "Written".into(), text, bad: false });
+        }
+    }
+
     fn dialog_key(&mut self, k: KeyEvent, disk: Option<&Disk>) -> Option<String> {
         let dialog = self.dialog.take()?;
+        if matches!(dialog, Dialog::Growing { .. }) {
+            self.dialog = Some(dialog); // not closable while it runs
+            return None;
+        }
         if k.code == KeyCode::Esc {
             return None;
         }
         match dialog {
-            Dialog::Info { .. } => None,
+            Dialog::Info { .. } | Dialog::Growing { .. } => None,
             Dialog::NewTable => {
                 let style = match k.code {
                     KeyCode::Char('g') => Style::Gpt,
@@ -308,6 +327,12 @@ impl Parts {
                         },
                         Err(e) => Dialog::Info { title: "Not written".into(), text: format!("✗ {e}"), bad: true },
                     });
+                    if !plan.grow.is_empty()
+                        && let Some(Dialog::Info { text, bad: false, .. }) = self.dialog.take()
+                    {
+                        let task = Task::spawn(move |t| Ok(pt::fsgrow::run_all(&plan, &mut |n| t.set_note(n))));
+                        self.dialog = Some(Dialog::Growing { task, text });
+                    }
                 } else if k.code != KeyCode::Char('n') {
                     self.dialog = Some(Dialog::Write(plan));
                 }

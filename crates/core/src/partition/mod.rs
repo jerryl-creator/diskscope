@@ -11,9 +11,11 @@
 //!    verifies the result.
 //!
 //! Only the partition *table* is changed. Partitions are never moved or
-//! shrunk (that would destroy data), and filesystems are not created or
-//! resized.
+//! shrunk (that would destroy data), and filesystems are not created. A
+//! partition that grows can have its filesystem grown afterwards
+//! ([`fsgrow`]).
 
+pub mod fsgrow;
 pub mod io;
 pub mod safety;
 
@@ -394,7 +396,7 @@ impl Op {
             Op::Grow { number, end } => {
                 let old = t.entry(*number).map_or(0, Entry::sectors);
                 let start = t.entry(*number).map_or(0, |e| e.start);
-                crate::tf!("Grow partition #{number}: {} → {} (filesystem must be grown separately)",
+                crate::tf!("Grow partition #{number}: {} → {}",
                     size(old),
                     size(end - start + 1)
                 )
@@ -635,14 +637,17 @@ impl Editor {
         if self.ops.is_empty() {
             blockers.push(crate::t!("there are no changes to write").into());
         }
-        WritePlan {
+        let mut plan = WritePlan {
             target: self.target.clone(),
             before: self.original.clone(),
             after: self.current.clone(),
             changes: self.describe_ops(),
             blockers,
             backup_dir: io::backup_dir(),
-        }
+            grow: Vec::new(),
+        };
+        plan.grow = fsgrow::steps(&plan);
+        plan
     }
 }
 
@@ -656,6 +661,8 @@ pub struct WritePlan {
     /// Reasons the plan must not be written. Empty = allowed.
     pub blockers: Vec<String>,
     pub backup_dir: std::path::PathBuf,
+    /// Filesystems in grown partitions, grown after the table is written.
+    pub grow: Vec<fsgrow::Step>,
 }
 
 impl WritePlan {
@@ -680,6 +687,9 @@ impl WritePlan {
         s.push_str(&crate::tf!("The current table area is backed up to {} before writing.",
             self.backup_dir.display()
         ));
+        for g in &self.grow {
+            s.push_str(&format!("\n{}", g.describe()));
+        }
         for b in &self.blockers {
             s.push_str(&format!("\n✗ {b}"));
         }

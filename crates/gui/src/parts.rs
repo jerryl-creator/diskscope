@@ -7,6 +7,8 @@ use disksight_core::partition::{self as pt, Editor, Op, Style, Target, io as pti
 use disksight_core::units::human;
 use eframe::egui::{self, RichText};
 use std::path::PathBuf;
+use std::sync::Arc;
+use disksight_core::task::Task;
 
 use crate::icons;
 use crate::theme::{self, GREEN, RED, YELLOW, card, pal};
@@ -27,6 +29,8 @@ enum Dialog {
     RestorePath { text: String, error: Option<String> },
     Restore(Box<ptio::RestorePlan>),
     Info { title: String, text: String, bad: bool },
+    /// Filesystems being grown after a table write: the write's report so far.
+    Growing { task: Arc<Task<Vec<String>>>, text: String },
 }
 
 #[derive(Default)]
@@ -351,6 +355,28 @@ impl PartsUi {
         let mut next: Option<Dialog> = None;
         let style = self.ed().and_then(|e| e.current.style);
         match d {
+            Dialog::Growing { task, text } => {
+                if let Some(r) = task.take() {
+                    let lines = r.unwrap_or_else(|e| vec![format!("✗ {e}")]);
+                    next = Some(Dialog::Info { title: t!("Written").into(), text: format!("{text}\n\n{}", lines.join("\n")), bad: false });
+                    self.load(disk);
+                } else {
+                    egui::Modal::new(egui::Id::unique("pgrow")).show(ctx, |ui| {
+                        ui.set_width(520.0);
+                        ui.heading(t!("Growing the filesystem"));
+                        lines(ui, &text, false);
+                        ui.add_space(8.0);
+                        ui.horizontal(|ui| {
+                            ui.add(egui::Spinner::new());
+                            ui.label(task.note());
+                        });
+                        ui.label(RichText::new(t!("Do not unplug the disk or turn off the computer.")).weak());
+                    });
+                    ctx.request_repaint_after(std::time::Duration::from_millis(250));
+                    // Not closable while it runs.
+                    next = Some(Dialog::Growing { task, text });
+                }
+            }
             Dialog::Info { title, text, bad } => {
                 egui::Modal::new(egui::Id::unique("pinfo")).show(ctx, |ui| {
                     ui.set_width(520.0);
@@ -409,7 +435,7 @@ impl PartsUi {
                         }
                         FormKind::Grow(n) => {
                             if let (Some(e), Some(max)) = (t.entry(n), t.max_end(n)) {
-                                ui.label(RichText::new(tf!("Now {}; can grow to {} (\"max\"). Shrinking is not offered — it would cut off data. Grow the filesystem afterwards too.",
+                                ui.label(RichText::new(tf!("Now {}; can grow to {} (\"max\"). Shrinking is not offered — it would cut off data. An ext2/3/4 or NTFS filesystem inside is grown too.",
                                     human(e.sectors() * t.sector),
                                     human((max - e.start + 1) * t.sector)
                                 )).weak());
@@ -502,7 +528,12 @@ impl PartsUi {
                 if go {
                     let r = ptio::apply(&plan);
                     self.load(disk);
+                    let ok = r.is_ok();
                     next = Some(report(t!("Written"), t!("The new partition table was written and verified."), r));
+                    if ok && !plan.grow.is_empty() {
+                        let Some(Dialog::Info { text, .. }) = next.take() else { unreachable!() };
+                        next = Some(grow(*plan, text));
+                    }
                 } else if keep {
                     next = Some(Dialog::Write(plan));
                 }
@@ -568,6 +599,13 @@ impl PartsUi {
 
 fn form(kind: FormKind, size: &str, name: &str) -> Dialog {
     Dialog::Form { kind, size: size.into(), name: name.into(), type_idx: 0, error: None }
+}
+
+/// Grows the filesystems of a written plan in the background; the steps
+/// that cannot run are listed with what to do instead.
+fn grow(plan: pt::WritePlan, text: String) -> Dialog {
+    let task = Task::spawn(move |t| Ok(pt::fsgrow::run_all(&plan, &mut |n| t.set_note(n))));
+    Dialog::Growing { task, text }
 }
 
 fn report(title: &str, ok: &str, r: Result<ptio::Report, String>) -> Dialog {

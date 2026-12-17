@@ -247,9 +247,15 @@ Every operation that writes is a two-step **dry run → confirm**:
     `%LOCALAPPDATA%\disksight\backups`.
   - **Verify:** the new table is checked in memory, written, re-read by
     the OS, then read back from disk and compared.
-  - **Scope:** only the table changes. Partitions are never moved and
-    filesystems are never created or resized, so after growing a
-    partition you still have to grow its filesystem.
+  - **Scope:** partitions are never moved or shrunk, and filesystems are
+    never created.
+  - **Growing a filesystem:** when a partition grows, the filesystem
+    inside grows with it after the table is written: ext2/3/4 with
+    `e2fsck -f -p` then `resize2fs`, NTFS with an `ntfsresize` test run
+    then the real one (on Windows: diskpart `extend filesystem`). Its
+    size is read before and after, and the write dialog lists what will
+    happen first. XFS, Btrfs, FAT and containers (LUKS, LVM, BitLocker)
+    are left as they are, with what to do instead.
 
 ## Build & run
 
@@ -390,7 +396,6 @@ crates/gui    main.rs, parts.rs (partitions view), recovery.rs, info.rs, checks.
 ## Roadmap
 
 - Carving fragmented files.
-- Filesystem-aware grow (resize2fs / NTFS extend) after growing a partition.
 
 ## Contributing
 

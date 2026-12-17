@@ -1336,8 +1336,6 @@
 = Delete partition #{number}
 > Padam petak #{number}
 
-= Grow partition #{number}: {} → {} (filesystem must be grown separately)
-> Besarkan petak #{number}: {} → {} (sistem fail mesti dibesarkan secara berasingan)
 
 = Rename partition #{number} to "{name}"
 > Namakan semula petak #{number} kepada "{name}"
@@ -2821,8 +2819,6 @@
 = Free space: {}. "max" uses all of it.
 > Ruang kosong: {}. "max" menggunakan kesemuanya.
 
-= Now {}; can grow to {} ("max"). Shrinking is not offered — it would cut off data. Grow the filesystem afterwards too.
-> Sekarang {}; boleh membesar kepada {} ("max"). Pengecilan tidak ditawarkan — ia akan memotong data. Besarkan sistem fail selepas itu juga.
 
 = Queue change (dry run)
 > Barisan perubahan (larian percubaan)
@@ -3810,3 +3806,141 @@
 
 = the journal could not be read
 > jurnal tidak dapat dibaca
+
+
+# Growing filesystems
+
+= Grow partition #{number}: {} → {}
+> Besarkan petak #{number}: {} → {}
+
+= Now {}; can grow to {} ("max"). Shrinking is not offered — it would cut off data. An ext2/3/4 or NTFS filesystem inside is grown too.
+> Sekarang {}; boleh membesar kepada {} ("max"). Pengecilan tidak ditawarkan — ia akan memotong data. Sistem fail ext2/3/4 atau NTFS di dalamnya turut dibesarkan.
+
+= Then grow the {fs} filesystem on #{n} from {old} to fill the partition ({new}): e2fsck checks it first, then resize2fs grows it.
+> Kemudian besarkan sistem fail {fs} pada #{n} daripada {old} untuk memenuhi petak ({new}): e2fsck memeriksanya dahulu, kemudian resize2fs membesarkannya.
+
+= Then grow the NTFS filesystem on #{n} from {old} to fill the partition ({new}) with diskpart.
+> Kemudian besarkan sistem fail NTFS pada #{n} daripada {old} untuk memenuhi petak ({new}) dengan diskpart.
+
+= Then grow the NTFS filesystem on #{n} from {old} to fill the partition ({new}) with ntfsresize, after a read-only test run. Windows checks the volume once on its next start.
+> Kemudian besarkan sistem fail NTFS pada #{n} daripada {old} untuk memenuhi petak ({new}) dengan ntfsresize, selepas larian ujian baca sahaja. Windows memeriksa volum itu sekali pada permulaan seterusnya.
+
+= The {fs} filesystem on #{n} stays at {old}: {why}
+> Sistem fail {fs} pada #{n} kekal {old}: {why}
+
+= Windows has no tools for ext filesystems; grow it from Linux with resize2fs.
+> Windows tiada alat untuk sistem fail ext; besarkannya dari Linux dengan resize2fs.
+
+= {t} is not installed (package e2fsprogs).
+> {t} tidak dipasang (pakej e2fsprogs).
+
+= growing it inside an image file needs administrator rights.
+> membesarkannya di dalam fail imej memerlukan hak pentadbir.
+
+= on Windows only filesystems on a disk can be grown, not inside an image file.
+> pada Windows hanya sistem fail pada cakera boleh dibesarkan, bukan di dalam fail imej.
+
+= ntfsresize is not installed (package ntfs-3g or ntfsprogs).
+> ntfsresize tidak dipasang (pakej ntfs-3g atau ntfsprogs).
+
+= XFS grows only while mounted: mount it, then run xfs_growfs on the mount point.
+> XFS hanya membesar semasa dilekap: lekapkannya, kemudian jalankan xfs_growfs pada titik lekap.
+
+= Btrfs grows only while mounted: mount it, then run "btrfs filesystem resize max" on the mount point.
+> Btrfs hanya membesar semasa dilekap: lekapkannya, kemudian jalankan "btrfs filesystem resize max" pada titik lekap.
+
+= FAT and exFAT cannot be grown in place; copy the files off, format the partition and copy them back.
+> FAT dan exFAT tidak boleh dibesarkan di tempatnya; salin fail keluar, format petak itu dan salin semula.
+
+= it is a container (encryption or LVM): grow it, and the filesystem inside, with its own tools.
+> ia sebuah bekas (penyulitan atau LVM): besarkannya, dan sistem fail di dalamnya, dengan alatnya sendiri.
+
+= DiskSight cannot grow this filesystem.
+> DiskSight tidak dapat membesarkan sistem fail ini.
+
+= cannot open {}: {e}
+> tidak dapat membuka {}: {e}
+
+= no filesystem found on {}
+> tiada sistem fail ditemui pada {}
+
+= {} no longer holds the {} filesystem seen before; nothing was changed.
+> {} tidak lagi mengandungi sistem fail {} yang dilihat sebelum ini; tiada apa-apa diubah.
+
+= Checking the {} filesystem (e2fsck)…
+> Memeriksa sistem fail {} (e2fsck)…
+
+= e2fsck found problems it cannot fix on its own (code {code}); nothing was grown. Run "e2fsck -f {d}" yourself.\n{out}
+> e2fsck menemui masalah yang tidak dapat dibaikinya sendiri (kod {code}); tiada apa-apa dibesarkan. Jalankan "e2fsck -f {d}" sendiri.\n{out}
+
+= Growing the {} filesystem (resize2fs)…
+> Membesarkan sistem fail {} (resize2fs)…
+
+= resize2fs failed (code {code}):\n{out}
+> resize2fs gagal (kod {code}):\n{out}
+
+= Test run (ntfsresize --no-action)…
+> Larian ujian (ntfsresize --no-action)…
+
+= ntfsresize test run failed, nothing was changed. If Windows was hibernated or used Fast Startup, shut it down fully (or run chkdsk /f) and try again.\n{out}
+> Larian ujian ntfsresize gagal, tiada apa-apa diubah. Jika Windows dihibernasi atau menggunakan Permulaan Pantas, matikannya sepenuhnya (atau jalankan chkdsk /f) dan cuba lagi.\n{out}
+
+= Growing the NTFS filesystem (ntfsresize)…
+> Membesarkan sistem fail NTFS (ntfsresize)…
+
+= ntfsresize failed (code {code}):\n{out}
+> ntfsresize gagal (kod {code}):\n{out}
+
+= the {} filesystem still reports {} after growing.
+> sistem fail {} masih melaporkan {} selepas dibesarkan.
+
+= The {} filesystem on #{} now holds {} (was {}).
+> Sistem fail {} pada #{} kini {} (sebelum ini {}).
+
+= {name} is not installed
+> {name} tidak dipasang
+
+= could not run {name}: {e}
+> tidak dapat menjalankan {name}: {e}
+
+= could not attach the image (losetup): {out}
+> tidak dapat melampirkan imej (losetup): {out}
+
+= the system still sees the old partition size. Restart the computer (or unplug and replug the disk), then open the disk again: the filesystem can then be grown.
+> sistem masih melihat saiz petak lama. Mulakan semula komputer (atau cabut dan pasang semula cakera), kemudian buka cakera itu lagi: sistem fail kemudian boleh dibesarkan.
+
+= partition #{} of {} was not found by the system.
+> petak #{} bagi {} tidak ditemui oleh sistem.
+
+= not a disk
+> bukan cakera
+
+= unknown disk {}
+> cakera tidak dikenali {}
+
+= no filesystem found at the partition's start
+> tiada sistem fail ditemui di permulaan petak
+
+= the partition no longer holds the NTFS filesystem seen before; nothing was changed.
+> petak itu tidak lagi mengandungi sistem fail NTFS yang dilihat sebelum ini; tiada apa-apa diubah.
+
+= Windows still sees the old partition size. Restart the computer (or unplug and replug the disk), then open the disk again: the filesystem can then be grown.
+> Windows masih melihat saiz petak lama. Mulakan semula komputer (atau cabut dan pasang semula cakera), kemudian buka cakera itu lagi: sistem fail kemudian boleh dibesarkan.
+
+= Growing the NTFS filesystem (diskpart)…
+> Membesarkan sistem fail NTFS (diskpart)…
+
+= diskpart failed (code {code}):\n{out}
+> diskpart gagal (kod {code}):\n{out}
+
+= the NTFS filesystem still reports {} after growing.
+> sistem fail NTFS masih melaporkan {} selepas dibesarkan.
+
+= The NTFS filesystem on #{} now holds {} (was {}).
+> Sistem fail NTFS pada #{} kini {} (sebelum ini {}).
+
+= Growing the filesystem
+> Membesarkan sistem fail
+
+= Do not unplug the disk or turn off the computer.
+> Jangan cabut cakera atau matikan komputer.

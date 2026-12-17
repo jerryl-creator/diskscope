@@ -150,6 +150,7 @@ impl App {
 
     /// Called every tick: collects a finished scan.
     pub fn tick(&mut self) {
+        self.parts.tick();
         if let Some(r) = &self.running {
             match r.rx.try_recv() {
                 Ok(res) => {
