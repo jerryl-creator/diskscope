@@ -4165,3 +4165,138 @@
 
 = {} more
 > {} lagi
+
+= A copy is already running.
+> Salinan sudah berjalan.
+
+= A repair is running.
+> Pembaikan sedang berjalan.
+
+= A scan is already running.
+> Imbasan sudah berjalan.
+
+= Check the plan again first.
+> Semak pelan semula dahulu.
+
+= Choose a folder on a different drive.
+> Pilih folder pada pemacu lain.
+
+= Choose at least one partition.
+> Pilih sekurang-kurangnya satu petak.
+
+= Click to preview
+> Klik untuk pratonton
+
+= Copy another drive
+> Salin pemacu lain
+
+= Copying {}
+> Menyalin {}
+
+= Couldn't read this file
+> Fail ini tidak dapat dibaca
+
+= Disk image
+> Imej cakera
+
+= Erase {model} and copy
+> Padam {model} dan salin
+
+= Everything on {model} will be replaced
+> Semua pada {model} akan diganti
+
+= Filter by name or folder
+> Tapis mengikut nama atau folder
+
+= Grid
+> Grid
+
+= Growing the filesystem · {}
+> Membesarkan sistem fail · {}
+
+= Imaging is already running.
+> Pengimejan sudah berjalan.
+
+= No preview picture in this file
+> Tiada gambar pratonton dalam fail ini
+
+= Options
+> Pilihan
+
+= Or an image file
+> Atau fail imej
+
+= Preview the plan again first.
+> Pratonton pelan semula dahulu.
+
+= Recover 1 file
+> Pulihkan 1 fail
+
+= Recover this file
+> Pulihkan fail ini
+
+= Recover {} files
+> Pulihkan {} fail
+
+= Repair {model}
+> Baiki {model}
+
+= Repairing bad sectors · {}
+> Membaiki sektor rosak · {}
+
+= Review & write…
+> Semak & tulis…
+
+= Scan first.
+> Imbas dahulu.
+
+= Scan the drive first.
+> Imbas pemacu dahulu.
+
+= Show {} more
+> Tunjuk {} lagi
+
+= The changes were edited after this review. Review them again.
+> Perubahan telah disunting selepas semakan ini. Semak semula.
+
+= The disk was reloaded after this review. Review it again.
+> Cakera dimuat semula selepas semakan ini. Semak semula.
+
+= The drive changed since the plan was made: check the plan again.
+> Pemacu telah berubah sejak pelan dibuat: semak pelan semula.
+
+= The drives changed since the plan was made: check the plan again.
+> Pemacu telah berubah sejak pelan dibuat: semak pelan semula.
+
+= The partition table couldn't be read.
+> Jadual petak tidak dapat dibaca.
+
+= The report is already being written.
+> Laporan sedang ditulis.
+
+= This backup can't be restored here.
+> Sandaran ini tidak dapat dipulihkan di sini.
+
+= This writes to {model}
+> Ini menulis ke {model}
+
+= Tick the files to recover first.
+> Tandakan fail untuk dipulihkan dahulu.
+
+= Wait for the scan to finish.
+> Tunggu imbasan selesai.
+
+= Write or clear the queued changes first.
+> Tulis atau kosongkan perubahan beratur dahulu.
+
+= Writing…
+> Menulis…
+
+= different drive
+> pemacu lain
+
+= max, 20G, 512M
+> maks, 20G, 512M
+
+= missing
+> hilang

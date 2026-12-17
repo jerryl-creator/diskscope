@@ -42,10 +42,10 @@ class AppState {
     space.demoMode = this.info.demo;
     const start = this.info.start_tab;
     // Debug screenshots of the Tests page: the simulated drive, or a folder.
-    const testDemo = ['surface', 'speed', 'verify'].includes(this.info.demo ?? '');
+    const testDemo = ['surface', 'speed', 'verify', 'repair'].includes(this.info.demo ?? '');
     if (this.info.demo?.startsWith('parts')) {
       this.tab = 'partitions';
-    } else if (['assistant', 'image', 'lost', 'report', 'files', 'clone'].includes(this.info.demo ?? '')) {
+    } else if (['assistant', 'image', 'lost', 'report', 'recfiles', 'recgrid', 'clone'].includes(this.info.demo ?? '')) {
       this.tab = 'recover';
     } else if (testDemo) {
       this.tab = 'tests';

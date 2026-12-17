@@ -263,6 +263,7 @@ export interface SurfaceView {
   legend: [string, number][];
   bad_count: number;
   bad_first: number[];
+  slow_count: number;
 }
 
 export interface BenchView {
@@ -450,4 +451,158 @@ export const recApi = {
   reportStart: (path: string) => invoke<void>('report_start', { path }),
   revealFile: (path: string) => invoke<void>('reveal_file', { path }),
   reportStatus: () => invoke<{ running: boolean; path: string | null; error: string | null } | null>('report_status'),
+};
+
+// ---- Recover files
+
+export interface FilesStatus {
+  reading: { line: string; fraction: number | null } | null;
+  error: string | null;
+  current: { label: string; raw: boolean; ssd: boolean } | null;
+  generation: number;
+  has_listing: boolean;
+  total: number;
+  deleted: number;
+  note: string | null;
+  check: { running: boolean; done: number; planned: number; good: number; gone: number } | null;
+  selected: number;
+  selected_bytes: number;
+  copying: { line: string; fraction: number } | null;
+  result: { ok: boolean; title: string; body: string; dest: string | null } | null;
+}
+
+export interface FileRow {
+  i: number;
+  name: string;
+  folder: string;
+  size: number;
+  modified: number;
+  deleted: boolean;
+  cond: 'good' | 'damaged' | 'empty' | 'overwritten' | 'incomplete' | 'unsupported' | 'erased';
+  cond_label: string;
+  verdict: string | null;
+  recoverable: boolean;
+  picture: boolean;
+  checked: boolean;
+}
+
+export interface FilesQuery {
+  filter: string;
+  all: boolean;
+  hide_bad: boolean;
+  kind: number | null;
+  sort: 'best' | 'size' | 'date' | 'name';
+  desc: boolean;
+  offset: number;
+  limit: number;
+}
+
+export interface FilePreview {
+  i: number;
+  name: string;
+  path: string;
+  size: number;
+  cond_label: string;
+  verdict: string;
+  good: boolean | null;
+  kind: 'picture' | 'text' | 'hex';
+  text: string;
+  truncated: boolean;
+  recoverable: boolean;
+}
+
+export const filesApi = {
+  sources: (refresh: boolean, disk: string | null) => invoke<[{ label: string; raw: boolean; ssd: boolean }[], number | null]>('files_sources', { refresh, disk }),
+  addImage: (path: string) => invoke<number>('files_add_image', { path }),
+  start: (idx: number, deep: boolean, freeOnly: boolean) => invoke<void>('files_start', { idx, deep, freeOnly }),
+  stop: () => invoke<void>('files_stop'),
+  status: () => invoke<FilesStatus>('files_status'),
+  view: (q: FilesQuery) => invoke<{ shown: number; rows: FileRow[]; kinds: [number, string, number][]; damaged: number }>('files_view', { q }),
+  tick: (i: number, on: boolean) => invoke<void>('files_tick', { i, on }),
+  select: (q: FilesQuery, none: boolean) => invoke<void>('files_select', { q, none }),
+  preview: (i: number) => invoke<FilePreview>('files_preview', { i }),
+  picture: (i: number) => invoke<ArrayBuffer | number[]>('files_picture', { i }),
+  suggestDest: () => invoke<string | null>('files_suggest_dest'),
+  destProblems: (dest: string, only: number | null) => invoke<string[]>('files_dest_problems', { dest, only }),
+  recover: (dest: string, only: number | null) => invoke<void>('files_recover', { dest, only }),
+  clearResult: () => invoke<void>('files_clear_result'),
+};
+
+// ---- Clone
+
+export type CloneSrc = { kind: 'disk'; name: string } | { kind: 'image'; path: string };
+export interface DiskOption {
+  name: string;
+  title: string;
+  desc: string;
+  icon: string;
+  locked: string | null;
+  warn: string | null;
+}
+export interface ClonePlan {
+  token: number;
+  ok: boolean;
+  text: string;
+  after: string[];
+  confirm: string;
+  src: string;
+  dst: string;
+}
+export interface CloneJob {
+  finished: boolean;
+  src: string;
+  dst: string;
+  phase: string;
+  copy_fraction: number;
+  copy_line: string;
+  verifying: boolean;
+  verify_fraction: number;
+  verify_line: string;
+  read_errors: number;
+  stopping: boolean;
+  result: 'done' | 'bad' | 'stopped' | 'failed' | null;
+  title: string;
+  body: string;
+  reload_note: string | null;
+  after: string[];
+}
+
+export const cloneApi = {
+  sources: () => invoke<DiskOption[]>('clone_sources'),
+  dests: (src: CloneSrc) => invoke<[string, DiskOption[]]>('clone_dests', { src }),
+  plan: (src: CloneSrc, dest: string, grow: boolean) => invoke<ClonePlan>('clone_plan', { src, dest, grow }),
+  start: (token: number, typed: string) => invoke<void>('clone_start', { token, typed }),
+  stop: () => invoke<void>('clone_stop'),
+  reset: () => invoke<void>('clone_reset'),
+  status: () => invoke<CloneJob | null>('clone_status'),
+};
+
+// ---- Repair bad sectors
+
+export interface RemapPlan {
+  token: number;
+  ok: boolean;
+  text: string;
+  confirm: string;
+  has_bad: boolean;
+}
+export interface RemapView {
+  finished: boolean;
+  stopping: boolean;
+  line: string;
+  fraction: number;
+  summary: string;
+  result: 'fixed' | 'stopped' | 'still_bad' | 'failed' | null;
+  error: string | null;
+  counters: [string, string][];
+  zeroed: [string, string] | null;
+  failed: string[];
+}
+
+export const remapApi = {
+  plan: (disk: string, refreshSlow: boolean) => invoke<RemapPlan>('remap_plan', { disk, refreshSlow }),
+  start: (disk: string, token: number, typed: string, understood: boolean) => invoke<void>('remap_start', { disk, token, typed, understood }),
+  stop: () => invoke<void>('remap_stop'),
+  close: () => invoke<void>('remap_close'),
+  status: () => invoke<RemapView | null>('remap_status'),
 };

@@ -9,6 +9,8 @@
 mod dto;
 mod health;
 mod jobs;
+mod clone;
+mod files;
 mod parts;
 mod recovery;
 mod settings;
@@ -31,6 +33,8 @@ struct App {
     tests: tests::Tests,
     parts: parts::Parts,
     recovery: recovery::Recovery,
+    files: files::Files,
+    cloner: clone::Cloner,
     /// Health as read, for the report.
     health_raw: Mutex<HashMap<String, Result<disksight_core::smart::Health, String>>>,
 }
@@ -466,20 +470,171 @@ fn lost_restore(app: State<'_, App>, chosen: Vec<usize>, gpt: bool) -> Result<Op
     app.recovery.lost_restore(&app.parts, &chosen, gpt)
 }
 
+/// Tests and file recovery done this session, for the report.
+fn extras(app: &App) -> Vec<disksight_core::report::Extra> {
+    let mut v = app.tests.extras();
+    if let Some(o) = app.files.outcome() {
+        v.push(disksight_core::report::Extra { title: i18n::tr("File recovery").into(), lines: vec![o.summary()] });
+    }
+    v
+}
+
 #[tauri::command]
 fn report_info(app: State<'_, App>) -> (String, Vec<String>) {
-    (recovery::default_report_path(), app.recovery.extra_titles(&app.tests.extras()))
+    (recovery::default_report_path(), app.recovery.extra_titles(&extras(&app)))
 }
 
 #[tauri::command]
 fn report_start(app: State<'_, App>, path: String) -> Result<(), String> {
     let health = app.health_raw.lock().unwrap().clone();
-    app.recovery.report_start(&app.jobs, &path, health, app.tests.extras())
+    app.recovery.report_start(&app.jobs, &path, health, extras(&app))
 }
 
 #[tauri::command]
 fn report_status(app: State<'_, App>) -> Option<recovery::ReportView> {
     app.recovery.report_status()
+}
+
+#[tauri::command]
+async fn files_sources(app: State<'_, App>, refresh: bool, disk: Option<String>) -> Result<(Vec<files::SrcView>, Option<usize>), String> {
+    let v = app.files.sources(refresh);
+    Ok((v, disk.and_then(|d| app.files.source_for(&d))))
+}
+
+#[tauri::command]
+fn files_add_image(app: State<'_, App>, path: String) -> Result<usize, String> {
+    app.files.add_image(&path)
+}
+
+#[tauri::command]
+fn files_start(app: State<'_, App>, idx: usize, deep: bool, free_only: bool) -> Result<(), String> {
+    app.files.start(&app.jobs, idx, deep, free_only)
+}
+
+#[tauri::command]
+fn files_stop(app: State<'_, App>) {
+    app.files.stop()
+}
+
+#[tauri::command]
+fn files_status(app: State<'_, App>) -> files::Status {
+    app.files.status(&app.jobs)
+}
+
+#[tauri::command]
+fn files_view(app: State<'_, App>, q: files::Query) -> files::Page {
+    app.files.view(&q)
+}
+
+#[tauri::command]
+fn files_tick(app: State<'_, App>, i: usize, on: bool) {
+    app.files.tick(i, on)
+}
+
+#[tauri::command]
+fn files_select(app: State<'_, App>, q: files::Query, none: bool) {
+    app.files.select(&q, none)
+}
+
+#[tauri::command]
+async fn files_preview(app: State<'_, App>, i: usize) -> Result<files::Preview, String> {
+    app.files.preview(i)
+}
+
+/// Picture bytes, sent as raw binary (no JSON).
+#[tauri::command]
+async fn files_picture(app: State<'_, App>, i: usize) -> Result<tauri::ipc::Response, String> {
+    app.files.picture(i).map(tauri::ipc::Response::new)
+}
+
+#[tauri::command]
+async fn files_suggest_dest(app: State<'_, App>) -> Result<Option<String>, String> {
+    Ok(app.files.suggest_dest())
+}
+
+#[tauri::command]
+async fn files_dest_problems(app: State<'_, App>, dest: String, only: Option<usize>) -> Result<Vec<String>, String> {
+    Ok(app.files.dest_problems(&dest, only))
+}
+
+#[tauri::command]
+async fn files_recover(app: State<'_, App>, dest: String, only: Option<usize>) -> Result<(), String> {
+    app.files.recover(&app.jobs, &dest, only)
+}
+
+#[tauri::command]
+fn files_clear_result(app: State<'_, App>) {
+    app.files.clear_result()
+}
+
+/// Health status per drive as last read, for the clone checks.
+fn status_of(app: &App) -> impl Fn(&str) -> Option<disksight_core::smart::Status> + '_ {
+    move |name| health_of(app, Some(name))
+}
+
+#[tauri::command]
+async fn clone_sources(app: State<'_, App>) -> Result<Vec<clone::DiskOption>, String> {
+    Ok(clone::sources(&status_of(&app)))
+}
+
+#[tauri::command]
+async fn clone_dests(app: State<'_, App>, src: clone::Src) -> Result<(String, Vec<clone::DiskOption>), String> {
+    clone::dests(&src, &status_of(&app))
+}
+
+#[tauri::command]
+async fn clone_plan(app: State<'_, App>, src: clone::Src, dest: String, grow: bool) -> Result<clone::PlanView, String> {
+    app.cloner.plan(&src, &dest, grow, &status_of(&app))
+}
+
+#[tauri::command]
+fn clone_start(app: State<'_, App>, token: u64, typed: String) -> Result<(), String> {
+    app.cloner.start(&app.jobs, token, &typed)
+}
+
+#[tauri::command]
+fn clone_stop(app: State<'_, App>) {
+    app.cloner.stop()
+}
+
+#[tauri::command]
+fn clone_reset(app: State<'_, App>) {
+    app.cloner.reset()
+}
+
+#[tauri::command]
+fn clone_status(app: State<'_, App>) -> Option<clone::JobView> {
+    app.cloner.status()
+}
+
+#[tauri::command]
+async fn remap_plan(app: State<'_, App>, disk: String, refresh_slow: bool) -> Result<tests::RemapPlanView, String> {
+    let h = health_of(&app, Some(&disk));
+    // The drive as it is now: it may have been unmounted since the scan.
+    let d = tauri::async_runtime::spawn_blocking(move || health::disk(&disk)).await.map_err(|e| e.to_string())??;
+    app.tests.remap_plan(&d, refresh_slow, h)
+}
+
+#[tauri::command]
+async fn remap_start(app: State<'_, App>, disk: String, token: u64, typed: String, understood: bool) -> Result<(), String> {
+    let h = health_of(&app, Some(&disk));
+    let d = tauri::async_runtime::spawn_blocking(move || health::disk(&disk)).await.map_err(|e| e.to_string())??;
+    app.tests.remap_start(&app.jobs, &d, token, &typed, understood, h)
+}
+
+#[tauri::command]
+fn remap_stop(app: State<'_, App>) {
+    app.tests.remap_stop()
+}
+
+#[tauri::command]
+fn remap_close(app: State<'_, App>) {
+    app.tests.remap_close()
+}
+
+#[tauri::command]
+fn remap_status(app: State<'_, App>) -> Option<tests::RemapView> {
+    app.tests.remap_status()
 }
 
 /// Home folder, for the Folders page's first scan.
@@ -505,7 +660,11 @@ fn main() {
             parts_open, parts_view, parts_push, parts_undo, parts_clear, parts_write_plan, parts_write, parts_grow_status,
             parts_restore_plan, parts_restore,
             rec_situations, rec_steps, img_sources, img_suggest, img_plan, img_start, img_stop, img_status,
-            lost_start, lost_stop, lost_status, lost_style, lost_restore, report_info, report_start, report_status, reveal_file
+            lost_start, lost_stop, lost_status, lost_style, lost_restore, report_info, report_start, report_status, reveal_file,
+            files_sources, files_add_image, files_start, files_stop, files_status, files_view, files_tick, files_select,
+            files_preview, files_picture, files_suggest_dest, files_dest_problems, files_recover, files_clear_result,
+            clone_sources, clone_dests, clone_plan, clone_start, clone_stop, clone_reset, clone_status,
+            remap_plan, remap_start, remap_stop, remap_close, remap_status
         ])
         .run(tauri::generate_context!())
         .expect("error while running DiskSight");

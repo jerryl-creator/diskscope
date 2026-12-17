@@ -4165,3 +4165,138 @@
 
 = {} more
 > 還有 {} 項
+
+= A copy is already running.
+> 已有複製正在進行。
+
+= A repair is running.
+> 修復正在進行。
+
+= A scan is already running.
+> 已有掃描正在進行。
+
+= Check the plan again first.
+> 請先重新檢查計畫。
+
+= Choose a folder on a different drive.
+> 請選擇另一塊磁碟上的資料夾。
+
+= Choose at least one partition.
+> 請至少選擇一個分割區。
+
+= Click to preview
+> 點擊預覽
+
+= Copy another drive
+> 複製另一塊磁碟
+
+= Copying {}
+> 正在複製 {}
+
+= Couldn't read this file
+> 無法讀取此檔案
+
+= Disk image
+> 磁碟映像
+
+= Erase {model} and copy
+> 清除 {model} 並複製
+
+= Everything on {model} will be replaced
+> {model} 上的所有內容都將被替換
+
+= Filter by name or folder
+> 按名稱或資料夾篩選
+
+= Grid
+> 網格
+
+= Growing the filesystem · {}
+> 正在擴大檔案系統 · {}
+
+= Imaging is already running.
+> 已有映像製作正在進行。
+
+= No preview picture in this file
+> 此檔案中沒有預覽圖片
+
+= Options
+> 選項
+
+= Or an image file
+> 或者一個映像檔案
+
+= Preview the plan again first.
+> 請先重新預覽計畫。
+
+= Recover 1 file
+> 復原 1 個檔案
+
+= Recover this file
+> 復原此檔案
+
+= Recover {} files
+> 復原 {} 個檔案
+
+= Repair {model}
+> 修復 {model}
+
+= Repairing bad sectors · {}
+> 正在修復壞磁區 · {}
+
+= Review & write…
+> 檢查並寫入…
+
+= Scan first.
+> 請先掃描。
+
+= Scan the drive first.
+> 請先掃描該磁碟。
+
+= Show {} more
+> 再顯示 {} 個
+
+= The changes were edited after this review. Review them again.
+> 檢查之後變更又被編輯過。請重新檢查。
+
+= The disk was reloaded after this review. Review it again.
+> 檢查之後磁碟已重新載入。請重新檢查。
+
+= The drive changed since the plan was made: check the plan again.
+> 制定計畫後磁碟已有變化：請重新檢查計畫。
+
+= The drives changed since the plan was made: check the plan again.
+> 制定計畫後磁碟已有變化：請重新檢查計畫。
+
+= The partition table couldn't be read.
+> 無法讀取分割表。
+
+= The report is already being written.
+> 報告正在寫入。
+
+= This backup can't be restored here.
+> 此備份無法在這裡還原。
+
+= This writes to {model}
+> 這會寫入 {model}
+
+= Tick the files to recover first.
+> 請先勾選要復原的檔案。
+
+= Wait for the scan to finish.
+> 請等待掃描完成。
+
+= Write or clear the queued changes first.
+> 請先寫入或清除排隊的變更。
+
+= Writing…
+> 正在寫入…
+
+= different drive
+> 另一塊磁碟
+
+= max, 20G, 512M
+> 最大、20G、512M
+
+= missing
+> 缺失

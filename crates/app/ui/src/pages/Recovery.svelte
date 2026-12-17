@@ -5,17 +5,18 @@
   import { app } from '../lib/state.svelte';
   import { t } from '../lib/i18n';
   import Segmented from '../components/Segmented.svelte';
-  import NotYet from './NotYet.svelte';
   import Assistant from './recovery/Assistant.svelte';
   import Image from './recovery/Image.svelte';
   import Lost from './recovery/Lost.svelte';
   import Report from './recovery/Report.svelte';
+  import Files from './recovery/Files.svelte';
+  import Clone from './recovery/Clone.svelte';
 
   let { drive }: { drive: Drive | undefined } = $props();
   type Sub = 'assistant' | 'image' | 'lost' | 'files' | 'clone' | 'report';
   const SUBS = ['assistant', 'image', 'lost', 'files', 'clone', 'report'] as const;
   const demo = app.info?.demo ?? '';
-  let sub = $state<Sub>((SUBS as readonly string[]).includes(demo) ? (demo as Sub) : app.takeSub(SUBS, 'assistant'));
+  let sub = $state<Sub>(demo.startsWith('rec') ? 'files' : (SUBS as readonly string[]).includes(demo) ? (demo as Sub) : app.takeSub(SUBS, 'assistant'));
   // An image handed from one tool to the next (Image disk → Lost / Files).
   let handImage = $state('');
 
@@ -59,10 +60,12 @@
   <Image {drive} openLost={(img) => ((handImage = img), (sub = 'lost'))} openFiles={(img) => ((handImage = img), (sub = 'files'))} />
 {:else if sub === 'lost'}
   <Lost {drive} image={handImage} {review} />
+{:else if sub === 'files'}
+  <Files {drive} image={handImage} />
 {:else if sub === 'report'}
   <Report />
-{:else}
-  <NotYet name={t(sub === 'files' ? 'Recover files' : 'Clone')} />
+{:else if sub === 'clone'}
+  <Clone />
 {/if}
 
 <style>

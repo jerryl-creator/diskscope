@@ -4165,3 +4165,138 @@
 
 = {} more
 > 还有 {} 项
+
+= A copy is already running.
+> 已有复制正在进行。
+
+= A repair is running.
+> 修复正在进行。
+
+= A scan is already running.
+> 已有扫描正在进行。
+
+= Check the plan again first.
+> 请先重新检查计划。
+
+= Choose a folder on a different drive.
+> 请选择另一块磁盘上的文件夹。
+
+= Choose at least one partition.
+> 请至少选择一个分区。
+
+= Click to preview
+> 点击预览
+
+= Copy another drive
+> 复制另一块磁盘
+
+= Copying {}
+> 正在复制 {}
+
+= Couldn't read this file
+> 无法读取此文件
+
+= Disk image
+> 磁盘镜像
+
+= Erase {model} and copy
+> 清除 {model} 并复制
+
+= Everything on {model} will be replaced
+> {model} 上的所有内容都将被替换
+
+= Filter by name or folder
+> 按名称或文件夹筛选
+
+= Grid
+> 网格
+
+= Growing the filesystem · {}
+> 正在扩大文件系统 · {}
+
+= Imaging is already running.
+> 已有镜像制作正在进行。
+
+= No preview picture in this file
+> 此文件中没有预览图片
+
+= Options
+> 选项
+
+= Or an image file
+> 或者一个镜像文件
+
+= Preview the plan again first.
+> 请先重新预览计划。
+
+= Recover 1 file
+> 恢复 1 个文件
+
+= Recover this file
+> 恢复此文件
+
+= Recover {} files
+> 恢复 {} 个文件
+
+= Repair {model}
+> 修复 {model}
+
+= Repairing bad sectors · {}
+> 正在修复坏扇区 · {}
+
+= Review & write…
+> 检查并写入…
+
+= Scan first.
+> 请先扫描。
+
+= Scan the drive first.
+> 请先扫描该磁盘。
+
+= Show {} more
+> 再显示 {} 个
+
+= The changes were edited after this review. Review them again.
+> 检查之后更改又被编辑过。请重新检查。
+
+= The disk was reloaded after this review. Review it again.
+> 检查之后磁盘已重新载入。请重新检查。
+
+= The drive changed since the plan was made: check the plan again.
+> 制定计划后磁盘已有变化：请重新检查计划。
+
+= The drives changed since the plan was made: check the plan again.
+> 制定计划后磁盘已有变化：请重新检查计划。
+
+= The partition table couldn't be read.
+> 无法读取分区表。
+
+= The report is already being written.
+> 报告正在写入。
+
+= This backup can't be restored here.
+> 此备份无法在这里还原。
+
+= This writes to {model}
+> 这会写入 {model}
+
+= Tick the files to recover first.
+> 请先勾选要恢复的文件。
+
+= Wait for the scan to finish.
+> 请等待扫描完成。
+
+= Write or clear the queued changes first.
+> 请先写入或清除排队的更改。
+
+= Writing…
+> 正在写入…
+
+= different drive
+> 另一块磁盘
+
+= max, 20G, 512M
+> 最大、20G、512M
+
+= missing
+> 缺失

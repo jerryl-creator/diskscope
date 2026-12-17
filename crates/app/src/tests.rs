@@ -1,11 +1,15 @@
 //! The Tests page: read-only surface scan, speed test, and fill & verify.
 //! The last two only write their own test files on a mounted drive and
-//! delete them; each re-checks its plan here before it starts.
+//! delete them; each re-checks its plan here before it starts. Repairing
+//! the bad sectors a scan found writes to the drive: it needs the shown
+//! plan's token, the box ticked and the drive's name typed, and plans
+//! again before it starts.
 
 use crate::jobs::Jobs;
 use disksight_core::bench::{self, Bench};
 use disksight_core::drives::Disk;
 use disksight_core::smart::Status;
+use disksight_core::remap;
 use disksight_core::surface::{self, Scan};
 use disksight_core::units::{self, human};
 use disksight_core::verify::{self, Verify};
@@ -24,6 +28,10 @@ pub fn fmt_dur(s: u64) -> String {
 #[derive(Default)]
 pub struct Tests {
     surface: Mutex<Option<Arc<Scan>>>,
+    remap: Mutex<Option<Arc<remap::Job>>>,
+    /// The repair plan last shown: (token, refresh slow blocks, plan).
+    remap_plan: Mutex<Option<(u64, bool, remap::Plan)>>,
+    tokens: std::sync::atomic::AtomicU64,
     bench: Mutex<Option<Arc<Bench>>>,
     verify: Mutex<Option<Arc<Verify>>>,
 }
@@ -117,10 +125,39 @@ pub struct SurfaceView {
     legend: Vec<(&'static str, u64)>,
     bad_count: usize,
     bad_first: Vec<u64>,
+    slow_count: u64,
+}
+
+#[derive(Serialize)]
+pub struct RemapPlanView {
+    token: u64,
+    ok: bool,
+    text: String,
+    confirm: String,
+    /// Sectors are lost to zeros (the "I understand" box applies).
+    has_bad: bool,
+}
+
+#[derive(Serialize)]
+pub struct RemapView {
+    finished: bool,
+    stopping: bool,
+    line: String,
+    fraction: f64,
+    summary: String,
+    /// When finished: "fixed", "stopped", "still_bad" or "failed".
+    result: Option<&'static str>,
+    error: Option<String>,
+    counters: Vec<(String, String)>,
+    zeroed: Option<(String, String)>,
+    failed: Vec<String>,
 }
 
 impl Tests {
     pub fn surface_start(&self, jobs: &Jobs, disk: &Disk) -> Result<(), String> {
+        if self.remap.lock().unwrap().as_ref().is_some_and(|j| !j.is_finished()) {
+            return Err(i18n::tr("A repair is running.").into());
+        }
         let mut cur = self.surface.lock().unwrap();
         if cur.as_ref().is_some_and(|s| !s.is_finished()) {
             return Err(i18n::tr("A surface scan is already running.").into());
@@ -186,6 +223,128 @@ impl Tests {
             legend: surface::Cell::ALL[1..].iter().map(|c| (c.label(), s.count(*c))).collect(),
             bad_count: list.len(),
             bad_first: list.iter().take(20).copied().collect(),
+            slow_count: s.count(surface::Cell::VerySlow),
+        })
+    }
+
+    // ------------------------------------------------------------ repair
+
+    /// The finished scan of `disk`, if it found something to repair.
+    fn scan_of(&self, disk: &Disk) -> Result<Arc<Scan>, String> {
+        let s = self.surface.lock().unwrap().clone().ok_or_else(|| i18n::tr("Scan the drive first.").to_string())?;
+        if !s.is_finished() || s.disk_name != disk.name || s.error.lock().unwrap().is_some() {
+            return Err(i18n::tr("Scan the drive first.").into());
+        }
+        Ok(s)
+    }
+
+    /// The repair plan for `disk` (as it is now) from its finished scan.
+    pub fn remap_plan(&self, disk: &Disk, refresh_slow: bool, health: Option<Status>) -> Result<RemapPlanView, String> {
+        let scan = self.scan_of(disk)?;
+        let plan = remap::plan(disk, &scan, refresh_slow, health);
+        let token = self.tokens.fetch_add(1, Relaxed) + 1;
+        let view = RemapPlanView { token, ok: plan.ok(), text: plan.describe(), confirm: plan.confirm_text(), has_bad: !plan.bad.is_empty() };
+        *self.remap_plan.lock().unwrap() = Some((token, refresh_slow, plan));
+        Ok(view)
+    }
+
+    /// Starts the repair shown with `token`, once the box is ticked (when
+    /// data is lost), the name typed, and a fresh plan is the same.
+    pub fn remap_start(&self, jobs: &Jobs, disk: &Disk, token: u64, typed: &str, understood: bool, health: Option<Status>) -> Result<(), String> {
+        let mut cur = self.remap.lock().unwrap();
+        if cur.as_ref().is_some_and(|j| !j.is_finished()) {
+            return Err(i18n::tr("A repair is running.").into());
+        }
+        let (refresh_slow, shown) = match self.remap_plan.lock().unwrap().take() {
+            Some((t, r, p)) if t == token => (r, p),
+            _ => return Err(i18n::tr("Check the plan again first.").into()),
+        };
+        if !shown.ok() {
+            return Err(shown.problems.join("\n"));
+        }
+        if !shown.bad.is_empty() && !understood {
+            return Err(i18n::tr("Tick the box and type the drive's name above first").into());
+        }
+        if !typed.trim().eq_ignore_ascii_case(shown.confirm_text().trim()) {
+            return Err(i18n::tr("Tick the box and type the drive's name above first").into());
+        }
+        // The drive may have been mounted or the scan replaced since.
+        let scan = self.scan_of(disk)?;
+        let fresh = remap::plan(disk, &scan, refresh_slow, health);
+        if !fresh.ok() || fresh.describe() != shown.describe() || fresh.target.path != shown.target.path {
+            return Err(i18n::tr("The drive changed since the plan was made: check the plan again.").into());
+        }
+        let j = remap::start(fresh);
+        let (a, b) = (j.clone(), j.clone());
+        let name = disk.name.clone();
+        let job = jobs.add_live("SHIELD_CHECK", Box::new(move || tf!("Repairing bad sectors · {}", name)), "tests/surface", Some(Box::new(move || Some(a.fraction()))));
+        crate::recovery::end_when(job, move || b.is_finished());
+        *cur = Some(j);
+        Ok(())
+    }
+
+    pub fn remap_stop(&self) {
+        if let Some(j) = &*self.remap.lock().unwrap() {
+            j.stop();
+        }
+    }
+
+    /// Forgets a finished repair.
+    pub fn remap_close(&self) {
+        let mut j = self.remap.lock().unwrap();
+        if j.as_ref().is_some_and(|j| j.is_finished()) {
+            *j = None;
+        }
+        *self.remap_plan.lock().unwrap() = None;
+    }
+
+    pub fn remap_status(&self) -> Option<RemapView> {
+        let j = self.remap.lock().unwrap().clone()?;
+        let s = j.summary();
+        let logical = j.plan.target.logical;
+        let finished = j.is_finished();
+        let error = j.error.lock().unwrap().clone();
+        let result = if !finished {
+            None
+        } else if error.is_some() {
+            Some("failed")
+        } else if s.still_bad == 0 && j.fraction() >= 1.0 {
+            Some("fixed")
+        } else if j.fraction() < 1.0 {
+            Some("stopped")
+        } else {
+            Some("still_bad")
+        };
+        let f = |v: &Option<u64>| v.map_or("–".to_string(), |v| v.to_string());
+        let zeroed = (s.zeroed > 0).then(|| {
+            let list: Vec<String> = s.zeroed_lbas.iter().take(20).map(u64::to_string).collect();
+            (
+                tf!("{} sector(s) now hold zeros ({})", s.zeroed, human(s.zeroed * logical)),
+                tf!("LBA {}\nFiles that used them are damaged. Check the filesystem before using the drive (Windows: chkdsk /f; Linux: fsck).", format!("{}{}", list.join(", "), if s.zeroed_lbas.len() > list.len() { ", …" } else { "" })),
+            )
+        });
+        let failed = j
+            .log
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|e| match &e.fate {
+                remap::Fate::StillBad(why) => Some(tf!("LBA {}: {why}", e.at / logical)),
+                _ => None,
+            })
+            .take(10)
+            .collect();
+        Some(RemapView {
+            finished,
+            stopping: j.stopping(),
+            line: if j.stopping() { i18n::tr("Stopping…").into() } else { tf!("Writing and checking {} of {}", j.done.load(Relaxed), j.total) },
+            fraction: j.fraction(),
+            summary: remap::describe(&s, logical),
+            result,
+            error,
+            counters: j.counters.lock().unwrap().iter().map(|(n, b, a)| (i18n::tr_any(n).to_string(), format!("{} → {}", f(b), f(a)))).collect(),
+            zeroed,
+            failed,
         })
     }
 
@@ -407,6 +566,65 @@ mod unit {
         let (cells, per) = buckets(v.len(), 3, |a, b| v[a..b.min(v.len())].iter().copied().max().unwrap_or(0));
         assert_eq!(per, 3);
         assert_eq!(cells, vec![5, 2, 3]);
+    }
+
+    /// A simulated drive (an image file; debug builds) with two unreadable
+    /// sectors, scanned, then repaired: refused without the shown token,
+    /// the box, or the typed name; with them, only those sectors change.
+    #[cfg(debug_assertions)]
+    #[test]
+    fn repair_needs_token_box_and_name_then_fixes_only_bad_sectors() {
+        let img = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../target/remap-{}.img", std::process::id()));
+        let data: Vec<u8> = (0..8u32 << 20).map(|i| (i % 251) as u8 | 1).collect();
+        std::fs::write(&img, &data).unwrap();
+        // SAFETY: set before this test's threads read it. The simulated
+        // drive is this file only; no other test reads these variables.
+        unsafe {
+            std::env::set_var("DISKSIGHT_FAKE_DISK", &img);
+            std::env::set_var("DISKSIGHT_FAKE_BAD", "5000,9001");
+        }
+        let disk = disksight_core::fault::disk().unwrap();
+        let (t, jobs) = (Tests::default(), Jobs::default());
+        t.surface_start(&jobs, &disk).unwrap();
+        let wait = |done: &dyn Fn() -> bool| {
+            let start = std::time::Instant::now();
+            while !done() {
+                assert!(start.elapsed().as_secs() < 30, "timed out");
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+        };
+        wait(&|| t.surface_status(10).unwrap().finished);
+        let sv = t.surface_status(10).unwrap();
+        if let Some(e) = sv.error {
+            eprintln!("skipped (no direct I/O here): {e}");
+            let _ = std::fs::remove_file(&img);
+            return;
+        }
+        assert_eq!(sv.bad_first, vec![5000, 9001]);
+        let p = t.remap_plan(&disk, false, None).unwrap();
+        assert!(p.ok && p.has_bad, "{}", p.text);
+        assert!(t.remap_start(&jobs, &disk, p.token + 1, &p.confirm, true, None).is_err(), "wrong token");
+        let p = t.remap_plan(&disk, false, None).unwrap();
+        assert!(t.remap_start(&jobs, &disk, p.token, &p.confirm, false, None).is_err(), "box not ticked");
+        let p = t.remap_plan(&disk, false, None).unwrap();
+        assert!(t.remap_start(&jobs, &disk, p.token, "wrong", true, None).is_err(), "wrong name");
+        assert_eq!(std::fs::read(&img).unwrap(), data, "nothing written yet");
+        let p = t.remap_plan(&disk, false, None).unwrap();
+        t.remap_start(&jobs, &disk, p.token, &p.confirm.to_lowercase(), true, None).unwrap();
+        assert!(t.surface_start(&jobs, &disk).is_err() || t.remap_status().unwrap().finished, "no scan during a repair");
+        wait(&|| t.remap_status().unwrap().finished);
+        let r = t.remap_status().unwrap();
+        assert_eq!(r.result, Some("fixed"), "{}", r.summary);
+        let after = std::fs::read(&img).unwrap();
+        for (i, (a, b)) in data.iter().zip(&after).enumerate() {
+            let lba = i as u64 / 512;
+            if lba == 5000 || lba == 9001 {
+                assert_eq!(*b, 0);
+            } else {
+                assert_eq!(a, b, "byte {i} changed");
+            }
+        }
+        std::fs::remove_file(&img).unwrap();
     }
 
     #[test]

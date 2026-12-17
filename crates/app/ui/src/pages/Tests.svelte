@@ -7,6 +7,7 @@
   import Icon from '../components/Icon.svelte';
   import Segmented from '../components/Segmented.svelte';
   import Callout from '../components/Callout.svelte';
+  import Repair from '../components/Repair.svelte';
   import AdminButton from '../components/AdminButton.svelte';
   import PlanText from '../components/PlanText.svelte';
   import BlockMap from '../components/BlockMap.svelte';
@@ -55,7 +56,7 @@
       if (demo === 'verify') vAmount = '64M';
       setTimeout(() => (demo === 'speed' ? startBench() : startVerify()), 300);
     }
-    if (demo === 'surface' && drive.name === 'test0') testsApi.surfaceStart(drive.name).catch(() => {});
+    if ((demo === 'surface' || demo === 'repair') && drive.name === 'test0') testsApi.surfaceStart(drive.name).catch(() => {});
   });
 
   // Dry runs follow the choices (debounced: the folder is typed).
@@ -143,10 +144,10 @@
         </p>
         {#if s.bad_count}
           <Callout color={RED} icon="WARNING" title={tf('{} unreadable sector(s)', s.bad_count)} body={tf('LBA {}{}', s.bad_first.join(', '), s.bad_count > s.bad_first.length ? ', …' : '')} />
-          <p class="weak small">{t('Repairing bad sectors is not in this version of the app yet.')}</p>
         {/if}
       {/if}
     </div>
+    <Repair disk={drive.name} scan={s} />
   {/if}
 {:else if sub === 'speed'}
   <div class="card">

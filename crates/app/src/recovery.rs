@@ -22,7 +22,7 @@ use std::sync::atomic::Ordering::Relaxed;
 use std::sync::{Arc, Mutex};
 
 /// Waits for `done` in the background, then ends the job.
-fn end_when(job: crate::jobs::Handle, done: impl Fn() -> bool + Send + 'static) {
+pub fn end_when(job: crate::jobs::Handle, done: impl Fn() -> bool + Send + 'static) {
     std::thread::spawn(move || {
         while !done() {
             std::thread::sleep(std::time::Duration::from_millis(300));
@@ -122,7 +122,7 @@ pub fn img_sources() -> Vec<ImgSource> {
 }
 
 /// A folder on a mounted drive other than `exclude`, with the most free space.
-fn suggest_dir(disks: &[Disk], exclude: Option<&str>) -> Option<(PathBuf, u64)> {
+pub fn suggest_dir(disks: &[Disk], exclude: Option<&str>) -> Option<(PathBuf, u64)> {
     disks
         .iter()
         .filter(|d| Some(d.name.as_str()) != exclude)
