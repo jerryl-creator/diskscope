@@ -1,0 +1,78 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { app } from './lib/state.svelte';
+  import { t } from './lib/i18n';
+  import Sidebar from './components/Sidebar.svelte';
+  import DriveHeader from './components/DriveHeader.svelte';
+  import JobTray from './components/JobTray.svelte';
+  import DriveOverview from './pages/DriveOverview.svelte';
+  import AllDrives from './pages/AllDrives.svelte';
+  import NotYet from './pages/NotYet.svelte';
+
+  onMount(() => {
+    app.start();
+  });
+
+  const names: Record<string, string> = {
+    space: 'Space',
+    health: 'Health',
+    tests: 'Tests',
+    partitions: 'Partitions',
+    recover: 'Recover',
+    folders: 'Folders',
+    recovery: 'Recovery tools',
+  };
+</script>
+
+{#key app.langGen}
+  <div class="shell">
+    <Sidebar />
+    <div class="side">
+      <main class="scroll">
+        {#if app.place === 'drive' && app.drive}
+          <DriveHeader drive={app.drive} />
+          {#key app.drive.name + app.tab}
+            <div class="page">
+              {#if app.tab === 'overview'}
+                <DriveOverview drive={app.drive} index={app.sel} />
+              {:else}
+                <NotYet name={t(names[app.tab])} />
+              {/if}
+            </div>
+          {/key}
+        {:else if app.place === 'all' || app.place === 'drive'}
+          <AllDrives />
+        {:else}
+          <NotYet name={t(names[app.place])} />
+        {/if}
+      </main>
+      <JobTray />
+    </div>
+  </div>
+{/key}
+
+<style>
+  .shell {
+    display: flex;
+    height: 100%;
+  }
+  .side {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  main {
+    flex: 1;
+    padding: 24px 30px;
+  }
+  .page {
+    animation: fade 0.22s var(--ease);
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+</style>

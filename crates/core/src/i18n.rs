@@ -126,6 +126,11 @@ fn unescape(s: &'static str) -> &'static str {
     if s.contains("\\n") { Box::leak(s.replace("\\n", "\n").into_boxed_str()) } else { s }
 }
 
+/// Every `(English, translation)` pair of a language (none for English).
+pub fn pairs(lang: Lang) -> Vec<(&'static str, &'static str)> {
+    entries(lang.file())
+}
+
 /// `(English, translation)` pairs of a translation file, in order.
 pub fn entries(file: &'static str) -> Vec<(&'static str, &'static str)> {
     let mut out = Vec::new();
