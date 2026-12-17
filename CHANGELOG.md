@@ -6,6 +6,14 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- **Windows: files written just before a partition-table change could be
+  lost.** A volume whose drive letter was removed can still hold writes
+  in memory, and they were dropped when Windows re-read the new table.
+  Every volume on the disk, with or without a letter, is now flushed,
+  locked and dismounted first (if a program has files open on one,
+  nothing is written). Found by the new Windows CI test.
+
 ### Added
 - **Camera RAW files in Search by content**: Canon CR2 and CR3, Nikon NEF,
   Sony ARW, Adobe DNG, Olympus ORF, Panasonic RW2, Fujifilm RAF, Pentax
