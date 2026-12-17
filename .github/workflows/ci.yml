@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # ci/… branches: try CI changes before they reach main.
+    branches: [main, "ci/**"]
   pull_request:
   # Weekly, so a newly published advisory is caught even without commits.
   schedule:
