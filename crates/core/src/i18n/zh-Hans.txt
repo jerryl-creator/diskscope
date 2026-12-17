@@ -4043,3 +4043,33 @@
 
 = Apply or discard the partition changes first.
 > 请先应用或放弃分区更改。
+
+= {} drive(s)
+> {} 个驱动器
+
+= {} drive(s) failing
+> {} 个驱动器正在损坏
+
+= {} drive(s) need attention
+> {} 个驱动器需要注意
+
+= {} drives OK
+> {} 个驱动器正常
+
+= {} free
+> 可用 {}
+
+= health needs admin
+> 健康状况需要管理员权限
+
+= Needs admin
+> 需要管理员权限
+
+= removable
+> 可移动
+
+= This page is not in the new interface yet. It works in DiskSight (disksight-gui) meanwhile.
+> 新界面中还没有此页面。在此期间，可在 DiskSight (disksight-gui) 中使用。
+
+= That drive is no longer connected.
+> 该驱动器已断开连接。

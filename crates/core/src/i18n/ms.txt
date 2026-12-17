@@ -4043,3 +4043,33 @@
 
 = Apply or discard the partition changes first.
 > Gunakan atau buang perubahan petak dahulu.
+
+= {} drive(s)
+> {} pemacu
+
+= {} drive(s) failing
+> {} pemacu semakin rosak
+
+= {} drive(s) need attention
+> {} pemacu perlu perhatian
+
+= {} drives OK
+> {} pemacu OK
+
+= {} free
+> {} kosong
+
+= health needs admin
+> kesihatan perlukan pentadbir
+
+= Needs admin
+> Perlukan pentadbir
+
+= removable
+> boleh tanggal
+
+= This page is not in the new interface yet. It works in DiskSight (disksight-gui) meanwhile.
+> Halaman ini belum ada dalam antara muka baharu. Sementara itu, ia berfungsi dalam DiskSight (disksight-gui).
+
+= That drive is no longer connected.
+> Pemacu itu tidak lagi disambungkan.

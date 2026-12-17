@@ -18,3 +18,9 @@ disksight-core = { path = "../core" }
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+[features]
+# Serve the built interface (ui/dist). Without it (`--no-default-features`)
+# the window loads the Vite dev server instead: `npm run dev` in ui/.
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

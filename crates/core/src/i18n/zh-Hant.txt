@@ -4043,3 +4043,33 @@
 
 = Apply or discard the partition changes first.
 > 請先套用或捨棄分割區變更。
+
+= {} drive(s)
+> {} 個磁碟
+
+= {} drive(s) failing
+> {} 個磁碟正在損壞
+
+= {} drive(s) need attention
+> {} 個磁碟需要注意
+
+= {} drives OK
+> {} 個磁碟正常
+
+= {} free
+> 可用 {}
+
+= health needs admin
+> 健康狀態需要系統管理員權限
+
+= Needs admin
+> 需要系統管理員權限
+
+= removable
+> 可移除
+
+= This page is not in the new interface yet. It works in DiskSight (disksight-gui) meanwhile.
+> 新介面中還沒有此頁面。在此期間，可在 DiskSight (disksight-gui) 中使用。
+
+= That drive is no longer connected.
+> 該磁碟已中斷連線。

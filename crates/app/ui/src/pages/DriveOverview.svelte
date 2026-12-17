@@ -12,7 +12,7 @@
   const hh = $derived(typeof h === 'object' ? h : null);
   const tiles = $derived([
     ['CHART_PIE_SLICE', t('Free space'), u.cap > 0 ? tf('{} of {}', human(u.cap - u.used), human(u.cap)) : t('Not mounted')],
-    ['HEARTBEAT', t('Health'), hh ? hh.status_text : h ? t('Health needs admin') : t('Reading health…')],
+    ['HEARTBEAT', t('Health'), hh ? hh.status_text : h ? t('Needs admin') : t('Reading health…')],
     ['THERMOMETER', t('Temperature'), hh?.temperature_c != null ? `${hh.temperature_c} °C` : '—'],
     ['CLOCK', t('Powered on'), hh?.power_on_hours != null ? tf('{} hours', thousands(hh.power_on_hours)) : '—'],
   ]);
