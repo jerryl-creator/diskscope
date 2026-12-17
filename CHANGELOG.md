@@ -1,10 +1,12 @@
 # Changelog
 
-All notable changes to diskscope. The format follows
+All notable changes to DiskSight (called diskscope before 0.8.0). The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.8.0] - 2026-12-17
 
 ### Changed
 - **diskscope is now DiskSight.** The programs are `disksight` and
@@ -26,8 +28,8 @@ follow [Semantic Versioning](https://semver.org/).
   went from 57 to 24 ms).
 - The treemap draws about 20% faster, and admin / sudo checks are no
   longer repeated every frame.
-- `DISKSCOPE_PERF=1` prints a startup timeline and frame times
-  (`DISKSCOPE_PERF=300` draws 300 frames, prints stats and quits).
+- `DISKSIGHT_PERF=1` prints a startup timeline and frame times
+  (`DISKSIGHT_PERF=300` draws 300 frames, prints stats and quits).
 
 ### Fixed
 - Browser-cache clean-up suggestions were never found with the app in
@@ -320,7 +322,8 @@ First release (withdrawn; use 0.1.1).
 - TUI: the same tabs, keyboard-driven, with five colour themes.
 - Fuzz tests for every parser that reads from a disk.
 
-[Unreleased]: https://github.com/jerryl-creator/disksight/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/jerryl-creator/disksight/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/jerryl-creator/disksight/releases/tag/v0.8.0
 [0.7.0]: https://github.com/jerryl-creator/disksight/releases/tag/v0.7.0
 [0.6.0]: https://github.com/jerryl-creator/disksight/releases/tag/v0.6.0
 [0.5.0]: https://github.com/jerryl-creator/disksight/releases/tag/v0.5.0

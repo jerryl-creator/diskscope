@@ -1031,7 +1031,7 @@ dependencies = [
 
 [[package]]
 name = "disksight"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "disksight-core",
@@ -1041,7 +1041,7 @@ dependencies = [
 
 [[package]]
 name = "disksight-core"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "gptman",
  "libc",
@@ -1053,7 +1053,7 @@ dependencies = [
 
 [[package]]
 name = "disksight-gui"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "disksight-core",
  "eframe",
