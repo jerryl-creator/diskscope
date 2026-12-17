@@ -325,8 +325,9 @@ mod tests {
     use super::*;
     use crate::partition::{Editor, Op};
 
+    /// A file in a folder of its own, which the test removes at the end.
     fn scratch(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("disksight-fsgrow-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("disksight-fsgrow-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         d.join(name)
     }
@@ -359,7 +360,7 @@ mod tests {
         assert!(!notes.is_empty());
         // The size changed under it: refused without running anything.
         assert!(grow_device(&step, &img, &mut |_| {}).unwrap_err().contains("no longer holds"));
-        let _ = std::fs::remove_file(&img);
+        let _ = std::fs::remove_dir_all(img.parent().unwrap());
     }
 
     #[test]
@@ -418,6 +419,7 @@ mod tests {
         // No loop device left behind.
         let (_, left) = exec("losetup", &["-j", &p]).unwrap();
         let _ = std::fs::remove_dir_all(img.parent().unwrap());
+        let _ = std::fs::remove_dir_all(n.parent().unwrap());
         assert!(lines.iter().all(|l| l.starts_with('✓')), "{lines:?}");
         for (st, size) in plan.grow.iter().zip(sizes) {
             assert!(size > st.fs_bytes && st.bytes - size < 1 << 20, "#{}: {} of {}", st.number, size, st.bytes);
@@ -454,6 +456,6 @@ mod tests {
         assert_eq!(s[0].fs_bytes, 16 << 20);
         let text = s[0].describe();
         assert!(text.contains("ext4"), "{text}");
-        let _ = std::fs::remove_file(&img);
+        let _ = std::fs::remove_dir_all(img.parent().unwrap());
     }
 }
