@@ -117,6 +117,22 @@ button.plain:hover {
   }
 }
 
+select,
+input[type='text'],
+input:not([type]) {
+  font: inherit;
+  color: var(--text);
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 10px;
+}
+
+input:disabled,
+select:disabled {
+  opacity: 0.6;
+}
+
 select {
   appearance: none;
   -webkit-appearance: none;

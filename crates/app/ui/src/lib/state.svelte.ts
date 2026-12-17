@@ -37,7 +37,13 @@ class AppState {
     for (const d of this.drives) this.loadHealth(d.name);
     space.demoMode = this.info.demo;
     const start = this.info.start_tab;
-    if (this.info.start_path) {
+    // Debug screenshots of the Tests page: the simulated drive, or a folder.
+    const testDemo = ['surface', 'speed', 'verify'].includes(this.info.demo ?? '');
+    if (testDemo) {
+      this.tab = 'tests';
+      const i = this.drives.findIndex((d) => d.name === 'test0');
+      if (i >= 0) this.sel = i;
+    } else if (this.info.start_path) {
       this.place = 'folders';
       space.scan(this.info.start_path);
     } else if (start && (TABS as string[]).includes(start)) {

@@ -10,6 +10,7 @@
   import NotYet from './pages/NotYet.svelte';
   import Space from './pages/Space.svelte';
   import Health from './pages/Health.svelte';
+  import Tests from './pages/Tests.svelte';
   import Menu from './components/Menu.svelte';
 
   onMount(() => {
@@ -42,6 +43,8 @@
                 <Space drive={app.drive} />
               {:else if app.tab === 'health'}
                 <Health drive={app.drive} />
+              {:else if app.tab === 'tests'}
+                <Tests drive={app.drive} />
               {:else}
                 <NotYet name={t(names[app.tab])} />
               {/if}

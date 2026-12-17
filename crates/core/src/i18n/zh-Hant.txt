@@ -4073,3 +4073,95 @@
 
 = That drive is no longer connected.
 > 該磁碟已中斷連線。
+
+# Tauri app
+
+= A speed test is already running.
+> 速度測試已在執行。
+
+= A surface scan is already running.
+> 表面掃描已在執行。
+
+= A surface scan of {} is running. One scan at a time.
+> 正在對 {} 進行表面掃描。一次只能執行一個掃描。
+
+= Could not start
+> 無法開始
+
+= Files
+> 檔案
+
+= Fill & verify is already running.
+> 填充與校驗已在執行。
+
+= Items go to the trash, so they can be restored from there.
+> 項目會移到資源回收筒，可以從那裡還原。
+
+= List
+> 清單
+
+= Move to trash…
+> 移到資源回收筒…
+
+= Move {} to trash ({})
+> 將 {} 移到資源回收筒（{}）
+
+= Move {} to trash…
+> 將 {} 移到資源回收筒…
+
+= No worrying trends: error counters are flat.
+> 沒有令人擔心的趨勢：錯誤計數沒有增加。
+
+= Part of a file name
+> 檔名的一部分
+
+= Pick a folder and press Scan to see what fills it.
+> 選擇一個資料夾並按「掃描」，查看是什麼佔滿了它。
+
+= Reading a whole disk needs administrator rights.
+> 讀取整個磁碟需要系統管理員權限。
+
+= Repairing bad sectors is not in this version of the app yet.
+> 此版本的應用程式暫不支援修復壞軌。
+
+= Restart as administrator
+> 以系統管理員身分重新啟動
+
+= Review {} items ({})
+> 檢視 {} 個項目（{}）
+
+= Show in file manager
+> 在檔案總管中顯示
+
+= Speed test · {}
+> 速度測試 · {}
+
+= Start scan
+> 開始掃描
+
+= Surface scan · {}
+> 表面掃描 · {}
+
+= The folder changed since this was planned. Review it again.
+> 規劃之後資料夾已變更。請重新檢視。
+
+= Treemap
+> 矩形樹狀圖
+
+= Waiting for the password…
+> 正在等待輸入密碼…
+
+= largest {} shown
+> 顯示最大的 {} 項
+
+= some folders unreadable
+> 部分資料夾無法讀取
+
+= {} file(s)
+> {} 個檔案
+
+= {} files · {}
+> {} 個檔案 · {}
+
+= {} more
+> 還有 {} 項

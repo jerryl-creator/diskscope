@@ -236,3 +236,72 @@ export const healthApi = {
   restartAsAdmin: (tab: string) => invoke<void>('restart_as_admin', { tab }),
   elevateAvailable: () => invoke<boolean>('elevate_available'),
 };
+
+// ---- Tests
+
+export interface Vol {
+  label: string;
+  path: string;
+  disk: string;
+}
+
+export interface PlanView {
+  ok: boolean;
+  text: string;
+}
+
+export interface SurfaceView {
+  disk: string;
+  finished: boolean;
+  state: 'running' | 'stopped' | 'clean' | 'errors';
+  state_text: string;
+  line: string;
+  fraction: number;
+  error: string | null;
+  cells: number[];
+  square: string;
+  legend: [string, number][];
+  bad_count: number;
+  bad_first: number[];
+}
+
+export interface BenchView {
+  finished: boolean;
+  phase: string;
+  fraction: number;
+  error: string | null;
+  cached: boolean;
+  rows: { name: string; write: boolean; speed: number; speed_text: string; extra: string }[];
+  curve: number[];
+  curve_top: string;
+  drop_note: string | null;
+}
+
+export interface VerifyView {
+  finished: boolean;
+  phase: string;
+  line: string;
+  fraction: number;
+  error: string | null;
+  cells: number[];
+  square: string;
+  legend: [number, string][];
+  verdict: string | null;
+  level: Status | '';
+  kept: string | null;
+}
+
+export const testsApi = {
+  volumes: () => invoke<Vol[]>('test_volumes'),
+  surfaceStart: (name: string) => invoke<void>('surface_start', { name }),
+  surfaceStop: () => invoke<void>('surface_stop'),
+  surfaceStatus: (squares: number) => invoke<SurfaceView | null>('surface_status', { squares }),
+  benchPlan: (dir: string, size: number) => invoke<PlanView>('bench_plan', { dir, size }),
+  benchStart: (dir: string, size: number) => invoke<void>('bench_start', { dir, size }),
+  benchStop: () => invoke<void>('bench_stop'),
+  benchStatus: () => invoke<BenchView | null>('bench_status'),
+  verifyPlan: (dir: string, amount: string, disk: string | null) => invoke<PlanView>('verify_plan', { dir, amount, disk }),
+  verifyStart: (dir: string, amount: string, disk: string | null, keep: boolean) => invoke<void>('verify_start', { dir, amount, disk, keep }),
+  verifyStop: () => invoke<void>('verify_stop'),
+  verifyStatus: (squares: number) => invoke<VerifyView | null>('verify_status', { squares }),
+};

@@ -4073,3 +4073,95 @@
 
 = That drive is no longer connected.
 > Pemacu itu tidak lagi disambungkan.
+
+# Tauri app
+
+= A speed test is already running.
+> Ujian kelajuan sedang berjalan.
+
+= A surface scan is already running.
+> Imbasan permukaan sedang berjalan.
+
+= A surface scan of {} is running. One scan at a time.
+> Imbasan permukaan {} sedang berjalan. Satu imbasan pada satu masa.
+
+= Could not start
+> Tidak dapat dimulakan
+
+= Files
+> Fail
+
+= Fill & verify is already running.
+> Isi & sahkan sedang berjalan.
+
+= Items go to the trash, so they can be restored from there.
+> Item dipindahkan ke tong sampah, jadi boleh dipulihkan dari sana.
+
+= List
+> Senarai
+
+= Move to trash…
+> Pindah ke tong sampah…
+
+= Move {} to trash ({})
+> Pindah {} ke tong sampah ({})
+
+= Move {} to trash…
+> Pindah {} ke tong sampah…
+
+= No worrying trends: error counters are flat.
+> Tiada trend membimbangkan: kiraan ralat tidak berubah.
+
+= Part of a file name
+> Sebahagian nama fail
+
+= Pick a folder and press Scan to see what fills it.
+> Pilih folder dan tekan Imbas untuk melihat apa yang memenuhinya.
+
+= Reading a whole disk needs administrator rights.
+> Membaca seluruh cakera memerlukan hak pentadbir.
+
+= Repairing bad sectors is not in this version of the app yet.
+> Pembaikan sektor rosak belum ada dalam versi aplikasi ini.
+
+= Restart as administrator
+> Mula semula sebagai pentadbir
+
+= Review {} items ({})
+> Semak {} item ({})
+
+= Show in file manager
+> Tunjuk dalam pengurus fail
+
+= Speed test · {}
+> Ujian kelajuan · {}
+
+= Start scan
+> Mula imbasan
+
+= Surface scan · {}
+> Imbasan permukaan · {}
+
+= The folder changed since this was planned. Review it again.
+> Folder telah berubah sejak ini dirancang. Semak semula.
+
+= Treemap
+> Peta pokok
+
+= Waiting for the password…
+> Menunggu kata laluan…
+
+= largest {} shown
+> {} terbesar ditunjukkan
+
+= some folders unreadable
+> sesetengah folder tidak boleh dibaca
+
+= {} file(s)
+> {} fail
+
+= {} files · {}
+> {} fail · {}
+
+= {} more
+> {} lagi

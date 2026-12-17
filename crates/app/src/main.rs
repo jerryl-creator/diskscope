@@ -10,6 +10,7 @@ mod dto;
 mod health;
 mod jobs;
 mod settings;
+mod tests;
 mod space;
 
 use disksight_core::{drives, history, i18n, tf};
@@ -25,6 +26,7 @@ struct App {
     space: space::Space,
     /// Health per drive name, read once unless asked again.
     health: Mutex<HashMap<String, Result<Health, String>>>,
+    tests: tests::Tests,
 }
 
 /// Facts the interface needs once at start.
@@ -246,6 +248,79 @@ fn elevate_available() -> bool {
     disksight_core::elevate::available()
 }
 
+fn health_of(app: &App, disk: Option<&str>) -> Option<disksight_core::smart::Status> {
+    use disksight_core::smart::Status;
+    let h = app.health.lock().unwrap();
+    match disk.and_then(|d| h.get(d))?.as_ref().ok()?.status {
+        "good" => Some(Status::Good),
+        "warning" => Some(Status::Warning),
+        _ => Some(Status::Failing),
+    }
+}
+
+#[tauri::command]
+fn test_volumes() -> Vec<tests::Vol> {
+    tests::volumes(&drives::list().unwrap_or_default())
+}
+
+#[tauri::command]
+fn surface_start(app: State<'_, App>, name: String) -> Result<(), String> {
+    let d = health::disk(&name)?;
+    app.tests.surface_start(&app.jobs, &d)
+}
+
+#[tauri::command]
+fn surface_stop(app: State<'_, App>) {
+    app.tests.surface_stop()
+}
+
+#[tauri::command]
+fn surface_status(app: State<'_, App>, squares: usize) -> Option<tests::SurfaceView> {
+    app.tests.surface_status(squares)
+}
+
+#[tauri::command]
+fn bench_plan(dir: String, size: usize) -> tests::PlanView {
+    tests::Tests::bench_plan(&dir, size)
+}
+
+#[tauri::command]
+fn bench_start(app: State<'_, App>, dir: String, size: usize) -> Result<(), String> {
+    app.tests.bench_start(&app.jobs, &dir, size)
+}
+
+#[tauri::command]
+fn bench_stop(app: State<'_, App>) {
+    app.tests.bench_stop()
+}
+
+#[tauri::command]
+fn bench_status(app: State<'_, App>) -> Option<tests::BenchView> {
+    app.tests.bench_status()
+}
+
+#[tauri::command]
+async fn verify_plan(app: State<'_, App>, dir: String, amount: String, disk: Option<String>) -> Result<tests::PlanView, String> {
+    let h = health_of(&app, disk.as_deref());
+    tauri::async_runtime::spawn_blocking(move || tests::Tests::verify_plan(&dir, &amount, disk.as_deref(), h)).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn verify_start(app: State<'_, App>, dir: String, amount: String, disk: Option<String>, keep: bool) -> Result<(), String> {
+    let h = health_of(&app, disk.as_deref());
+    app.tests.verify_start(&app.jobs, &dir, &amount, disk.as_deref(), h, keep)
+}
+
+#[tauri::command]
+fn verify_stop(app: State<'_, App>) {
+    app.tests.verify_stop()
+}
+
+#[tauri::command]
+fn verify_status(app: State<'_, App>, squares: usize) -> Option<tests::VerifyView> {
+    app.tests.verify_status(squares)
+}
+
 /// Home folder, for the Folders page's first scan.
 #[tauri::command]
 fn home() -> String {
@@ -263,7 +338,9 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             info, translations, set_setting, drives, health, jobs, scan_start, scan_cancel, scan_status, folder, cleanup, find_files,
-            trash_plan, trash_apply, reveal, home, history, set_auto_check, identity, storage_map, restart_as_admin, elevate_available
+            trash_plan, trash_apply, reveal, home, history, set_auto_check, identity, storage_map, restart_as_admin, elevate_available,
+            test_volumes, surface_start, surface_stop, surface_status, bench_plan, bench_start, bench_stop, bench_status,
+            verify_plan, verify_start, verify_stop, verify_status
         ])
         .run(tauri::generate_context!())
         .expect("error while running DiskSight");

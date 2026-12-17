@@ -4073,3 +4073,95 @@
 
 = That drive is no longer connected.
 > 该驱动器已断开连接。
+
+# Tauri app
+
+= A speed test is already running.
+> 速度测试已在运行。
+
+= A surface scan is already running.
+> 表面扫描已在运行。
+
+= A surface scan of {} is running. One scan at a time.
+> 正在对 {} 进行表面扫描。一次只能运行一个扫描。
+
+= Could not start
+> 无法开始
+
+= Files
+> 文件
+
+= Fill & verify is already running.
+> 填充与校验已在运行。
+
+= Items go to the trash, so they can be restored from there.
+> 项目会移到回收站，可以从那里恢复。
+
+= List
+> 列表
+
+= Move to trash…
+> 移到回收站…
+
+= Move {} to trash ({})
+> 将 {} 移到回收站（{}）
+
+= Move {} to trash…
+> 将 {} 移到回收站…
+
+= No worrying trends: error counters are flat.
+> 没有令人担心的趋势：错误计数没有增加。
+
+= Part of a file name
+> 文件名的一部分
+
+= Pick a folder and press Scan to see what fills it.
+> 选择一个文件夹并按“扫描”，查看是什么占满了它。
+
+= Reading a whole disk needs administrator rights.
+> 读取整个磁盘需要管理员权限。
+
+= Repairing bad sectors is not in this version of the app yet.
+> 此版本的应用暂不支持修复坏扇区。
+
+= Restart as administrator
+> 以管理员身份重新启动
+
+= Review {} items ({})
+> 查看 {} 个项目（{}）
+
+= Show in file manager
+> 在文件管理器中显示
+
+= Speed test · {}
+> 速度测试 · {}
+
+= Start scan
+> 开始扫描
+
+= Surface scan · {}
+> 表面扫描 · {}
+
+= The folder changed since this was planned. Review it again.
+> 规划之后文件夹已发生变化。请重新查看。
+
+= Treemap
+> 矩形树图
+
+= Waiting for the password…
+> 正在等待输入密码…
+
+= largest {} shown
+> 显示最大的 {} 项
+
+= some folders unreadable
+> 部分文件夹无法读取
+
+= {} file(s)
+> {} 个文件
+
+= {} files · {}
+> {} 个文件 · {}
+
+= {} more
+> 还有 {} 项

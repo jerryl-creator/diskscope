@@ -85,7 +85,7 @@
       <Icon name={levelIcon(h.status)} size={38} color={statusColor(h.status)} />
       <div>
         <h2 style:color={statusColor(h.status)}>{h.status_text}</h2>
-        <p>{h.notes.length ? h.notes.join(' ') : t('No problems reported.')}{life != null ? ` ${tf('{}% life left.', life)}` : ''}</p>
+        <p>{h.notes.length ? h.notes.join(' ') : t('No problems reported.')}{life != null ? tf(' {l}% life left.', life) : ''}</p>
       </div>
       {#if life != null}
         <div class="life"><div style:width="{life}%" style:background={statusColor(h.status)}></div></div>
@@ -103,8 +103,8 @@
       {#if hist?.alerts.length}
         {@const a = hist.alerts[0]}
         <p class="trend" style:color={statusColor(a.level)}>
-          <Icon name={levelIcon(a.level)} /> {tf('Trend: {}', a.text)}
-          <button class="plain link" onclick={() => (sub = 'history')}>{hist.alerts.length > 1 ? tf('History (+{} more)', hist.alerts.length - 1) : t('History')}</button>
+          <Icon name={levelIcon(a.level)} /> <span>{tf('{icon}  Trend: {}', '', a.text).trim()}</span>
+          <button class="plain link" onclick={() => (sub = 'history')}>{hist.alerts.length > 1 ? tf('History (+{more} more)', hist.alerts.length - 1) : t('History')}</button>
         </p>
       {/if}
       <dl>
@@ -205,7 +205,7 @@
   <div class="card">
     <div class="row">
       <span class="pill" style:--c="var(--accent)">{tf('{} table', m.style)}</span>
-      {#if m.disk_id}<span class="weak small">{tf('disk ID {}', m.disk_id)}</span>{/if}
+      {#if m.disk_id}<span class="weak small">{tf('disk ID {id}', m.disk_id)}</span>{/if}
       {#if m.unallocated >= 16 << 20}<span class="pill">{tf('{} unallocated', human(m.unallocated))}</span>{/if}
     </div>
     <div class="mapbar">
