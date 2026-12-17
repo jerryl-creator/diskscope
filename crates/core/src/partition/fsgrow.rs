@@ -516,6 +516,8 @@ $p = New-Partition -DiskNumber $d.Number -Size 64MB -AssignDriveLetter
 Format-Volume -Partition $p -FileSystem NTFS -NewFileSystemLabel DSGROW -Confirm:$false | Out-Null
 $p = Get-Partition -DiskNumber $d.Number -PartitionNumber $p.PartitionNumber
 Set-Content -Path "$($p.DriveLetter):\keep.txt" -Value 'kept by DiskSight'
+Write-VolumeCache -DriveLetter $p.DriveLetter
+Get-ChildItem "$($p.DriveLetter):\" | ForEach-Object {{ "before: $($_.Name)" }}
 Remove-PartitionAccessPath -DiskNumber $d.Number -PartitionNumber $p.PartitionNumber -AccessPath "$($p.DriveLetter):\"
 "$($d.Number) $($p.Offset) $($p.Size)"
 "#));
@@ -545,6 +547,7 @@ $ErrorActionPreference = 'Stop'
 $p = Get-Partition -DiskNumber {n} | Where-Object Offset -eq {offset}
 if (-not $p.DriveLetter -or $p.DriveLetter -eq [char]0) {{ Add-PartitionAccessPath -DiskNumber {n} -PartitionNumber $p.PartitionNumber -AssignDriveLetter; $p = Get-Partition -DiskNumber {n} | Where-Object Offset -eq {offset} }}
 $v = Get-Volume -Partition $p
+Get-ChildItem -Force "$($p.DriveLetter):\" | ForEach-Object {{ "after: $($_.Name)" }}
 "$($v.Size) $($p.Size)"
 Get-Content "$($p.DriveLetter):\keep.txt"
 "#));
