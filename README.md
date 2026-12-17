@@ -200,7 +200,8 @@ Screenshots are made from a demo folder and disk image by
   background (✓ / ⚠), shows photos as a **thumbnail grid**, filters by
   kind and sorts by condition, size, date or name. **Search by content** finds photos, videos and
   documents (JPEG, PNG, GIF, BMP, MP4/MOV/HEIC, AVI, WAV, WebP, MKV, PDF,
-  ZIP/DOCX/XLSX/PPTX) by their data when the filesystem is gone: a
+  ZIP/DOCX/XLSX/PPTX, TIFF and camera RAW: CR2, CR3, NEF, ARW, DNG, ORF,
+  RW2, RAF, PEF, SRW) by their data when the filesystem is gone: a
   formatted card, a "RAW" drive, a whole disk or image. Copies the chosen
   files to a folder on another drive, keeping folders and dates. Works on
   disks and on images made with Image disk
@@ -388,7 +389,7 @@ crates/gui    main.rs, parts.rs (partitions view), recovery.rs, info.rs, checks.
 
 ## Roadmap
 
-- Carving camera RAW files (CR2, NEF, ARW) and fragmented files.
+- Carving fragmented files.
 - Filesystem-aware grow (resize2fs / NTFS extend) after growing a partition.
 
 ## Contributing

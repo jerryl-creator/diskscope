@@ -105,10 +105,12 @@ impl Thumbs {
                         break;
                     }
                     let it = &l.items[i];
-                    let r = if !preview::is_image(&it.name) || it.size == 0 || it.size > READ_MAX {
+                    // RAW files are shown by the preview near their start.
+                    let max = if preview::is_raw(&it.name) { preview::RAW_READ } else { READ_MAX };
+                    let r = if !preview::shows_picture(&it.name) || it.size == 0 || (it.size > READ_MAX && !preview::is_raw(&it.name)) {
                         Err(None)
                     } else {
-                        match recover::read_item(v, &l, i, READ_MAX) {
+                        match recover::read_item(v, &l, i, max) {
                             Ok((bytes, _)) => decode(&it.name, &bytes),
                             Err(_) => Err(None),
                         }
@@ -128,7 +130,8 @@ fn decode(name: &str, bytes: &[u8]) -> Result<Pixels, Option<Verdict>> {
     if !matches!(v, Verdict::Matches(_)) {
         return Err(Some(v));
     }
-    let img = image::load_from_memory(bytes).map_err(|_| Some(v))?;
+    let pic = preview::picture(name, bytes).ok_or(Some(v))?;
+    let img = image::load_from_memory(pic).map_err(|_| Some(v))?;
     let t = img.thumbnail(SIDE, SIDE).to_rgba8();
     Ok((t.width() as usize, t.height() as usize, t.into_raw()))
 }

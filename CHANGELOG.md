@@ -6,6 +6,17 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Camera RAW files in Search by content**: Canon CR2 and CR3, Nikon NEF,
+  Sony ARW, Adobe DNG, Olympus ORF, Panasonic RW2, Fujifilm RAF, Pentax
+  PEF, Samsung SRW, and plain TIFF. These files have no end marker: their
+  length comes from following every directory and data block inside
+  them, so a file comes back whole and the preview JPEG inside it is not
+  listed as a file of its own. Like photos, they are named by the time
+  they were taken.
+- RAW files show a thumbnail in the photo grid and preview, from the JPEG
+  preview the camera stores inside them.
+
 ## [0.8.0] - 2026-12-17
 
 ### Changed

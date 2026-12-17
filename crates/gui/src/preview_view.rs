@@ -139,8 +139,9 @@ impl PreviewUi {
 
 fn load(src: &Source, listing: &Listing, i: usize) -> std::io::Result<Loaded> {
     let it = &listing.items[i];
-    let image = preview::is_image(&it.name) && it.size <= IMAGE_MAX;
-    let max = if image { IMAGE_MAX } else { 64 << 10 };
+    let raw = preview::is_raw(&it.name);
+    let image = raw || (preview::is_image(&it.name) && it.size <= IMAGE_MAX);
+    let max = if raw { preview::RAW_READ } else if image { IMAGE_MAX } else { 64 << 10 };
     let (bytes, damaged) = recover::with_volume(src, |v| {
         let idx = listing.items.iter().position(|x| x.record == it.record && x.name == it.name).unwrap_or(i);
         recover::read_item(v, listing, idx, max)
@@ -149,7 +150,8 @@ fn load(src: &Source, listing: &Listing, i: usize) -> std::io::Result<Loaded> {
     let mut out = Loaded { verdict, body: String::new(), image: None, read: bytes.len(), damaged };
     if image
         && matches!(verdict, Verdict::Matches(_))
-        && let Ok(img) = image::load_from_memory(&bytes)
+        && let Some(pic) = preview::picture(&it.name, &bytes)
+        && let Ok(img) = image::load_from_memory(pic)
     {
         let t = img.thumbnail(720, 480).to_rgba8();
         out.image = Some((t.width() as usize, t.height() as usize, t.into_raw()));

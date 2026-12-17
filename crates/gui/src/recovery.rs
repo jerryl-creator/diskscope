@@ -1664,7 +1664,7 @@ fn tile(ui: &mut egui::Ui, id: usize, it: &recover::Item, thumb: Option<&crate::
             let ext = it.name.rsplit_once('.').map(|(_, e)| e.to_uppercase()).unwrap_or_default();
             let (icon, c, text) = if bad {
                 (icons::WARNING, RED, t!("Erased or overwritten").to_string())
-            } else if disksight_core::preview::is_image(&it.name) {
+            } else if disksight_core::preview::shows_picture(&it.name) {
                 (icons::IMAGE, p.weak, t!("No preview").to_string())
             } else {
                 (icons::FILE, p.weak, ext)

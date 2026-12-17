@@ -60,7 +60,7 @@ impl Category {
             "mp4" | "mkv" | "mov" | "avi" | "wmv" | "webm" | "m4v" | "flv" | "mpg" | "mpeg" | "ts" | "m2ts"
             | "3gp" | "vob" | "bik" | "bk2" | "usm" => Category::Video,
             "jpg" | "jpeg" | "png" | "gif" | "bmp" | "webp" | "tif" | "tiff" | "heic" | "heif" | "raw" | "cr2"
-            | "nef" | "arw" | "dng" | "psd" | "svg" | "ico" | "avif" | "xcf" => Category::Images,
+            | "cr3" | "nef" | "nrw" | "arw" | "srf" | "sr2" | "dng" | "pef" | "srw" | "dcr" | "orf" | "rw2" | "raf" | "psd" | "svg" | "ico" | "avif" | "xcf" => Category::Images,
             "mp3" | "flac" | "wav" | "aac" | "ogg" | "opus" | "m4a" | "wma" | "aiff" | "alac" | "mid" => {
                 Category::Audio
             }

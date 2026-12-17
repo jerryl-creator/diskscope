@@ -136,6 +136,8 @@ const KINDS: &[Kind] = &[
     Kind { folder: "Videos and photos (MP4, MOV, HEIC)", test: |b| &b[4..8] == b"ftyp" && u32::from_be_bytes([b[0], b[1], b[2], b[3]]) >= 16 && b[8..12].iter().all(|c| c.is_ascii_graphic() || *c == b' '), measure: isobmff, walked: true },
     Kind { folder: "Media (AVI, WAV, WebP)", test: |b| &b[..4] == b"RIFF" && matches!(&b[8..12], b"AVI " | b"WAVE" | b"WEBP"), measure: riff, walked: false },
     Kind { folder: "Videos (MKV, WebM)", test: |b| b.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]), measure: ebml, walked: true },
+    Kind { folder: "Camera RAW and TIFF (CR2, NEF, ARW, DNG…)", test: |b| tiff_head(b).is_some(), measure: tiff, walked: true },
+    Kind { folder: "Camera RAW and TIFF (CR2, NEF, ARW, DNG…)", test: |b| b.starts_with(b"FUJIFILMCCD-RAW "), measure: raf, walked: true },
     Kind { folder: "Documents (PDF)", test: |b| b.starts_with(b"%PDF-1.") || b.starts_with(b"%PDF-2."), measure: pdf, walked: true },
     Kind { folder: "Documents and archives (ZIP, Office)", test: |b| b.starts_with(b"PK\x03\x04") && b[4] < 64, measure: zip, walked: true },
 ];
@@ -238,6 +240,7 @@ fn isobmff(c: &mut Cursor<'_, dyn Volume + '_>, s: u64) -> Option<(u64, &'static
     let brand = c.bytes::<4>(s + 8)?;
     let ext = match &brand {
         b"qt  " => "mov",
+        b"crx " => "cr3",
         b"heic" | b"heix" | b"mif1" | b"msf1" | b"hevc" => "heic",
         b"avif" => "avif",
         b"M4A " | b"M4B " => "m4a",
@@ -261,6 +264,182 @@ fn isobmff(c: &mut Cursor<'_, dyn Volume + '_>, s: u64) -> Option<(u64, &'static
         boxes += 1;
     }
     (boxes >= 2).then_some((p - s, ext))
+}
+
+/// TIFF-style header: (little-endian, first IFD offset). Plain TIFF ("II*\0",
+/// "MM\0*") and the RAW variants with their own magic number: Olympus ORF
+/// ("IIRO", "IIRS", "MMOR") and Panasonic RW2 ("IIU\0").
+fn tiff_head(b: &[u8]) -> Option<(bool, u32)> {
+    let le = match b.get(..4)? {
+        b"II*\0" | b"IIRO" | b"IIRS" | b"IIU\0" => true,
+        b"MM\0*" | b"MMOR" => false,
+        _ => return None,
+    };
+    let a = [b[4], b[5], b[6], b[7]];
+    let ifd = if le { u32::from_le_bytes(a) } else { u32::from_be_bytes(a) };
+    // The first directory follows the header closely in every camera file.
+    (8..=(1 << 20)).contains(&ifd).then_some((le, ifd))
+}
+
+/// Size of one value of a TIFF field type (0 for unknown types).
+fn tiff_type_size(ty: u16) -> u64 {
+    match ty {
+        1 | 2 | 6 | 7 => 1,
+        3 | 8 => 2,
+        4 | 9 | 11 | 13 => 4,
+        5 | 10 | 12 => 8,
+        16..=18 => 8, // BigTIFF types, seen in some maker notes
+        _ => 0,
+    }
+}
+
+/// Camera RAW files built on TIFF (CR2, NEF, ARW, DNG, PEF, ORF, RW2, SRW…)
+/// and plain TIFF. They have no end marker: the length is where the last
+/// piece of data ends, found by walking every directory (the IFD chain,
+/// SubIFDs, Exif) and every block they point to: image strips and tiles,
+/// embedded previews, and values too large for their entry.
+fn tiff(c: &mut Cursor<'_, dyn Volume + '_>, s: u64) -> Option<(u64, &'static str)> {
+    let head = c.bytes::<16>(s)?;
+    let (le, first) = tiff_head(&head)?;
+    let u16_ = |c: &mut Cursor<'_, dyn Volume + '_>, p: u64| c.bytes::<2>(p).map(|b| if le { u16::from_le_bytes(b) } else { u16::from_be_bytes(b) });
+    let u32_ = |c: &mut Cursor<'_, dyn Volume + '_>, p: u64| c.bytes::<4>(p).map(|b| if le { u32::from_le_bytes(b) } else { u32::from_be_bytes(b) } as u64);
+    const MAX: u64 = 2 << 30;
+    let mut end = 8u64;
+    let mut image = false; // some image data is referenced
+    let mut make = [0u8; 8];
+    let mut dng = false;
+    let mut todo = vec![first as u64];
+    let mut seen = std::collections::HashSet::new();
+    while let Some(off) = todo.pop() {
+        if seen.len() >= 64 {
+            break; // more directories than any camera writes: a loop
+        }
+        if !(8..MAX).contains(&off) || !seen.insert(off) {
+            continue;
+        }
+        let n = u16_(c, s + off)? as u64;
+        if n == 0 || n > 1000 {
+            // The first directory must be real; a bad later link is ignored.
+            if off == first as u64 {
+                return None;
+            }
+            continue;
+        }
+        end = end.max(off + 2 + n * 12 + 4);
+        let mut strips: [Vec<u64>; 2] = [Vec::new(), Vec::new()]; // offsets, byte counts
+        let mut jpeg = (0u64, 0u64);
+        let mut bad = 0;
+        for i in 0..n {
+            let e = s + off + 2 + i * 12;
+            let tag = u16_(c, e)?;
+            let ty = u16_(c, e + 2)?;
+            let count = u32_(c, e + 4)?;
+            let size = tiff_type_size(ty);
+            if size == 0 {
+                bad += 1;
+                continue;
+            }
+            let bytes = size * count;
+            // Values over 4 bytes live elsewhere, at the offset in the entry.
+            let value_at = if bytes > 4 {
+                let o = u32_(c, e + 8)?;
+                if o + bytes > MAX {
+                    bad += 1;
+                    continue;
+                }
+                end = end.max(o + bytes);
+                o
+            } else {
+                off + 2 + i * 12 + 8
+            };
+            // Reads value k of a SHORT/LONG array.
+            let nth = |c: &mut Cursor<'_, dyn Volume + '_>, k: u64| match ty {
+                3 => u16_(c, s + value_at + k * 2).map(|v| v as u64),
+                4 | 13 => u32_(c, s + value_at + k * 4),
+                _ => None,
+            };
+            match tag {
+                0x0111 | 0x0144 | 0x0117 | 0x0145 => {
+                    let w = usize::from(matches!(tag, 0x0117 | 0x0145));
+                    for k in 0..count.min(1 << 16) {
+                        strips[w].push(nth(c, k)?);
+                    }
+                }
+                0x0201 => jpeg.0 = nth(c, 0)?,
+                0x0202 => jpeg.1 = nth(c, 0)?,
+                // SubIFDs, Exif, GPS, interoperability, DNG private data
+                // (Sony keeps its SR2 directory there).
+                0x014A | 0x8769 | 0x8825 | 0xA005 => {
+                    for k in 0..count.min(32) {
+                        todo.push(nth(c, k)?);
+                    }
+                }
+                0x010F if ty == 2 => {
+                    for (k, b) in make.iter_mut().enumerate().take(count.min(8) as usize) {
+                        *b = c.byte(s + value_at + k as u64)?;
+                    }
+                }
+                0xC612 => dng = true,
+                _ => {}
+            }
+        }
+        if bad * 2 > n {
+            if off == first as u64 {
+                return None;
+            }
+            continue;
+        }
+        let [offs, counts] = strips;
+        if !offs.is_empty() && offs.len() == counts.len() {
+            for (o, l) in offs.iter().zip(&counts) {
+                let e = o.checked_add(*l).filter(|&e| e <= MAX)?;
+                end = end.max(e);
+                image |= *l > 0;
+            }
+        }
+        if jpeg.1 > 0 {
+            end = end.max(jpeg.0.checked_add(jpeg.1).filter(|&e| e <= MAX)?);
+            image = true;
+        }
+        if let Some(next) = u32_(c, s + off + 2 + n * 12).filter(|&o| o != 0) {
+            todo.push(next);
+        }
+    }
+    if !image || end < 1024 {
+        return None;
+    }
+    let make = String::from_utf8_lossy(&make).to_ascii_uppercase();
+    let ext = match &head[..4] {
+        b"IIRO" | b"IIRS" | b"MMOR" => "orf",
+        b"IIU\0" => "rw2",
+        _ if &head[8..10] == b"CR" => "cr2",
+        _ if dng => "dng",
+        _ if make.starts_with("NIKON") => "nef",
+        _ if make.starts_with("SONY") => "arw",
+        _ if make.starts_with("PENTAX") || make.starts_with("RICOH") => "pef",
+        _ if make.starts_with("SAMSUNG") => "srw",
+        _ if make.starts_with("OLYMPUS") || make.starts_with("OM ") => "orf",
+        _ if make.starts_with("KODAK") || make.starts_with("EASTMAN") => "dcr",
+        _ => "tif",
+    };
+    Some((end, ext))
+}
+
+/// Fujifilm RAF: a header with offset and length of the preview JPEG, the
+/// sensor metadata and the raw data, big-endian at byte 84.
+fn raf(c: &mut Cursor<'_, dyn Volume + '_>, s: u64) -> Option<(u64, &'static str)> {
+    let mut end = 0u64;
+    for k in 0..3 {
+        let (o, l) = (c.be32(s + 84 + k * 8)?, c.be32(s + 88 + k * 8)?);
+        if o == 0 && l == 0 {
+            continue;
+        }
+        if o < 92 || o + l > (2 << 30) {
+            return None;
+        }
+        end = end.max(o + l);
+    }
+    (end >= 1024).then_some((end, "raf"))
 }
 
 fn riff(c: &mut Cursor<'_, dyn Volume + '_>, s: u64) -> Option<(u64, &'static str)> {
@@ -460,7 +639,8 @@ pub fn search_free(vol: &(impl Volume + ?Sized), total: u64, used: Option<&super
                             // them by it, so a pile of finds sorts by date.
                             let taken = match ext {
                                 "jpg" => exif_date(&mut cur, at),
-                                "mp4" | "mov" | "m4a" | "3gp" => movie_date(&mut cur, at, len),
+                                "mp4" | "mov" | "m4a" | "3gp" | "cr3" => movie_date(&mut cur, at, len),
+                                "cr2" | "nef" | "arw" | "dng" | "pef" | "srw" | "orf" | "rw2" | "dcr" | "tif" => raw_date(&mut cur, at),
                                 _ => None,
                             };
                             let name = match taken {
@@ -561,6 +741,20 @@ fn exif_date(c: &mut Cursor<'_, dyn Volume + '_>, s: u64) -> Option<i64> {
         p += 2 + len;
     }
     None
+}
+
+/// Capture time of a TIFF-based file: the same EXIF fields as a JPEG's,
+/// with offsets from the start of the file.
+fn raw_date(c: &mut Cursor<'_, dyn Volume + '_>, s: u64) -> Option<i64> {
+    let n = (64u64 << 10).min(c.end - s) as usize;
+    let mut t = vec![0u8; n];
+    for (i, b) in t.iter_mut().enumerate() {
+        *b = c.byte(s + i as u64)?;
+    }
+    // ORF and RW2 have their own magic number; the layout is TIFF's.
+    let magic = if t[0] == b'I' { b"*\0" } else { b"\0*" };
+    t[2..4].copy_from_slice(magic);
+    tiff_date(&t)
 }
 
 /// DateTimeOriginal (Exif IFD 0x9003) or DateTime (IFD0 0x0132) in a TIFF block.
@@ -945,6 +1139,126 @@ mod tests {
             assert_eq!(got.len(), f.len(), "{}", l.items[k].name);
             assert_eq!(&got, f, "{}", l.items[k].name);
         }
+    }
+
+    /// A TIFF-based RAW file: IFD0 (make, preview strip, Exif with the
+    /// capture time) → IFD1 (JPEG thumbnail), and the raw data last, pointed
+    /// to from IFD0 itself, a SubIFD, or a third IFD in the chain (CR2).
+    fn raw_file(magic: &[u8; 4], make: &str, raw_in: &str, dng: bool) -> Vec<u8> {
+        let le = magic[0] == b'I';
+        let thumb = jpeg_file(2000);
+        let raw_at = (0x400 + thumb.len()).div_ceil(16) * 16 + 4000;
+        let raw_len = 300_000;
+        let mut f = vec![0u8; raw_at + raw_len];
+        let w16 = |f: &mut Vec<u8>, at: usize, v: u16| f[at..at + 2].copy_from_slice(&if le { v.to_le_bytes() } else { v.to_be_bytes() });
+        let w32 = |f: &mut Vec<u8>, at: usize, v: u32| f[at..at + 4].copy_from_slice(&if le { v.to_le_bytes() } else { v.to_be_bytes() });
+        f[..4].copy_from_slice(magic);
+        w32(&mut f, 4, 0x100);
+        if raw_in == "ifd3" {
+            f[8..12].copy_from_slice(b"CR\x02\0");
+        }
+        let ifd = |f: &mut Vec<u8>, at: usize, es: &[(u16, u16, u32, u32)], next: u32| {
+            w16(f, at, es.len() as u16);
+            for (i, &(tag, ty, n, v)) in es.iter().enumerate() {
+                let e = at + 2 + i * 12;
+                w16(f, e, tag);
+                w16(f, e + 2, ty);
+                w32(f, e + 4, n);
+                if ty == 3 && n == 1 {
+                    w16(f, e + 8, v as u16);
+                } else {
+                    w32(f, e + 8, v);
+                }
+            }
+            w32(f, at + 2 + es.len() * 12, next);
+        };
+        let preview = (0x400 + thumb.len()).div_ceil(16) * 16;
+        let raw_strip = [(0x0111, 4, 1, raw_at as u32), (0x0117, 4, 1, raw_len as u32)];
+        let mut ifd0 = vec![(0x010F, 2, make.len() as u32 + 1, 0x380), (0x8769, 4, 1, 0x280)];
+        match raw_in {
+            "ifd0" => ifd0.extend(raw_strip),
+            _ => ifd0.extend([(0x0111, 4, 1, preview as u32), (0x0117, 4, 1, 4000)]),
+        }
+        if raw_in == "sub" {
+            ifd0.push((0x014A, 4, 1, 0x300));
+        }
+        if dng {
+            ifd0.push((0xC612, 1, 4, 0x0000_0401));
+        }
+        ifd(&mut f, 0x100, &ifd0, 0x200);
+        ifd(&mut f, 0x200, &[(0x0201, 4, 1, 0x400), (0x0202, 4, 1, thumb.len() as u32)], if raw_in == "ifd3" { 0x300 } else { 0 });
+        ifd(&mut f, 0x280, &[(0x9003, 2, 20, 0x3A0)], 0);
+        if raw_in != "ifd0" {
+            ifd(&mut f, 0x300, &raw_strip, 0);
+        }
+        f[0x380..0x380 + make.len()].copy_from_slice(make.as_bytes());
+        f[0x3A0..0x3B3].copy_from_slice(b"2024:05:06 07:08:09");
+        f[0x400..0x400 + thumb.len()].copy_from_slice(&thumb);
+        for (i, b) in f[raw_at..].iter_mut().enumerate() {
+            *b = (i * 7 % 253) as u8;
+        }
+        f
+    }
+
+    fn raf_file() -> Vec<u8> {
+        let thumb = jpeg_file(3000);
+        let mut f = b"FUJIFILMCCD-RAW 0201FF383501".to_vec();
+        f.resize(0x200, 0);
+        let (j, meta, raw) = (0x200u32, 0x200 + thumb.len() as u32, 0x200 + thumb.len() as u32 + 1000);
+        for (k, (o, l)) in [(j, thumb.len() as u32), (meta, 1000), (raw, 200_000)].iter().enumerate() {
+            f[84 + k * 8..88 + k * 8].copy_from_slice(&o.to_be_bytes());
+            f[88 + k * 8..92 + k * 8].copy_from_slice(&l.to_be_bytes());
+        }
+        f.extend_from_slice(&thumb);
+        f.extend((0..201_000).map(|i| (i % 241) as u8));
+        f
+    }
+
+    /// Camera RAW files of each family come back whole, with the right
+    /// extension, named by their capture time.
+    #[test]
+    fn camera_raw_files() {
+        let mut img: Vec<u8> = (0..8 << 20).map(|i: u32| (i.wrapping_mul(2_654_435_761) >> 13) as u8).collect();
+        let mut cr3 = mp4_file(100_000);
+        cr3[8..12].copy_from_slice(b"crx ");
+        let files = [
+            (512 * 10, raw_file(b"II*\0", "Canon", "ifd3", false), "cr2"),
+            (512 * 1500, raw_file(b"MM\0*", "NIKON CORPORATION", "sub", false), "nef"),
+            (512 * 3000, raw_file(b"II*\0", "SONY", "ifd0", false), "arw"),
+            (512 * 4500, raw_file(b"II*\0", "Leica Camera AG", "sub", true), "dng"),
+            (512 * 6000, raw_file(b"IIRO", "OLYMPUS CORPORATION", "sub", false), "orf"),
+            (512 * 7500, raf_file(), "raf"),
+            (512 * 9000, cr3, "cr3"),
+            (512 * 10_000, raw_file(b"MM\0*", "Unknown", "ifd0", false), "tif"),
+        ];
+        for (at, f, _) in &files {
+            put(&mut img, *at, f);
+        }
+        let l = search(img.as_slice(), img.len() as u64, |_, _| true).unwrap();
+        let names: Vec<&str> = l.items.iter().map(|i| i.name.as_str()).collect();
+        let exts: Vec<&str> = names.iter().map(|n| n.rsplit('.').next().unwrap()).collect();
+        assert_eq!(exts, files.iter().map(|f| f.2).collect::<Vec<_>>(), "{names:?}");
+        assert_eq!(names[0], "2024-05-06 07.08.09.cr2");
+        assert_eq!(names[1], "2024-05-06 07.08.09.nef");
+        for (k, (_, f, _)) in files.iter().enumerate() {
+            let (got, _) = read_item(img.as_slice(), &l, k, u64::MAX).unwrap();
+            assert_eq!(got.len(), f.len(), "{}", names[k]);
+            assert!(got == *f, "{}", names[k]);
+        }
+        // The preview JPEG inside is not reported as a file of its own.
+        assert_eq!(l.items.len(), files.len());
+    }
+
+    /// TIFF magic followed by junk is no file.
+    #[test]
+    fn tiff_lookalikes_are_rejected() {
+        let mut img: Vec<u8> = (0..1 << 20).map(|i: u32| (i.wrapping_mul(2_246_822_519) >> 11) as u8).collect();
+        for k in 0..64 {
+            put(&mut img, 512 * (k * 8 + 1), b"II*\0\x08\0\0\0");
+            put(&mut img, 512 * (k * 8 + 3), b"MM\0*\0\0\0\x08");
+        }
+        let l = search(img.as_slice(), img.len() as u64, |_, _| true).unwrap();
+        assert!(l.items.is_empty(), "{:?}", l.items.iter().map(|i| (&i.name, i.size)).collect::<Vec<_>>());
     }
 
     #[test]
