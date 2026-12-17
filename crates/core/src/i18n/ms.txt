@@ -4037,3 +4037,9 @@
 
 = Scan a folder instead
 > Imbas folder sebaliknya
+
+= Stop the surface scan first.
+> Hentikan imbasan permukaan dahulu.
+
+= Apply or discard the partition changes first.
+> Gunakan atau buang perubahan petak dahulu.

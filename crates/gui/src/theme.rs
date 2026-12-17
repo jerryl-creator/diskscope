@@ -554,6 +554,12 @@ pub fn set_plain_titles(on: bool) {
     PLAIN_TITLES.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// The page sits under the drives layout's drive header, which already
+/// names the page and picks the drive.
+pub fn under_drive_tabs() -> bool {
+    PLAIN_TITLES.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Page title with an icon and an optional subtitle.
 pub fn page_title(ui: &mut egui::Ui, icon: &str, title: &str, subtitle: &str) {
     let p = pal(ui);

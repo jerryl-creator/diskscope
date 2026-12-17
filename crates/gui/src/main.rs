@@ -1048,6 +1048,20 @@ impl App {
     }
 
     fn select_drive(&mut self, i: usize) {
+        if i != self.disk_sel {
+            // What the pages' own drive pickers did: a drive can't change
+            // under a running scan or queued partition edits.
+            if self.surface.as_ref().is_some_and(|s| !s.is_finished()) || self.remap.busy() {
+                self.toast(t!("Stop the surface scan first."));
+                return;
+            }
+            if self.parts.pending() {
+                self.toast(t!("Apply or discard the partition changes first."));
+                return;
+            }
+            self.surface = None;
+            self.remap.reset();
+        }
         self.disk_sel = i;
         if !self.drive_ctx {
             self.drive_ctx = true;
@@ -2481,7 +2495,7 @@ impl App {
         let p = pal(ui);
         theme::page_title(ui, icons::HEARTBEAT, t!("Health"), t!("What the drive reports about itself, and how it is laid out. Read-only."));
         ui.horizontal(|ui| {
-            if self.disk_picker(ui, true) {
+            if !theme::under_drive_tabs() && self.disk_picker(ui, true) {
                 self.load_health(false);
             }
             if ui.add(theme::icon_button(icons::ARROW_CLOCKWISE, t!("Read again"))).clicked() {
@@ -2711,7 +2725,7 @@ impl App {
         let running = self.surface.as_ref().is_some_and(|s| !s.is_finished()) || self.remap.busy();
         theme::intro(ui, "surface", t!("Reads the whole disk and maps how fast each part answers, so weak or failing areas show up. Every 1 MiB block is read and timed; failed blocks are re-read per sector. Nothing is written."));
         ui.horizontal(|ui| {
-            if self.disk_picker(ui, !running) {
+            if !theme::under_drive_tabs() && self.disk_picker(ui, !running) {
                 self.surface = None;
                 self.remap.reset();
             }

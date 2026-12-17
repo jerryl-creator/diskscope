@@ -4037,3 +4037,9 @@
 
 = Scan a folder instead
 > 改為掃描資料夾
+
+= Stop the surface scan first.
+> 請先停止表面掃描。
+
+= Apply or discard the partition changes first.
+> 請先套用或捨棄分割區變更。

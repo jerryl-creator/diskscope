@@ -109,7 +109,13 @@ impl PartsUi {
         self.editor.as_ref()?.as_ref().ok()
     }
 
-    fn pending(&self) -> bool {
+    /// The page's own drive picker is locked: edits queued, or an image open.
+    fn locked(&self) -> bool {
+        self.pending() || self.image.is_some()
+    }
+
+    /// Edits are queued and not yet applied or discarded.
+    pub fn pending(&self) -> bool {
         self.ed().is_some_and(|e| !e.ops.is_empty())
     }
 
@@ -138,15 +144,18 @@ impl PartsUi {
             t!("Changes are queued as a dry run. Nothing is written until you review and confirm."),
         );
         ui.horizontal(|ui| {
-            let locked = self.pending() || self.image.is_some();
-            ui.add_enabled_ui(!locked, |ui| {
-                let label = disk.map_or("—".into(), |d| format!("{}  {}  {}", d.name, d.model, human(d.size)));
-                egui::ComboBox::from_id_salt("pdisk").width(320.0).selected_text(label).show_ui(ui, |ui| {
-                    for (i, d) in disks.iter().enumerate() {
-                        ui.selectable_value(disk_sel, i, format!("{}  {}  {}", d.name, d.model, human(d.size)));
-                    }
+            let locked = self.locked();
+            // Under the drives layout the drive list picks the drive.
+            if !theme::under_drive_tabs() {
+                ui.add_enabled_ui(!locked, |ui| {
+                    let label = disk.map_or("—".into(), |d| format!("{}  {}  {}", d.name, d.model, human(d.size)));
+                    egui::ComboBox::from_id_salt("pdisk").width(320.0).selected_text(label).show_ui(ui, |ui| {
+                        for (i, d) in disks.iter().enumerate() {
+                            ui.selectable_value(disk_sel, i, format!("{}  {}  {}", d.name, d.model, human(d.size)));
+                        }
+                    });
                 });
-            });
+            }
             if ui.add_enabled(!self.pending(), theme::icon_button(icons::ARROW_CLOCKWISE, t!("Reload"))).clicked() {
                 self.load(disk);
             }
