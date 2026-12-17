@@ -977,7 +977,7 @@ impl App {
                 let logo_y = area.top() + 30.0;
                 painter.text(egui::pos2(cx, logo_y), Align2::CENTER_CENTER, icons::HARD_DRIVES, FontId::proportional(24.0), p.accent);
                 if t > 0.05 {
-                    painter.text(egui::pos2(tx, logo_y), Align2::LEFT_CENTER, "disksight", FontId::proportional(18.0), label_color(p.text));
+                    painter.text(egui::pos2(tx, logo_y), Align2::LEFT_CENTER, "DiskSight", FontId::proportional(18.0), label_color(p.text));
                 }
 
                 let item = |ui: &mut egui::Ui, y: f32, selected: bool, icon: &str, label: &str, id: &str| -> bool {
@@ -1041,7 +1041,7 @@ impl App {
         let logo = ui
             .horizontal(|ui| {
                 ui.label(RichText::new(icons::HARD_DRIVES).size(22.0).color(p.accent));
-                ui.label(RichText::new("disksight").size(19.0).strong().color(p.text));
+                ui.label(RichText::new("DiskSight").size(19.0).strong().color(p.text));
             })
             .response;
         let logo = ui.interact(logo.rect, egui::Id::unique("nav-logo"), Sense::click()).on_hover_text(t!("Start screen: what would you like to do?"));
@@ -1104,7 +1104,7 @@ impl App {
         let p = pal(ui);
         ui.horizontal(|ui| {
             ui.label(RichText::new(icons::HARD_DRIVES).size(20.0).color(p.accent));
-            ui.label(RichText::new("disksight").size(16.0).strong().color(p.text));
+            ui.label(RichText::new("DiskSight").size(16.0).strong().color(p.text));
             ui.add_space(16.0);
             for (t, icon, label) in NAV.map(|(a, b, c)| (a, b, disksight_core::i18n::tr(c))) {
                 let text = RichText::new(format!("{icon}  {label}")).color(if self.tab == t { p.accent } else { p.text });

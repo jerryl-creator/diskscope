@@ -55,7 +55,7 @@ impl Guide {
                 }
             } else {
                 ui.label(RichText::new(icons::HARD_DRIVES).size(22.0).color(p.accent));
-                ui.label(RichText::new("disksight").size(19.0).strong().color(p.text));
+                ui.label(RichText::new("DiskSight").size(19.0).strong().color(p.text));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.add(theme::icon_button(icons::SIDEBAR_SIMPLE, t!("All tools"))).on_hover_text(t!("The full app, with every tool")).clicked() {
