@@ -261,8 +261,27 @@ impl Device {
 impl Drop for Device {
     fn drop(&mut self) {
         if self.loop_dev {
-            let _ = exec("losetup", &["-d", &self.path.to_string_lossy()]);
+            detach(&self.path);
         }
+    }
+}
+
+/// Detaches a loop device and waits until it is gone. Right after a
+/// filesystem changed, the system's disk probe may still hold it open: the
+/// kernel then detaches it once that closes, so this waits (up to 10 s),
+/// asking again now and then.
+#[cfg(not(windows))]
+fn detach(dev: &std::path::Path) {
+    let name = dev.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    let attached = || std::path::Path::new(&format!("/sys/block/{name}/loop/backing_file")).exists();
+    for i in 0..100 {
+        if i % 10 == 0 {
+            let _ = exec("losetup", &["-d", &dev.to_string_lossy()]);
+        }
+        if !attached() {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
     }
 }
 
@@ -393,17 +412,17 @@ mod tests {
         crate::partition::io::apply(&plan).unwrap();
         let lines = run_all(&plan, &mut |n| println!("  {n}"));
         println!("{}", lines.join("\n"));
-        assert!(lines.iter().all(|l| l.starts_with('✓')), "{lines:?}");
         let f = std::fs::File::open(&img).unwrap();
-        for st in &plan.grow {
-            let size = fsprobe::probe(&f, st.start).unwrap().size.unwrap();
+        let sizes: Vec<u64> = plan.grow.iter().map(|st| fsprobe::probe(&f, st.start).unwrap().size.unwrap()).collect();
+        drop(f);
+        // No loop device left behind.
+        let (_, left) = exec("losetup", &["-j", &p]).unwrap();
+        let _ = std::fs::remove_dir_all(img.parent().unwrap());
+        assert!(lines.iter().all(|l| l.starts_with('✓')), "{lines:?}");
+        for (st, size) in plan.grow.iter().zip(sizes) {
             assert!(size > st.fs_bytes && st.bytes - size < 1 << 20, "#{}: {} of {}", st.number, size, st.bytes);
         }
-        // No loop device left behind.
-        let (_, out) = exec("losetup", &["-j", &p]).unwrap();
-        assert!(out.trim().is_empty(), "{out}");
-        let _ = std::fs::remove_file(&img);
-        let _ = std::fs::remove_file(&n);
+        assert!(left.trim().is_empty(), "{left}");
     }
 
     /// The plan lists the grown partitions and what will happen to their
