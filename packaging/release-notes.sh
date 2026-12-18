@@ -44,7 +44,7 @@ $SECTION
 
 ### Downloads
 **DiskSight**, the new app:
-- **Windows**: \`DiskSight-$FILEVER-windows-x64-setup.exe\`, a per-user installer (no admin needed). SmartScreen may warn because it is not code-signed: *More info → Run anyway*.
+- **Windows**: \`DiskSight-$FILEVER-windows-x64-setup.exe\`, a per-user installer (no admin needed). Or \`DiskSight-$FILEVER-windows-x64.exe\`, the same app as one portable file: no install, just run it (needs WebView2, which Windows 10 and 11 already have). SmartScreen may warn because they are not code-signed: *More info → Run anyway*.
 - **Linux** (x86-64): \`DiskSight-$FILEVER-linux-x86_64.AppImage\`, make it executable (\`chmod +x\`) and run it.
 
 **DiskSight Classic** (the egui app) and the terminal app:

@@ -13,8 +13,9 @@ follow [Semantic Versioning](https://semver.org/).
   drives on the left with their health and free space, the drive's pages
   in the middle, and the details of whatever is selected on the right.
   Every feature of the classic app, with the same safety checks. Released
-  as a Windows installer (`DiskSight-<ver>-windows-x64-setup.exe`) and a
-  Linux AppImage.
+  as a Windows installer (`DiskSight-<ver>-windows-x64-setup.exe`), a
+  portable Windows .exe (`DiskSight-<ver>-windows-x64.exe`, nothing to
+  install) and a Linux AppImage.
 - **Clone: "What do you want to clone?"** Pick Windows, Linux or
   something else; DiskSight lists the drives that hold that system first
   and shows what to do before copying (shut Windows down fully, have the

@@ -101,7 +101,8 @@ jobs:
           name: linux
           path: target/dist/*.tar.gz
 
-  # The new app: Windows installer (NSIS, per-user, no admin needed).
+  # The new app: Windows installer (NSIS, per-user, no admin needed) and
+  # the same program as one portable .exe (the interface is built in).
   app-windows:
     needs: version
     runs-on: windows-latest
@@ -127,6 +128,7 @@ jobs:
           set -- target/release/bundle/nsis/*.exe
           test $# -eq 1 || { echo "expected one installer, found $#"; exit 1; }
           cp "$1" "target/dist/DiskSight-$VERSION-windows-x64-setup.exe"
+          cp target/release/disksight-app.exe "target/dist/DiskSight-$VERSION-windows-x64.exe"
       - uses: actions/upload-artifact@v7
         with:
           name: app-windows

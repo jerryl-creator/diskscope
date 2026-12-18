@@ -29,6 +29,8 @@ Prebuilt binaries are on the
 - **Windows:** `DiskSight-<ver>-windows-x64-setup.exe`. A per-user
   installer, no admin needed. Needs the WebView2 runtime, which Windows 10
   and 11 already have; the installer fetches it if it is missing.
+  Or `DiskSight-<ver>-windows-x64.exe`: the same app as one portable
+  file, nothing to install; keep it anywhere and run it.
 - **Linux:** `DiskSight-<ver>-linux-x86_64.AppImage`. Make it executable
   (`chmod +x`) and run it.
 
