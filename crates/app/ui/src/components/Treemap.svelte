@@ -55,7 +55,7 @@
   {#each laid as { tile, r, inner } (tile.idx ?? -1)}
     {@const sel = tile.idx != null && space.selected.includes(tile.idx)}
     <div
-      class="tile"
+      class="cell"
       class:sel
       class:rest={tile.idx == null}
       role="button"
@@ -72,7 +72,7 @@
       onkeydown={() => {}}
     >
       {#if r.w > 44 && r.h > 20}
-        <div class="label" class:row={inner.length > 0}>
+        <div class="cap" class:inline={inner.length > 0}>
           <span class="name">{tile.name}</span>
           {#if r.h > 40 || inner.length}<span class="size">{human(tile.size)}</span>{/if}
         </div>
@@ -93,7 +93,7 @@
     height: 100%;
     min-height: 260px;
   }
-  .tile {
+  .cell {
     position: absolute;
     border-radius: 8px;
     background: color-mix(in srgb, var(--c) 62%, var(--card));
@@ -104,18 +104,18 @@
     outline: 2px solid transparent;
     outline-offset: -2px;
   }
-  .tile:hover {
+  .cell:hover {
     filter: brightness(1.1);
   }
-  .tile.sel {
+  .cell.sel {
     outline-color: var(--text);
   }
-  .tile.rest {
+  .cell.rest {
     background: color-mix(in srgb, var(--weak) 30%, var(--card));
     color: var(--text);
     cursor: default;
   }
-  .label {
+  .cap {
     position: relative;
     z-index: 1;
     display: flex;
@@ -124,13 +124,13 @@
     pointer-events: none;
     line-height: 1.2;
   }
-  .label.row {
+  .cap.inline {
     flex-direction: row;
     gap: 8px;
     align-items: baseline;
     padding: 3px 7px;
   }
-  .label.row .size {
+  .cap.inline .size {
     flex: none;
   }
   .name {

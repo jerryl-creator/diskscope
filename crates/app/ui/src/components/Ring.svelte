@@ -24,7 +24,7 @@
       />
     {/if}
   </svg>
-  <div class="label">
+  <div class="center">
     <strong>{center}</strong>
     <span class="weak small">{under}</span>
   </div>
@@ -35,7 +35,7 @@
     position: relative;
     flex: none;
   }
-  .label {
+  .center {
     position: absolute;
     inset: 0;
     display: flex;

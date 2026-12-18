@@ -389,10 +389,10 @@
     </div>
 
     {#if grid}
-      <div class="tiles">
+      <div class="thumbs">
         {#each rows as r (r.i)}
           {@const [cl, cc] = COND[r.cond]}
-          <div class="tile" class:sel={preview?.i === r.i} class:ticked={r.checked}>
+          <div class="gtile" class:sel={preview?.i === r.i} class:ticked={r.checked}>
             <button class="thumb" onclick={() => open(r)} title={r.name}>
               {#if r.picture}
                 <span class="lazy" use:lazy={r.i}>
@@ -742,7 +742,7 @@
     color: var(--c);
     background: color-mix(in srgb, var(--c) 16%, transparent);
   }
-  .tiles {
+  .thumbs {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 12px;
@@ -750,7 +750,7 @@
     overflow: auto;
     padding-top: 8px;
   }
-  .tile {
+  .gtile {
     display: flex;
     flex-direction: column;
     gap: 3px;
@@ -768,8 +768,8 @@
     justify-content: center;
     background: var(--track);
   }
-  .tile.sel .thumb,
-  .tile.ticked .thumb {
+  .gtile.sel .thumb,
+  .gtile.ticked .thumb {
     outline: 2px solid var(--accent);
   }
   .lazy {

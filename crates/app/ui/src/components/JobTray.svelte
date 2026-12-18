@@ -18,7 +18,7 @@
         <button class="job" title={j.label} onclick={() => open(j)}>
           <div class="top">
             <Icon name={j.icon} size={15} color="var(--accent)" />
-            <span class="label">{j.label}</span>
+            <span class="jname">{j.label}</span>
             {#if j.frac != null}<span class="weak small">{Math.round(j.frac * 100)}%</span>{/if}
           </div>
           <div class="track">
@@ -67,7 +67,7 @@
     align-items: center;
     gap: 8px;
   }
-  .label {
+  .jname {
     flex: 1;
     font-size: 12.5px;
     white-space: nowrap;
