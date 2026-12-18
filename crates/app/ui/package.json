@@ -17,7 +17,7 @@
     "@tsconfig/svelte": "^5",
     "svelte": "^5",
     "svelte-check": "^4",
-    "typescript": "^5",
+    "typescript": "^7",
     "vite": "^6"
   }
 }
