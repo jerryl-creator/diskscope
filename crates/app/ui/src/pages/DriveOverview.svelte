@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   // One drive at a glance: how full, how healthy, how it is laid out, and
   // the usual next steps.
   import type { Drive, Partition } from '../lib/api';
@@ -41,6 +42,11 @@
       ],
     };
   }
+
+  // Debug screenshots: DISKSIGHT_DEMO=inspect selects the largest partition.
+  onMount(() => {
+    if (app.info?.demo === 'inspect' && drive.partitions.length) inspect([...drive.partitions].sort((a, b) => b.size - a.size)[0]);
+  });
 
   const actions: [string, string, string, string][] = [
     ['space', 'CHART_PIE_SLICE', 'See what uses the space', 'Largest folders first, and what is safe to clean up.'],

@@ -63,6 +63,9 @@
   .who .meta {
     flex: 0 1 auto;
   }
+  .who .grow {
+    flex: 1 1 0;
+  }
   h1 {
     font-size: var(--fs-lg);
     font-weight: 650;
