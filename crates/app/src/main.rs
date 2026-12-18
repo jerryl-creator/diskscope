@@ -660,7 +660,12 @@ fn main() {
     tauri::Builder::default()
         .manage(App::default())
         // An elevated copy tells the one that started it that its window is up.
-        .setup(|_| {
+        .setup(|a| {
+            use tauri::{Emitter, Manager};
+            let handle = a.handle().clone();
+            a.state::<App>().jobs.set_on_add(move || {
+                let _ = handle.emit("job-added", ());
+            });
             disksight_core::elevate::signal_ready();
             Ok(())
         })

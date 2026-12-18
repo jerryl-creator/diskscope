@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { poller, changed } from '../lib/poll';
   // Repair bad sectors, under a finished surface scan that found unreadable
   // sectors or very slow blocks. Plan, a box to tick and the drive's name
   // to type before anything is written; Rust plans again before writing.
@@ -22,11 +23,9 @@
   let job = $state<RemapView | null>(null);
 
   async function poll() {
-    job = await remapApi.status();
+    job = changed(job, await remapApi.status());
   }
-  poll();
-  const timer = setInterval(poll, 400);
-  onDestroy(() => clearInterval(timer));
+  onDestroy(poller(poll, () => !!job && !job.finished));
 
   async function makePlan() {
     err = null;

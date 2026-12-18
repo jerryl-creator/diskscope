@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// How far a job is, 0..=1; None when it can't tell.
 pub type Progress = Box<dyn Fn() -> Option<f64> + Send + Sync>;
@@ -21,6 +21,9 @@ struct Entry {
 pub struct Jobs {
     next: AtomicU64,
     list: Mutex<Vec<Entry>>,
+    /// Tells the interface a job started, so it shows without waiting for
+    /// its next (slow, while idle) look at the list.
+    on_add: OnceLock<Box<dyn Fn() + Send + Sync>>,
 }
 
 /// Ends its job when finished or dropped.
@@ -56,7 +59,14 @@ impl Jobs {
         let done = Arc::new(AtomicBool::new(false));
         let id = self.next.fetch_add(1, Relaxed);
         self.list.lock().unwrap().push(Entry { id, icon, label, page, progress, done: done.clone() });
+        if let Some(f) = self.on_add.get() {
+            f();
+        }
         Handle(done)
+    }
+
+    pub fn set_on_add(&self, f: impl Fn() + Send + Sync + 'static) {
+        let _ = self.on_add.set(Box::new(f));
     }
 
     /// Running jobs; finished ones are dropped from the list.

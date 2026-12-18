@@ -1,5 +1,6 @@
 // What the whole interface shares: drives, the picked drive and page,
 // health results and running jobs.
+import { listen } from '@tauri-apps/api/event';
 import { api, type Drive, type Health, type Info, type Job } from './api';
 import { setTable } from './i18n';
 import { space } from './space.svelte';
@@ -123,14 +124,18 @@ class AppState {
     } else if (start === 'recovery') {
       this.tab = 'recover';
     }
-    setInterval(() => this.pollJobs(), 400);
+    this.pollJobs();
+    listen('job-added', () => this.pollJobs());
   }
 
   async loadDrives() {
     try {
+      const was = this.drives[this.sel]?.name;
       this.drives = await api.drives();
       this.driveError = null;
-      if (this.sel >= this.drives.length) this.sel = 0;
+      // Keep the same drive selected when the list order changes.
+      const i = this.drives.findIndex((d) => d.name === was);
+      this.sel = i >= 0 ? i : Math.min(this.sel, Math.max(this.drives.length - 1, 0));
     } catch (e) {
       this.driveError = String(e);
     }
@@ -145,8 +150,24 @@ class AppState {
     }
   }
 
+  private jobsKey = '';
+  private jobsTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Follows background jobs: often while one runs, rarely when idle. The
+   *  list is only replaced when it changed, so idle polls redraw nothing. */
   async pollJobs() {
-    this.jobs = await api.jobs();
+    clearTimeout(this.jobsTimer);
+    try {
+      const jobs = await api.jobs();
+      const key = JSON.stringify(jobs);
+      if (key !== this.jobsKey) {
+        this.jobsKey = key;
+        this.jobs = jobs;
+      }
+    } catch {
+      // Try again on the next tick.
+    }
+    this.jobsTimer = setTimeout(() => this.pollJobs(), this.jobs.length ? 400 : 1500);
   }
 
   pickDrive(i: number) {

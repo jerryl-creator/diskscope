@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { latest } from '../lib/poll';
   // The largest files below the open folder, filtered by name, type and age.
   import { spaceApi, type Found } from '../lib/api';
   import { space } from '../lib/space.svelte';
@@ -19,12 +20,15 @@
     [365, 'Older than a year'],
   ];
 
+  const findLatest = latest();
   $effect(() => {
     const key = [text, cat, age, space.path.join('/'), space.status?.generation];
-    const timer = setTimeout(async () => {
+    const timer = setTimeout(() => {
       void key;
-      found = await spaceApi.find(space.path, text, cat, age);
-      checked = [];
+      findLatest(spaceApi.find(space.path, text, cat, age), (r) => {
+        found = r;
+        checked = [];
+      });
     }, 150);
     return () => clearTimeout(timer);
   });

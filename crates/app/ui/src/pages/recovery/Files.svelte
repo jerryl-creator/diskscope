@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { poller, changed, latest } from '../../lib/poll';
   // Recover files: pick a drive, find files (file list or content search),
   // tick them, save them to a different drive. The source is only read.
   import { onDestroy, untrack } from 'svelte';
@@ -71,8 +72,8 @@
   let lastGen = -1;
   let lastCheck = -1;
   async function poll() {
-    st = await filesApi.status();
-    const s = st;
+    const s = await filesApi.status();
+    st = changed(st, s);
     if (s.generation !== lastGen) {
       lastGen = s.generation;
       q.offset = 0;
@@ -109,10 +110,9 @@
       }
     }
   });
-  poll();
-  const timer = setInterval(poll, 500);
+  const stopPoll = poller(poll, () => !!st && (!!st.reading || !!st.copying || !!st.check?.running), 500);
   onDestroy(() => {
-    clearInterval(timer);
+    stopPoll();
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     for (const u of Object.values(thumbs)) if (u) URL.revokeObjectURL(u);
   });
@@ -127,14 +127,16 @@
   });
 
   // Save to: checked when it or the ticked total changes.
+  const destLatest = latest();
   $effect(() => {
     const d = dest, _b = st?.selected_bytes;
     void _b;
     if (!d.trim()) {
+      destLatest(Promise.resolve(null), () => {});
       destProblems = [];
       return;
     }
-    const h = setTimeout(async () => (destProblems = await filesApi.destProblems(d, null)), 250);
+    const h = setTimeout(() => destLatest(filesApi.destProblems(d, null), (r) => (destProblems = r)), 250);
     return () => clearTimeout(h);
   });
 

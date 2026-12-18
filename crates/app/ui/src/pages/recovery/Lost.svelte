@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { poller, changed, latest } from '../../lib/poll';
   import { onDestroy, untrack } from 'svelte';
   import { recApi, type Drive, type LostView } from '../../lib/api';
   import { GREEN, RED, YELLOW, partColor } from '../../lib/format';
@@ -21,12 +22,14 @@
 
   async function poll() {
     const was = scan?.finished;
-    scan = await recApi.lostStatus();
+    scan = changed(scan, await recApi.lostStatus());
     if (scan?.finished && (!seeded || was === false)) {
       if (!seeded) chosen = [...scan.default_chosen];
       seeded = true;
     }
   }
+  const stop = poller(poll, () => !!scan && !scan.finished, 500);
+  onDestroy(stop);
   poll().then(() => {
     if (app.info?.demo === 'lost' && app.info.start_path && !scan) {
       useImage = true;
@@ -34,12 +37,12 @@
       start();
     }
   });
-  const timer = setInterval(poll, 500);
-  onDestroy(() => clearInterval(timer));
 
+
+  const styleLatest = latest();
   $effect(() => {
     const c = [...chosen], g = gpt;
-    if (scan?.finished) recApi.lostStyle(c, g).then((h) => (hint = h));
+    if (scan?.finished) styleLatest(recApi.lostStyle(c, g), (h) => (hint = h));
   });
 
   async function start() {

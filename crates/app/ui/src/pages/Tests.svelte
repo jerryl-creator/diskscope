@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { poller, changed, latest } from '../lib/poll';
   import { onDestroy } from 'svelte';
   import { testsApi, type BenchView, type Drive, type PlanView, type SurfaceView, type VerifyView, type Vol } from '../lib/api';
   import { app } from '../lib/state.svelte';
@@ -60,27 +61,35 @@
 
   // Dry runs follow the choices (debounced: the folder is typed).
   let bTimer: ReturnType<typeof setTimeout>;
+  const bLatest = latest(), vLatest = latest();
   $effect(() => {
     const dir = dirOf(bVol, bCustom), size = bSize;
     clearTimeout(bTimer);
-    if (!dir) return void (bPlan = null);
-    bTimer = setTimeout(async () => (bPlan = await testsApi.benchPlan(dir, size)), 250);
+    if (!dir) {
+      bLatest(Promise.resolve(null), () => {});
+      return void (bPlan = null);
+    }
+    bTimer = setTimeout(() => bLatest(testsApi.benchPlan(dir, size), (p) => (bPlan = p)), 250);
   });
   let vTimer: ReturnType<typeof setTimeout>;
   $effect(() => {
     const dir = dirOf(vVol, vCustom), amount = vAmount, disk = vCustom.trim() ? null : vols[vVol]?.disk ?? null;
     void app.health;
     clearTimeout(vTimer);
-    if (!dir) return void (vPlan = null);
-    vTimer = setTimeout(async () => (vPlan = await testsApi.verifyPlan(dir, amount, disk)), 250);
+    if (!dir) {
+      vLatest(Promise.resolve(null), () => {});
+      return void (vPlan = null);
+    }
+    vTimer = setTimeout(() => vLatest(testsApi.verifyPlan(dir, amount, disk), (p) => (vPlan = p)), 250);
   });
 
   async function poll() {
-    [surf, bench, ver] = await Promise.all([testsApi.surfaceStatus(squares), testsApi.benchStatus(), testsApi.verifyStatus(vSquares)]);
+    const [s, b, v] = await Promise.all([testsApi.surfaceStatus(squares), testsApi.benchStatus(), testsApi.verifyStatus(vSquares)]);
+    surf = changed(surf, s);
+    bench = changed(bench, b);
+    ver = changed(ver, v);
   }
-  poll();
-  const timer = setInterval(poll, 500);
-  onDestroy(() => clearInterval(timer));
+  onDestroy(poller(poll, () => [surf, bench, ver].some((j) => j && !j.finished), 500));
 
   async function run(f: () => Promise<void>) {
     error = null;

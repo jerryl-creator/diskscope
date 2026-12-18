@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { poller, changed } from '../../lib/poll';
   // Clone: which drive, onto which drive, check the plan and type the new
   // drive's name. Rust plans again before writing and refuses if anything
   // changed since the plan shown here.
@@ -28,11 +29,9 @@
 
   cloneApi.sources().then((s) => (sources = s));
   async function poll() {
-    job = await cloneApi.status();
+    job = changed(job, await cloneApi.status());
   }
-  poll();
-  const timer = setInterval(poll, 400);
-  onDestroy(() => clearInterval(timer));
+  onDestroy(poller(poll, () => !!job && !job.finished));
 
   const step = $derived(!src ? 0 : !dest ? 1 : 2);
 

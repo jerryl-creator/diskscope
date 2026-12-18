@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { poller, changed, latest } from '../../lib/poll';
   import { onDestroy } from 'svelte';
   import { recApi, type Drive, type ImgSource, type ImgView, type TokenPlan } from '../../lib/api';
   import { GREEN, RED, YELLOW } from '../../lib/format';
@@ -33,10 +34,11 @@
       if (fake && plan?.ok) start();
     }
   });
+  const suggestLatest = latest();
   $effect(() => {
     void src;
     plan = null;
-    if (src) recApi.imgSuggest(src).then((s) => (noOther = s == null));
+    if (src) suggestLatest(recApi.imgSuggest(src), (s) => (noOther = s == null));
   });
 
   async function suggest() {
@@ -64,11 +66,9 @@
     poll();
   }
   async function poll() {
-    job = await recApi.imgStatus(squares);
+    job = changed(job, await recApi.imgStatus(squares));
   }
-  poll();
-  const timer = setInterval(poll, 500);
-  onDestroy(() => clearInterval(timer));
+  onDestroy(poller(poll, () => !!job && !job.finished, 500));
   const running = $derived(!!job && !job.finished);
   const stateColor = $derived(job?.state === 'done' ? GREEN : job?.state === 'running' ? 'var(--text)' : YELLOW);
 </script>
