@@ -1,10 +1,11 @@
 <script lang="ts">
-  // The window: the top bar, then the page bar (drive and sub-menu), the
-  // page, and the job tray at the bottom.
+  // The window, in three panes: drives on the left, the page in the middle
+  // (with the job tray under it), details of the selection on the right.
   import { onMount } from 'svelte';
   import { app } from './lib/state.svelte';
-  import TopBar from './components/TopBar.svelte';
-  import PageBar from './components/PageBar.svelte';
+  import DriveRail from './components/DriveRail.svelte';
+  import PageHeader from './components/PageHeader.svelte';
+  import Inspector from './components/Inspector.svelte';
   import JobTray from './components/JobTray.svelte';
   import Menu from './components/Menu.svelte';
   import DriveOverview from './pages/DriveOverview.svelte';
@@ -19,15 +20,19 @@
     app.start();
   });
 
-  // Pages that fill the window (maps, lists) rather than read as a column.
-  const wide = $derived(app.place === 'folders' || (app.place === 'drive' && (app.tab === 'space' || (app.tab === 'recover' && app.subOf('recover') === 'files'))));
+  // Pages that fill the pane (maps, lists) rather than read as a column.
+  const files = $derived(app.place === 'drive' && app.tab === 'recover' && app.subOf('recover') === 'files');
+  const wide = $derived(app.place === 'folders' || (app.place === 'drive' && app.tab === 'space') || files);
+  // Recover files has its own preview pane; All drives has nothing to inspect.
+  const inspector = $derived(app.inspectorOpen && app.place !== 'all' && !files);
 </script>
 
 {#key app.langGen}
   <div class="shell">
-    <TopBar />
+    <DriveRail />
+    <div class="center">
     {#if app.place === 'drive' && app.drive}
-      <PageBar drive={app.drive} tab={app.tab} />
+      <PageHeader drive={app.drive} tab={app.tab} />
     {/if}
     <main class="scroll">
       <div class="content" class:wide>
@@ -57,6 +62,8 @@
       </div>
     </main>
     <JobTray />
+    </div>
+    {#if inspector}<Inspector />{/if}
   </div>
   <Menu />
 {/key}
@@ -64,8 +71,13 @@
 <style>
   .shell {
     display: flex;
-    flex-direction: column;
     height: 100%;
+  }
+  .center {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
   }
   main {
     flex: 1;
@@ -74,13 +86,13 @@
     flex-direction: column;
   }
   .content {
+    container-type: inline-size;
     flex: 1;
     display: flex;
     flex-direction: column;
     width: 100%;
-    max-width: 1240px;
-    margin: 0 auto;
-    padding: 22px 28px 32px;
+    max-width: 1180px;
+    padding: 18px 22px 28px;
   }
   .content.wide {
     max-width: none;

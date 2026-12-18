@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { healthApi, type Drive, type HistoryData, type Identity, type StorageMap } from '../lib/api';
+  import { healthApi, type Attribute, type MapRow, type Drive, type HistoryData, type Identity, type StorageMap } from '../lib/api';
   import { app } from '../lib/state.svelte';
   import { human, partColor, statusColor, thousands, GREEN, RED, YELLOW } from '../lib/format';
   import { t, tf } from '../lib/i18n';
@@ -49,6 +49,49 @@
     }
     loadHistory();
   }
+  /** Shows a SMART attribute in the inspector. */
+  function inspectAttr(a: Attribute) {
+    const c = a.failing ? RED : a.watch && a.raw > 0 ? YELLOW : GREEN;
+    app.inspect = {
+      icon: 'HEARTBEAT',
+      title: a.name,
+      sub: `ID ${a.id}`,
+      color: c,
+      frac: a.current <= 255 ? Math.min(a.current, 100) / 100 : undefined,
+      notes: a.failing
+        ? [[RED, t('Below its failure threshold: the drive itself says this is failing.')]]
+        : a.watch && a.raw > 0
+          ? [[YELLOW, t('A counter worth watching: it should stay at zero.')]]
+          : [],
+      facts: [
+        [t('Value'), String(a.current)],
+        [t('Worst'), String(a.worst)],
+        [t('Threshold'), a.threshold != null ? String(a.threshold) : '—'],
+        [t('Raw'), String(a.raw)],
+      ],
+    };
+  }
+
+  /** Shows a row of the storage map in the inspector. */
+  function inspectRow(r: MapRow) {
+    const c = r.kind === 'free' ? 'var(--weak)' : partColor(r.fs === 'unknown' ? '' : r.fs);
+    app.inspect = {
+      icon: r.kind === 'free' ? 'PLUS' : 'SQUARES_FOUR',
+      title: r.title,
+      sub: `${r.kind === 'free' ? t('free space') : r.fs} · ${human(r.size)}`,
+      color: c,
+      notes: [...r.notes.map((n) => [YELLOW, n] as [string, string]), ...(r.kind === 'partition' ? [[alignColor(r.align), r.align_text] as [string, string]] : [])],
+      facts: [
+        [t('Start'), human(r.start)],
+        [t('Size'), human(r.size)],
+        ...(r.label ? ([[t('Label'), r.label]] as [string, string][]) : []),
+        ...(r.mount ? ([[t('Mounted at'), r.mount]] as [string, string][]) : []),
+        ...r.facts.map((f, i) => [i === 0 ? t('Details') : '', f] as [string, string]),
+        ...r.stack.map((f) => ['↳', f.trim()] as [string, string]),
+      ],
+    };
+  }
+
   const levelIcon = (l: string) => (l === 'good' ? 'SHIELD_CHECK' : l === 'warning' ? 'WARNING' : 'X_CIRCLE');
   const shownInTiles = (k: string) => (k === t('Temperature') && hh?.temperature_c != null) || (k === t('Power-on hours') && hh?.power_on_hours != null);
   const alignColor = (a: string) => (a === 'misaligned' ? RED : a === 'physical' ? YELLOW : 'var(--weak)');
@@ -111,7 +154,7 @@
             <tbody>
               {#each h.attributes as a}
                 {@const c = a.failing ? RED : a.watch && a.raw > 0 ? YELLOW : undefined}
-                <tr style:color={c}>
+                <tr class="pick" class:picked={app.inspect?.title === a.name} style:color={c} onclick={() => inspectAttr(a)}>
                   <td class="num weak">{a.id}</td>
                   <td>{#if c}<span class="dot" style:--c={c}></span>&nbsp;{/if}{a.name}</td>
                   <td class="num">{a.current}</td><td class="num">{a.worst}</td><td class="num">{a.threshold ?? '—'}</td><td class="num mono">{a.raw}</td>
@@ -238,7 +281,7 @@
   <div class="rows">
     {#each m.rows as r}
       {@const c = r.kind === 'free' ? 'var(--track)' : partColor(r.fs === 'unknown' ? '' : r.fs)}
-      <div class="prow" style:--c={c}>
+      <button class="prow" class:picked={app.inspect?.title === r.title} style:--c={c} onclick={() => inspectRow(r)}>
         <div class="row">
           <strong>{r.title}</strong>
           <span class="weak">{human(r.size)}</span>
@@ -251,7 +294,7 @@
         {#if r.facts.length}<p class="weak small">{r.facts.join(' · ')}</p>{/if}
         {#each r.stack as s}<p class="small">↳ {s.trim()}</p>{/each}
         {#each r.notes as n}<p class="small" style:color={YELLOW}><Icon name="WARNING" size={12} /> {n}</p>{/each}
-      </div>
+      </button>
     {/each}
   </div>
   {#if m.suspicious}<p class="weak small">{t('Something looks missing or damaged: a scan only reads the disk.')}</p>{/if}
@@ -338,7 +381,7 @@
     gap: 20px;
     align-items: start;
   }
-  @media (max-width: 1000px) {
+  @container (max-width: 760px) {
     .cols {
       grid-template-columns: 1fr;
     }
@@ -387,6 +430,10 @@
     margin: 4px 0 12px;
   }
   .prow {
+    display: block;
+    width: 100%;
+    text-align: left;
+    white-space: normal;
     background: var(--card);
     border: 1px solid var(--line);
     border-left: 4px solid var(--c);
@@ -395,5 +442,13 @@
   }
   .prow p {
     margin-top: 4px;
+  }
+  .prow:hover {
+    background: var(--card);
+    border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    border-left-color: var(--c);
+  }
+  .prow.picked {
+    background: color-mix(in srgb, var(--accent) 9%, var(--card));
   }
 </style>

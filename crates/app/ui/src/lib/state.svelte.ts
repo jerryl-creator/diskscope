@@ -8,6 +8,22 @@ const TABS: Tab[] = ['overview', 'space', 'health', 'tests', 'partitions', 'reco
 
 /** Pages of a drive, shown as tabs. */
 export type Tab = 'overview' | 'space' | 'health' | 'tests' | 'partitions' | 'recover';
+/** What the inspector (right pane) shows about the selected item. */
+export interface Inspect {
+  icon: string;
+  title: string;
+  /** A line under the title. */
+  sub?: string;
+  color?: string;
+  /** Key facts, as label and value. */
+  facts: [string, string][];
+  /** Coloured notes: [colour, text]. */
+  notes?: [string, string][];
+  /** A bar under the title, 0..1. */
+  frac?: number;
+  actions?: { icon: string; label: string; run: () => void; danger?: boolean }[];
+}
+
 /** What the window shows: a drive's pages, all drives, or any folder. */
 export type Place = 'drive' | 'all' | 'folders';
 
@@ -59,9 +75,12 @@ class AppState {
   subs = $state<Record<string, string>>({});
   /** Bumped by go(), so the page opens again on its sub-page. */
   navGen = $state(0);
-  /** The top bar's pop-overs. */
-  switcherOpen = $state(false);
+  /** The settings pop-over. */
   settingsOpen = $state(false);
+  /** The selected item, shown in the inspector; null shows the drive. */
+  inspect = $state<Inspect | null>(null);
+  /** Whether the inspector pane is shown. */
+  inspectorOpen = $state(true);
   /** Bumped when the translations change, so text re-renders. */
   langGen = $state(0);
 
@@ -80,7 +99,6 @@ class AppState {
     // Debug screenshots (DISKSIGHT_DEMO): open the page and sub-page shown.
     const demo = this.info.demo ?? '';
     const testDemo = ['surface', 'speed', 'verify', 'repair'].includes(demo);
-    if (demo === 'switcher') this.switcherOpen = true;
     if (demo === 'settings') this.settingsOpen = true;
     if (['history', 'info', 'map'].includes(demo)) {
       this.tab = 'health';
@@ -134,7 +152,21 @@ class AppState {
   pickDrive(i: number) {
     this.sel = i;
     this.place = 'drive';
-    this.switcherOpen = false;
+    this.inspect = null;
+  }
+
+  /** Opens a page of the drive (and a sub-page), clearing the selection. */
+  open(tab: Tab, sub?: string) {
+    this.place = 'drive';
+    this.tab = tab;
+    if (sub) this.subs[tab] = sub;
+    this.inspect = null;
+  }
+
+  /** Shows a place that isn't one drive. */
+  openPlace(place: Place) {
+    this.place = place;
+    this.inspect = null;
   }
 
   /** The sub-page shown on `tab`. */
@@ -153,7 +185,7 @@ class AppState {
   go(page: string) {
     const [tab, sub] = page.split('/');
     if (tab === 'folders') {
-      this.place = 'folders';
+      this.openPlace('folders');
       return;
     }
     if (!(TABS as string[]).includes(tab)) return;
@@ -161,6 +193,7 @@ class AppState {
     this.navGen++;
     this.place = 'drive';
     this.tab = tab as Tab;
+    this.inspect = null;
   }
 
   setTheme(name: string, save = true) {

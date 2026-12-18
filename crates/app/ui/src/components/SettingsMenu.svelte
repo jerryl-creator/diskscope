@@ -10,14 +10,13 @@
   function toggle(e: MouseEvent) {
     e.stopPropagation();
     app.settingsOpen = !app.settingsOpen;
-    app.switcherOpen = false;
   }
 </script>
 
 <svelte:window onclick={() => (app.settingsOpen = false)} onkeydown={(e) => e.key === 'Escape' && (app.settingsOpen = false)} />
 
 <div class="wrap">
-  <button class="ghost gear" class:on={app.settingsOpen} title={t('Settings')} onclick={toggle}><Icon name="GEAR_SIX" size={18} /></button>
+  <button class="ghost gear" class:on={app.settingsOpen} title={t('Settings')} onclick={toggle}><Icon name="GEAR_SIX" size={16} /> {t('Settings')}</button>
   {#if app.settingsOpen}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div class="pop" onclick={(e) => e.stopPropagation()}>
@@ -47,14 +46,18 @@
   .wrap {
     position: relative;
   }
+  .gear {
+    width: 100%;
+    justify-content: flex-start;
+  }
   .gear.on {
     color: var(--accent);
     background: var(--accent-soft);
   }
   .pop {
     position: absolute;
-    right: 0;
-    top: calc(100% + 8px);
+    left: 0;
+    bottom: calc(100% + 8px);
     z-index: 40;
     width: 340px;
     background: var(--card);
@@ -70,7 +73,7 @@
   @keyframes pop {
     from {
       opacity: 0;
-      transform: translateY(-4px);
+      transform: translateY(4px);
     }
   }
   .themes {

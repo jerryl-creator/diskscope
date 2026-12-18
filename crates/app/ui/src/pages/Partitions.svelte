@@ -60,6 +60,8 @@
   }
 
   async function act(f: () => Promise<PartsView>) {
+    // The table changes: drop the selection rather than show old numbers.
+    app.inspect = null;
     try {
       v = await f();
     } catch (e) {
@@ -138,10 +140,51 @@
             : { kind: 'set_type', number: f.row.number, type_idx: f.typeIdx };
     try {
       v = await partsApi.push(op);
+      app.inspect = null;
       dlg = null;
     } catch (e) {
       f.error = String(e);
     }
+  }
+
+  /** Shows a partition or free gap in the inspector, with its (dry-run) actions. */
+  function inspect(r: PartRow) {
+    if (r.kind === 'free') {
+      app.inspect = {
+        icon: 'PLUS',
+        title: t('free space'),
+        sub: r.size,
+        color: 'var(--weak)',
+        facts: [[t('Start'), String(r.start)], [t('End'), String(r.end)], [t('Size'), r.size]],
+        notes: r.free_hint ? [['var(--weak)', r.free_hint]] : [],
+        actions: [{ icon: 'PLUS', label: t('New partition'), run: () => form('new', r) }],
+      };
+      return;
+    }
+    const pending = r.mark === '+' ? t('New, not written yet') : r.mark === '~' ? t('Changed, not written yet') : null;
+    app.inspect = {
+      icon: 'SQUARES_FOUR',
+      title: `#${r.number} ${r.name || r.type_label}`,
+      sub: `${r.type_label} · ${r.size}`,
+      color: partColor(r.type_label),
+      notes: pending ? [[markColor(r.mark) ?? 'var(--yellow)', pending]] : [],
+      facts: [
+        [t('Number'), String(r.number)],
+        [t('Start'), String(r.start)],
+        [t('End'), String(r.end)],
+        [t('Size'), r.size],
+        [t('Type'), r.type_label],
+        ...(r.name ? ([[t('Name'), r.name]] as [string, string][]) : []),
+        ...(v?.style === 'mbr' ? ([[t('Bootable'), r.bootable ? t('yes') : t('no')]] as [string, string][]) : []),
+      ],
+      actions: [
+        { icon: 'ARROWS_OUT_LINE_HORIZONTAL', label: t('Grow…'), run: () => form('grow', r) },
+        { icon: 'TAG', label: t('Change type…'), run: () => form('type', r) },
+        ...(v?.style === 'gpt' ? [{ icon: 'PENCIL_SIMPLE', label: t('Rename…'), run: () => form('rename', r) }] : []),
+        ...(v?.style === 'mbr' ? [{ icon: 'LIGHTNING', label: t('Toggle boot flag'), run: () => push({ kind: 'boot', number: r.number, on: !r.bootable }) }] : []),
+        { icon: 'TRASH', label: t('Delete'), danger: true, run: () => { app.inspect = null; push({ kind: 'delete', number: r.number }); } },
+      ],
+    };
   }
 
   const markColor = (m: string) => (m === '+' ? GREEN : m === '~' ? YELLOW : undefined);
@@ -208,7 +251,7 @@
         <tbody>
           {#each v.rows as r}
             {#if r.kind === 'part'}
-              <tr style:color={markColor(r.mark)} class:marked={!!r.mark.trim()}>
+              <tr class="pick" class:picked={app.inspect?.title.startsWith(`#${r.number} `)} style:color={markColor(r.mark)} class:marked={!!r.mark.trim()} onclick={() => inspect(r)}>
                 <td class="mark">{r.mark}</td>
                 <td class="num">{r.number}</td>
                 <td class="num mono">{r.start}</td>
@@ -216,7 +259,8 @@
                 <td class="num">{r.size}</td>
                 <td><span class="row nowrap"><i class="sw" style:background={partColor(r.type_label)}></i>{r.type_label}</span></td>
                 <td>{r.name}{#if r.bootable}&nbsp;<span class="pill">boot</span>{/if}</td>
-                <td class="acts">
+                <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+                <td class="acts" onclick={(e) => e.stopPropagation()}>
                   <button class="plain" title={t('Grow…')} onclick={() => form('grow', r)}><Icon name="ARROWS_OUT_LINE_HORIZONTAL" /></button>
                   <button class="plain" title={t('Change type…')} onclick={() => form('type', r)}><Icon name="TAG" /></button>
                   {#if v.style === 'gpt'}<button class="plain" title={t('Rename…')} onclick={() => form('rename', r)}><Icon name="PENCIL_SIMPLE" /></button>{/if}
@@ -225,9 +269,9 @@
                 </td>
               </tr>
             {:else}
-              <tr class="freerow">
+              <tr class="freerow pick" onclick={() => inspect(r)}>
                 <td></td><td></td><td class="num mono weak">{r.start}</td><td class="num mono weak">{r.end}</td><td class="num weak">{r.size}</td><td colspan="2" class="weak"><em>{t('free space')}</em></td>
-                <td class="acts"><button class="small" onclick={() => form('new', r)}><Icon name="PLUS" /> {t('New partition')}</button></td>
+                <td class="acts"><button class="small" onclick={(e) => (e.stopPropagation(), form('new', r))}><Icon name="PLUS" /> {t('New partition')}</button></td>
               </tr>
             {/if}
           {/each}
@@ -395,7 +439,7 @@
     gap: 14px;
     align-items: start;
   }
-  @media (max-width: 1050px) {
+  @container (max-width: 820px) {
     .editor {
       grid-template-columns: 1fr;
     }

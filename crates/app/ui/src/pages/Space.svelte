@@ -8,7 +8,6 @@
   import Treemap from '../components/Treemap.svelte';
   import FolderList from '../components/FolderList.svelte';
   import FilesFinder from '../components/FilesFinder.svelte';
-  import Details from '../components/Details.svelte';
   import TrashDialog from '../components/TrashDialog.svelte';
   import CleanupDialog from '../components/CleanupDialog.svelte';
 
@@ -124,7 +123,6 @@
             <div class="scroll fill pad"><FilesFinder /></div>
           {/if}
         </div>
-        <Details folder={f} />
       </div>
 
       <div class="legend">
@@ -204,7 +202,7 @@
     color: var(--text);
     box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
   }
-  @media (max-width: 1100px) {
+  @container (max-width: 700px) {
     .views span {
       display: none;
     }

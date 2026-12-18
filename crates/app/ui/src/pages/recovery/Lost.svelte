@@ -62,6 +62,24 @@
       error = String(e);
     }
   }
+  /** Shows a found partition in the inspector. */
+  function inspectFound(f: NonNullable<typeof scan>['found'][number]) {
+    const state = f.state === 'in_table' ? [GREEN, t('in table')] : f.state === 'backup_only' ? [YELLOW, t('backup only')] : [YELLOW, t('missing')];
+    app.inspect = {
+      icon: 'MAGNIFYING_GLASS',
+      title: `${f.fs} · ${f.start}`,
+      sub: f.label || undefined,
+      color: partColor(f.fs === 'unknown' ? '' : f.fs),
+      notes: [state as [string, string]],
+      facts: [
+        [t('Start'), f.start],
+        [t('Size'), f.size],
+        [t('Filesystem'), f.fs],
+        [t('Label'), f.label || '—'],
+        [t('Found by'), f.by],
+      ],
+    };
+  }
   function toggle(i: number) {
     chosen = chosen.includes(i) ? chosen.filter((x) => x !== i) : [...chosen, i].sort((a, b) => a - b);
   }
@@ -117,8 +135,9 @@
             <thead><tr><th></th><th>{t('Start')}</th><th>{t('Size')}</th><th>{t('Filesystem')}</th><th>{t('Label')}</th><th>{t('Found by')}</th><th></th></tr></thead>
             <tbody>
               {#each s.found as f, i}
-                <tr class:picked={chosen.includes(i)}>
-                  <td><input type="checkbox" checked={chosen.includes(i)} disabled={!s.finished} onchange={() => toggle(i)} aria-label={`${i + 1}`} /></td>
+                <tr class="pick" class:picked={app.inspect?.title === `${f.fs} · ${f.start}`} onclick={() => inspectFound(f)}>
+                  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+                  <td onclick={(e) => e.stopPropagation()}><input type="checkbox" checked={chosen.includes(i)} disabled={!s.finished} onchange={() => toggle(i)} aria-label={`${i + 1}`} /></td>
                   <td class="mono">{f.start}</td>
                   <td>{f.size}</td>
                   <td><span class="pill" style:--c={partColor(f.fs === 'unknown' ? '' : f.fs)}>{f.fs}</span></td>
@@ -187,9 +206,6 @@
     border: 1px solid var(--line);
     border-radius: var(--radius);
     overflow: hidden;
-  }
-  tr.picked td {
-    background: color-mix(in srgb, var(--accent) 7%, transparent);
   }
   h3 {
     font-size: var(--fs-lg);

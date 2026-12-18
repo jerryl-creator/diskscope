@@ -4360,3 +4360,39 @@
 
 = Get data back
 > 找回資料
+
+= A counter worth watching: it should stay at zero.
+> 值得留意的計數器：它應該保持為零。
+
+= Below its failure threshold: the drive itself says this is failing.
+> 低於故障閾值：磁碟自身回報此項正在失效。
+
+= Bootable
+> 可開機
+
+= Changed, not written yet
+> 已變更，尚未寫入
+
+= Details
+> 詳細資訊
+
+= Device
+> 裝置
+
+= New, not written yet
+> 新建，尚未寫入
+
+= Number
+> 編號
+
+= Select a drive on the left.
+> 請在左側選擇一個磁碟。
+
+= Select a row on the page to see its details here.
+> 在頁面上選擇一列，即可在此查看詳細資訊。
+
+= yes
+> 是
+
+= no
+> 否

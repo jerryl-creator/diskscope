@@ -4360,3 +4360,39 @@
 
 = Get data back
 > Dapatkan semula data
+
+= A counter worth watching: it should stay at zero.
+> Pembilang yang perlu diperhatikan: ia sepatutnya kekal sifar.
+
+= Below its failure threshold: the drive itself says this is failing.
+> Di bawah ambang kegagalan: pemacu sendiri mengatakan ini sedang gagal.
+
+= Bootable
+> Boleh but
+
+= Changed, not written yet
+> Diubah, belum ditulis
+
+= Details
+> Butiran
+
+= Device
+> Peranti
+
+= New, not written yet
+> Baharu, belum ditulis
+
+= Number
+> Nombor
+
+= Select a drive on the left.
+> Pilih pemacu di sebelah kiri.
+
+= Select a row on the page to see its details here.
+> Pilih baris pada halaman untuk melihat butirannya di sini.
+
+= yes
+> ya
+
+= no
+> tidak

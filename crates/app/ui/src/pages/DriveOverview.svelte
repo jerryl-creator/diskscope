@@ -1,9 +1,9 @@
 <script lang="ts">
   // One drive at a glance: how full, how healthy, how it is laid out, and
   // the usual next steps.
-  import type { Drive } from '../lib/api';
+  import type { Drive, Partition } from '../lib/api';
   import { app, usage } from '../lib/state.svelte';
-  import { fillColor, human, partColor, statusColor, thousands, YELLOW } from '../lib/format';
+  import { fillColor, human, partColor, statusColor, YELLOW } from '../lib/format';
   import { t, tf } from '../lib/i18n';
   import Icon from '../components/Icon.svelte';
   import Ring from '../components/Ring.svelte';
@@ -16,16 +16,31 @@
   const hh = $derived(typeof h === 'object' ? h : null);
   const healthIcon = $derived(hh ? (hh.status === 'good' ? 'SHIELD_CHECK' : hh.status === 'warning' ? 'WARNING' : 'X_CIRCLE') : 'LOCK_SIMPLE');
 
-  const tiles = $derived(
-    [
-      [t('Temperature'), hh?.temperature_c != null ? `${hh.temperature_c} °C` : null],
-      [t('Powered on'), hh?.power_on_hours != null ? tf('{} hours', thousands(hh.power_on_hours)) : null],
-      [t('Life used'), hh?.life_used != null ? `${hh.life_used}%` : null],
-      [t('Written'), hh?.written != null ? human(hh.written) : null],
-      [t('Sector size'), drive.logical_sector === drive.physical_sector ? `${drive.logical_sector} B` : `${drive.logical_sector} / ${drive.physical_sector} B`],
-      [t('Connection'), drive.bus || null],
-    ].filter((x) => x[1] != null) as [string, string][],
-  );
+  /** Shows a partition in the inspector. */
+  function inspect(p: Partition) {
+    const used = p.fs_total != null && p.fs_free != null ? (p.fs_total - p.fs_free) / Math.max(p.fs_total, 1) : undefined;
+    const mounted = p.mount && p.mount !== '[swap]' ? p.mount : null;
+    app.inspect = {
+      icon: 'SQUARES_FOUR',
+      title: p.name,
+      sub: `${p.fs ?? t('unknown filesystem')} · ${human(p.size)}`,
+      color: partColor(p.fs),
+      frac: used,
+      facts: [
+        [t('Device'), p.path],
+        [t('Filesystem'), p.fs ?? '—'],
+        [t('Size'), human(p.size)],
+        [t('Start'), human(p.start)],
+        [t('Mounted at'), p.mount ?? '—'],
+        ...(p.fs_total != null && p.fs_free != null ? ([[t('Free space'), tf('{} free of {}', human(p.fs_free), human(p.fs_total))]] as [string, string][]) : []),
+      ],
+      actions: [
+        ...(mounted ? [{ icon: 'CHART_PIE_SLICE', label: t('See what uses the space'), run: () => app.go('space') }] : []),
+        { icon: 'TREE_STRUCTURE', label: t('Storage map'), run: () => app.go('health/map') },
+        { icon: 'SQUARES_FOUR', label: t('Partitions'), run: () => app.go('partitions') },
+      ],
+    };
+  }
 
   const actions: [string, string, string, string][] = [
     ['space', 'CHART_PIE_SLICE', 'See what uses the space', 'Largest folders first, and what is safe to clean up.'],
@@ -71,14 +86,6 @@
   </div>
 {/if}
 
-{#if tiles.length}
-  <div class="tiles">
-    {#each tiles as [label, value]}
-      <div class="tile"><span class="label">{label}</span><span class="value ell">{value}</span></div>
-    {/each}
-  </div>
-{/if}
-
 <div class="cols">
   <section class="section">
     <div class="section-head"><h2>{t('Partitions')}</h2><button class="ghost small" onclick={() => app.go('partitions')}>{t('Open')} <Icon name="ARROW_RIGHT" size={12} /></button></div>
@@ -88,7 +95,7 @@
         <tbody>
           {#each drive.partitions as p}
             {@const used = p.fs_total != null && p.fs_free != null ? (p.fs_total - p.fs_free) / Math.max(p.fs_total, 1) : null}
-            <tr>
+            <tr class="pick" class:picked={app.inspect?.title === p.name} onclick={() => inspect(p)}>
               <td><span class="row nowrap"><i class="sw" style:background={partColor(p.fs)}></i>{p.name}</span></td>
               <td>{p.fs ?? '—'}</td>
               <td class="num">{human(p.size)}</td>
@@ -130,8 +137,8 @@
     display: flex;
     gap: 28px;
     align-items: center;
-    padding: 22px 26px;
-    margin-bottom: 14px;
+    padding: 20px 22px;
+    margin-bottom: 18px;
   }
   .facts {
     flex: 1;
@@ -171,15 +178,12 @@
     gap: 4px;
     margin-bottom: 14px;
   }
-  .tiles {
-    margin-bottom: 22px;
-  }
   .cols {
     display: grid;
     grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
     gap: 22px;
   }
-  @media (max-width: 1000px) {
+  @container (max-width: 760px) {
     .cols {
       grid-template-columns: 1fr;
     }

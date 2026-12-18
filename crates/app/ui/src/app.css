@@ -1,7 +1,7 @@
-/* DiskSight's look: one type scale, flat surfaces with hairline borders,
-   and a few shared building blocks (section, tiles, bars, tables, the
-   danger zone) so every page reads the same way. Colours come from the
-   theme (themes.css). */
+/* DiskSight's look: a dense, calm work tool. Three panes divided by
+   hairlines, small corners, one compact type scale, and shared building
+   blocks (panels, tiles, bars, tables, the danger zone) so every page reads
+   the same way. Colours come from the theme (themes.css). */
 
 @font-face {
   font-family: 'Phosphor';
@@ -10,8 +10,8 @@
 }
 
 :root {
-  --radius: 12px;
-  --radius-lg: 16px;
+  --radius: 7px;
+  --radius-lg: 10px;
   --line: color-mix(in srgb, var(--border) 70%, transparent);
   --hover: color-mix(in srgb, var(--text) 6%, transparent);
   --raised: color-mix(in srgb, var(--card) 70%, var(--bg));
@@ -20,12 +20,14 @@
   --green: #34c759;
   --yellow: #e8a317;
   --red: #ef4b4b;
-  --fs-xs: 12px;
-  --fs-sm: 13px;
-  --fs: 14px;
-  --fs-lg: 16px;
-  --fs-xl: 20px;
-  --fs-2xl: 26px;
+  --fs-xs: 11px;
+  --fs-sm: 12.5px;
+  --fs: 13.5px;
+  --fs-lg: 15px;
+  --fs-xl: 18px;
+  --fs-2xl: 22px;
+  --pane: color-mix(in srgb, var(--sidebar) 85%, var(--bg));
+  --row: 30px;
   font-family: 'Inter', 'Noto Sans', 'Noto Sans CJK SC', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
   font-size: var(--fs);
   line-height: 1.5;
@@ -71,9 +73,9 @@ button {
   color: var(--text);
   background: var(--raised);
   border: 1px solid var(--line);
-  border-radius: 9px;
-  padding: 6px 12px;
-  min-height: 32px;
+  border-radius: 6px;
+  padding: 4px 11px;
+  min-height: 28px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -130,8 +132,8 @@ button.plain {
 }
 
 button.small {
-  min-height: 26px;
-  padding: 3px 10px;
+  min-height: 24px;
+  padding: 2px 9px;
   font-size: var(--fs-sm);
 }
 
@@ -149,9 +151,9 @@ input:not([type]) {
   color: var(--text);
   background-color: var(--bg);
   border: 1px solid var(--line);
-  border-radius: 9px;
-  padding: 6px 10px;
-  min-height: 32px;
+  border-radius: 6px;
+  padding: 4px 9px;
+  min-height: 28px;
 }
 
 input::placeholder {
@@ -263,7 +265,7 @@ code {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  padding: 18px 20px;
+  padding: 14px 16px;
 }
 
 .card.tight {
@@ -291,7 +293,7 @@ code {
 }
 
 .section-head h2 {
-  font-size: var(--fs-lg);
+  font-size: var(--fs);
   font-weight: 650;
 }
 
@@ -304,7 +306,7 @@ code {
 .label {
   font-size: var(--fs-xs);
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--weak);
 }
@@ -312,15 +314,17 @@ code {
 /* Stat tiles: a label over a big value. */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
 }
 
 .tile {
   background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 12px 14px;
+  padding: 10px 14px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -328,7 +332,7 @@ code {
 }
 
 .tile .value {
-  font-size: var(--fs-xl);
+  font-size: var(--fs-lg);
   font-weight: 650;
   line-height: 1.25;
 }
@@ -425,7 +429,7 @@ code {
 
 .chip {
   border-radius: 999px;
-  min-height: 28px;
+  min-height: 24px;
   padding: 3px 12px;
   font-size: var(--fs-sm);
   background: transparent;
@@ -448,15 +452,19 @@ table.data th {
   text-align: left;
   font-size: var(--fs-xs);
   font-weight: 600;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--weak);
   padding: 6px 10px;
   border-bottom: 1px solid var(--line);
+  background: var(--raised);
+  position: sticky;
+  top: 0;
 }
 
 table.data td {
-  padding: 7px 10px;
+  height: var(--row);
+  padding: 3px 10px;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 35%, transparent);
 }
 
@@ -542,7 +550,7 @@ table.data .num {
 }
 
 .tool-head h2 {
-  font-size: var(--fs-xl);
+  font-size: var(--fs-lg);
   font-weight: 650;
 }
 
@@ -608,4 +616,31 @@ table.data .num {
 .done .stepper .n {
   background: var(--accent);
   color: white;
+}
+
+/* Clickable rows that fill the inspector. */
+table.data tr.pick {
+  cursor: pointer;
+}
+
+table.data tr.picked td {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+table.data tr.picked td:first-child {
+  box-shadow: inset 2px 0 var(--accent);
+}
+
+/* A page's title row: name, one line, actions on the right. */
+.page-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.page-title h1 {
+  font-size: var(--fs-xl);
+  font-weight: 650;
+  letter-spacing: -0.01em;
 }
