@@ -68,123 +68,131 @@
   const running = $derived(!!scan && !scan.finished);
 </script>
 
-<div class="card">
-  <p class="weak">{t("Finds partitions that vanished from the disk's table, so a missing drive letter can come back. It looks at the backup GPT, filesystem headers at every 1 MiB and old cylinder boundaries, and NTFS backup boot sectors. The scan only reads.")}</p>
-  <label class="row"><input type="radio" bind:group={useImage} value={false} disabled={running} /> {t('Disk')} <span class="weak">{drive ? `${drive.model || drive.name} (${drive.name})` : '—'}</span></label>
-  <label class="row"><input type="radio" bind:group={useImage} value={true} disabled={running} /> {t('Disk image file')}
-    <input type="text" class="grow" bind:value={image} disabled={running || !useImage} placeholder={t('path to a .img made with Image disk')} /></label>
-  <label class="row"><input type="checkbox" bind:checked={deep} disabled={running} /> {t('Deep scan: also look inside filesystems that were found (slower; finds partitions hidden by a stale header)')}</label>
-  <div class="row">
+<div class="tool-head">
+  <h2>{t('Lost partitions')}</h2>
+  <p>{t("Finds partitions that vanished from the disk's table, so a missing drive letter can come back. It looks at the backup GPT, filesystem headers at every 1 MiB and old cylinder boundaries, and NTFS backup boot sectors. The scan only reads.")}</p>
+</div>
+
+<section class="card tool-card">
+  <div class="choices">
+    <label class="choice" class:on={!useImage}>
+      <input type="radio" bind:group={useImage} value={false} disabled={running} />
+      <Icon name="HARD_DRIVE" size={18} />
+      <span class="grow"><strong>{t('Disk')}</strong> <span class="weak small">{drive ? `${drive.model || drive.name} (${drive.name})` : '—'}</span></span>
+    </label>
+    <label class="choice" class:on={useImage}>
+      <input type="radio" bind:group={useImage} value={true} disabled={running} />
+      <Icon name="FILE" size={18} />
+      <strong>{t('Disk image file')}</strong>
+      <input type="text" class="grow" bind:value={image} disabled={running || !useImage} placeholder={t('path to a .img made with Image disk')} />
+    </label>
+  </div>
+  <label class="row nowrap small"><input type="checkbox" bind:checked={deep} disabled={running} /> {t('Deep scan: also look inside filesystems that were found (slower; finds partitions hidden by a stale header)')}</label>
+  {#if error}<Callout color={RED} icon="X_CIRCLE" title={t("Can't scan this")} body={error} />{/if}
+  <div class="actions">
     {#if running}
       <button onclick={() => recApi.lostStop()}><Icon name="STOP" /> {t('Stop')}</button>
     {:else}
-      <button class="primary" onclick={start}><Icon name="PLAY" /> {t('Scan')}</button>
+      <button class="primary" onclick={start}><Icon name="MAGNIFYING_GLASS" /> {t('Scan')}</button>
     {/if}
   </div>
-  {#if error}<Callout color={RED} icon="X_CIRCLE" title={t("Can't scan this")} body={error} />{/if}
-</div>
+</section>
 
 {#if scan}
   {@const s = scan}
   {#if s.error}
     <Callout color={RED} icon="X_CIRCLE" title={t('The scan failed')} body={s.error} />
   {:else}
-    <div class="card">
+    <section class="card tool-card">
       {#if !s.finished}
-        <p class="weak">{s.line}</p>
-        <div class="bar"><div style:width="{s.fraction * 100}%"></div></div>
+        <div class="row"><span class="spin"></span><span class="weak small">{s.line}</span></div>
+        <div class="progress"><div style:width="{s.fraction * 100}%"></div></div>
       {:else}
-        <p><strong style:color={s.missing ? YELLOW : undefined}>{s.summary}</strong></p>
+        <strong style:color={s.missing ? YELLOW : undefined}>{s.summary}</strong>
         {#if s.read_only}<Callout color={YELLOW} icon="LOCK_SIMPLE" title={t("The current table can't be changed here")} body={s.read_only} />{/if}
       {/if}
       {#if s.found.length}
-        <table>
-          <thead><tr><th></th><th>{t('Start')}</th><th>{t('Size')}</th><th>{t('Filesystem')}</th><th>{t('Label')}</th><th>{t('Found by')}</th><th></th></tr></thead>
-          <tbody>
-            {#each s.found as f, i}
-              <tr>
-                <td><input type="checkbox" checked={chosen.includes(i)} disabled={!s.finished} onchange={() => toggle(i)} aria-label={`${i + 1}`} /></td>
-                <td>{f.start}</td>
-                <td>{f.size}</td>
-                <td style:color={partColor(f.fs === 'unknown' ? '' : f.fs)}>{f.fs}</td>
-                <td>{f.label}</td>
-                <td class="weak">{f.by}</td>
-                <td>
-                  {#if f.state === 'in_table'}<span class="pill" style:--c={GREEN}>{t('in table')}</span>
-                  {:else if f.state === 'backup_only'}<span class="pill" style:--c={YELLOW}>{t('backup only')}</span>
-                  {:else}<span class="pill" style:--c={YELLOW}>{t('missing')}</span>{/if}
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
+        <div class="tablewrap">
+          <table class="data">
+            <thead><tr><th></th><th>{t('Start')}</th><th>{t('Size')}</th><th>{t('Filesystem')}</th><th>{t('Label')}</th><th>{t('Found by')}</th><th></th></tr></thead>
+            <tbody>
+              {#each s.found as f, i}
+                <tr class:picked={chosen.includes(i)}>
+                  <td><input type="checkbox" checked={chosen.includes(i)} disabled={!s.finished} onchange={() => toggle(i)} aria-label={`${i + 1}`} /></td>
+                  <td class="mono">{f.start}</td>
+                  <td>{f.size}</td>
+                  <td><span class="pill" style:--c={partColor(f.fs === 'unknown' ? '' : f.fs)}>{f.fs}</span></td>
+                  <td>{f.label}</td>
+                  <td class="weak">{f.by}</td>
+                  <td>
+                    {#if f.state === 'in_table'}<span class="pill" style:--c={GREEN}>{t('in table')}</span>
+                    {:else if f.state === 'backup_only'}<span class="pill" style:--c={YELLOW}>{t('backup only')}</span>
+                    {:else}<span class="pill" style:--c={YELLOW}>{t('missing')}</span>{/if}
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
       {/if}
-    </div>
+    </section>
 
     {#if s.finished && s.found.length && hint}
-      <div class="card">
+      <section class="card tool-card">
         <h3>{t('Restore')}</h3>
-        <div class="row">
-          <span>{t('Partition table:')}</span>
-          <select value={hint.gpt ? 'gpt' : 'mbr'} onchange={(e) => (gpt = (e.currentTarget as HTMLSelectElement).value === 'gpt')}>
-            <option value="gpt">GPT</option><option value="mbr">MBR</option>
-          </select>
-          <span class="weak">{hint.rebuild ? t('a new table is written that lists the chosen partitions') : t('missing partitions are added to the current table')}</span>
+        <div class="form">
+          <span class="label-cell">{t('Partition table:')}</span>
+          <div class="row nowrap">
+            <select value={hint.gpt ? 'gpt' : 'mbr'} onchange={(e) => (gpt = (e.currentTarget as HTMLSelectElement).value === 'gpt')}>
+              <option value="gpt">GPT</option><option value="mbr">MBR</option>
+            </select>
+            <span class="weak small">{hint.rebuild ? t('a new table is written that lists the chosen partitions') : t('missing partitions are added to the current table')}</span>
+          </div>
         </div>
         {#if hint.overlap}<Callout color={RED} icon="WARNING" title={t('The chosen partitions overlap')} body={t('Untick one of each overlapping pair.')} />{/if}
         <p class="weak small">{t('Next you see the change in the partition editor as a dry run. The current table area is backed up before anything is written, and can be restored from there.')}</p>
-        <button class="primary" disabled={hint.overlap || !chosen.length} onclick={restore}><Icon name="ARROW_U_UP_LEFT" /> {t('Review restore in partition editor…')}</button>
-      </div>
+        <div class="actions">
+          <button class="primary" disabled={hint.overlap || !chosen.length} onclick={restore}><Icon name="ARROW_U_UP_LEFT" /> {t('Review restore in partition editor…')}</button>
+        </div>
+      </section>
     {/if}
   {/if}
 {/if}
 
 <style>
-  .card {
-    margin-bottom: 14px;
-  }
-  .card > p:first-child {
-    margin-top: 0;
-  }
-  .row {
+  .choices {
     display: flex;
-    gap: 10px;
-    align-items: center;
-    flex-wrap: wrap;
-    margin: 8px 0;
+    flex-direction: column;
+    gap: 6px;
   }
-  .grow {
-    flex: 1;
+  .choice {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+  }
+  .choice.on {
+    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+    background: color-mix(in srgb, var(--accent) 6%, transparent);
+  }
+  .choice input[type='text'] {
     min-width: 260px;
   }
-  .bar {
-    height: 10px;
-    border-radius: 5px;
-    background: var(--track);
+  .progress {
+    height: 6px;
+  }
+  .tablewrap {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     overflow: hidden;
   }
-  .bar div {
-    height: 100%;
-    background: var(--accent);
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-    margin-top: 8px;
-  }
-  th {
-    text-align: left;
-    color: var(--weak);
-    font-weight: 600;
-    padding: 4px 8px;
-  }
-  td {
-    padding: 5px 8px;
-    border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  tr.picked td {
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
   }
   h3 {
-    margin: 0 0 8px;
-    font-size: 15px;
+    font-size: var(--fs-lg);
+    font-weight: 650;
   }
 </style>

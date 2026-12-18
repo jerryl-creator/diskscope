@@ -20,8 +20,8 @@
     align-items: center;
     border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
     background: color-mix(in srgb, var(--c) 9%, var(--card));
-    border-radius: 14px;
-    padding: 12px 16px;
+    border-radius: var(--radius);
+    padding: 12px 14px;
     margin-bottom: 10px;
   }
   .text {

@@ -1,61 +1,231 @@
 <script lang="ts">
+  // One drive at a glance: how full, how healthy, how it is laid out, and
+  // the usual next steps.
   import type { Drive } from '../lib/api';
   import { app, usage } from '../lib/state.svelte';
-  import { human, thousands } from '../lib/format';
+  import { fillColor, human, partColor, statusColor, thousands, YELLOW } from '../lib/format';
   import { t, tf } from '../lib/i18n';
   import Icon from '../components/Icon.svelte';
-  import DriveCard from '../components/DriveCard.svelte';
+  import Ring from '../components/Ring.svelte';
+  import LayoutBar from '../components/LayoutBar.svelte';
 
-  let { drive, index }: { drive: Drive; index: number } = $props();
+  let { drive }: { drive: Drive; index: number } = $props();
   const u = $derived(usage(drive));
+  const frac = $derived(u.cap > 0 ? u.used / u.cap : null);
   const h = $derived(app.health[drive.name]);
   const hh = $derived(typeof h === 'object' ? h : null);
-  const tiles = $derived([
-    ['CHART_PIE_SLICE', t('Free space'), u.cap > 0 ? tf('{} of {}', human(u.cap - u.used), human(u.cap)) : t('Not mounted')],
-    ['HEARTBEAT', t('Health'), hh ? hh.status_text : h ? t('Needs admin') : t('Reading health…')],
-    ['THERMOMETER', t('Temperature'), hh?.temperature_c != null ? `${hh.temperature_c} °C` : '—'],
-    ['CLOCK', t('Powered on'), hh?.power_on_hours != null ? tf('{} hours', thousands(hh.power_on_hours)) : '—'],
-  ]);
+  const healthIcon = $derived(hh ? (hh.status === 'good' ? 'SHIELD_CHECK' : hh.status === 'warning' ? 'WARNING' : 'X_CIRCLE') : 'LOCK_SIMPLE');
+
+  const tiles = $derived(
+    [
+      [t('Temperature'), hh?.temperature_c != null ? `${hh.temperature_c} °C` : null],
+      [t('Powered on'), hh?.power_on_hours != null ? tf('{} hours', thousands(hh.power_on_hours)) : null],
+      [t('Life used'), hh?.life_used != null ? `${hh.life_used}%` : null],
+      [t('Written'), hh?.written != null ? human(hh.written) : null],
+      [t('Sector size'), drive.logical_sector === drive.physical_sector ? `${drive.logical_sector} B` : `${drive.logical_sector} / ${drive.physical_sector} B`],
+      [t('Connection'), drive.bus || null],
+    ].filter((x) => x[1] != null) as [string, string][],
+  );
+
+  const actions: [string, string, string, string][] = [
+    ['space', 'CHART_PIE_SLICE', 'See what uses the space', 'Largest folders first, and what is safe to clean up.'],
+    ['health/smart', 'HEARTBEAT', 'Check its health', 'What the drive reports about itself, and how that changed.'],
+    ['tests/surface', 'GRID_FOUR', 'Scan for bad sectors', 'Reads every sector and maps the slow and unreadable ones. Read-only.'],
+    ['recover/assistant', 'LIFEBUOY', 'Get data back', 'Answer a few questions and get the safest steps for your situation.'],
+  ];
 </script>
 
-<div class="tiles">
-  {#each tiles as [icon, label, value]}
-    <div class="card tile">
-      <span class="weak small"><Icon name={icon} size={13} /> {label}</span>
-      <strong>{value}</strong>
+<section class="hero card">
+  <Ring size={136} {frac} color={fillColor(frac ?? 0)} center={frac == null ? '—' : `${Math.round(frac * 100)}%`} under={frac == null ? t('not mounted') : t('used')} />
+  <div class="facts">
+    <div>
+      <span class="label">{t('Free space')}</span>
+      {#if u.cap > 0}
+        <p class="big">{human(u.cap - u.used)} <span class="weak">{tf('free of {}', human(u.cap))}</span></p>
+      {:else}
+        <p class="big weak">{t('Not mounted')}</p>
+      {/if}
     </div>
-  {/each}
-</div>
+    <div class="health" style:--c={hh ? statusColor(hh.status) : 'var(--weak)'}>
+      <Icon name={healthIcon} size={18} color="var(--c)" />
+      <div>
+        <strong>{hh ? hh.status_text : h ? t('Health needs admin') : t('Reading health…')}</strong>
+        {#if hh?.notes.length}<div class="weak small">{hh.notes[0]}</div>{/if}
+      </div>
+    </div>
+    <div class="layout">
+      <LayoutBar {drive} height={30} />
+      <div class="legend">
+        {#each drive.partitions as p}
+          <span><i style:background={partColor(p.fs)}></i>{p.mount && p.mount !== '[swap]' ? p.mount : p.name} <span class="weak">{human(p.size)}</span></span>
+        {/each}
+        {#if !drive.partitions.length}<span class="weak">{t('No partitions')}</span>{/if}
+      </div>
+    </div>
+  </div>
+</section>
 
-{#if hh && hh.notes.length}
-  <div class="card notes">
-    {#each hh.notes as n}<p><Icon name="WARNING" color="#e8a317" /> {n}</p>{/each}
+{#if hh && hh.notes.length > 1}
+  <div class="notes">
+    {#each hh.notes.slice(1) as n}<p class="small"><Icon name="WARNING" size={14} color={YELLOW} /> {n}</p>{/each}
   </div>
 {/if}
 
-<DriveCard {drive} {index} showName={false} />
+{#if tiles.length}
+  <div class="tiles">
+    {#each tiles as [label, value]}
+      <div class="tile"><span class="label">{label}</span><span class="value ell">{value}</span></div>
+    {/each}
+  </div>
+{/if}
+
+<div class="cols">
+  <section class="section">
+    <div class="section-head"><h2>{t('Partitions')}</h2><button class="ghost small" onclick={() => app.go('partitions')}>{t('Open')} <Icon name="ARROW_RIGHT" size={12} /></button></div>
+    <div class="card flush">
+      <table class="data">
+        <thead><tr><th>{t('Name')}</th><th>{t('Filesystem')}</th><th class="num">{t('Size')}</th><th>{t('Mounted at')}</th><th>{t('Used')}</th></tr></thead>
+        <tbody>
+          {#each drive.partitions as p}
+            {@const used = p.fs_total != null && p.fs_free != null ? (p.fs_total - p.fs_free) / Math.max(p.fs_total, 1) : null}
+            <tr>
+              <td><span class="row nowrap"><i class="sw" style:background={partColor(p.fs)}></i>{p.name}</span></td>
+              <td>{p.fs ?? '—'}</td>
+              <td class="num">{human(p.size)}</td>
+              <td class="weak ell">{p.mount ?? '—'}</td>
+              <td class="use">
+                {#if used != null}
+                  <div class="progress"><div style:width="{used * 100}%" style:--c={fillColor(used)}></div></div>
+                  <span class="weak xsmall">{tf('{} free', human(p.fs_free ?? 0))}</span>
+                {:else}<span class="weak">—</span>{/if}
+              </td>
+            </tr>
+          {:else}
+            <tr><td colspan="5" class="weak">{t('No partitions')}</td></tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head"><h2>{t('Next steps')}</h2></div>
+    <div class="acts">
+      {#each actions as [page, icon, title, body]}
+        <button class="act" onclick={() => app.go(page)}>
+          <span class="ico"><Icon name={icon} size={20} color="var(--accent)" /></span>
+          <span class="grow">
+            <strong>{t(title)}</strong>
+            <span class="weak small">{t(body)}</span>
+          </span>
+          <Icon name="CARET_RIGHT" size={14} color="var(--weak)" />
+        </button>
+      {/each}
+    </div>
+  </section>
+</div>
 
 <style>
-  .tiles {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-    gap: 14px;
-    margin-bottom: 16px;
+  .hero {
+    display: flex;
+    gap: 28px;
+    align-items: center;
+    padding: 22px 26px;
+    margin-bottom: 14px;
   }
-  .tile {
+  .facts {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .big {
+    font-size: var(--fs-2xl);
+    font-weight: 650;
+    line-height: 1.2;
+  }
+  .big .weak {
+    font-size: var(--fs-lg);
+    font-weight: 500;
+  }
+  .health {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--c) 10%, transparent);
+  }
+  .health strong {
+    color: var(--c);
+  }
+  .layout {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .notes {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    padding: 14px 16px;
+    margin-bottom: 14px;
   }
-  .tile strong {
-    font-size: 20px;
-    font-weight: 600;
+  .tiles {
+    margin-bottom: 22px;
   }
-  .notes {
-    margin-bottom: 16px;
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+    gap: 22px;
   }
-  .notes p {
-    margin: 4px 0;
+  @media (max-width: 1000px) {
+    .cols {
+      grid-template-columns: 1fr;
+    }
+  }
+  .sw {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    flex: none;
+  }
+  .use {
+    width: 140px;
+  }
+  .use .progress {
+    height: 5px;
+    margin-bottom: 2px;
+  }
+  .acts {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .act {
+    background: var(--card);
+    justify-content: flex-start;
+    text-align: left;
+    gap: 14px;
+    padding: 12px 14px;
+    white-space: normal;
+    border-radius: var(--radius);
+  }
+  .act:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    background: var(--card);
+  }
+  .act .grow {
+    display: flex;
+    flex-direction: column;
+  }
+  .ico {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: var(--accent-soft);
+    display: grid;
+    place-items: center;
+    flex: none;
   }
 </style>

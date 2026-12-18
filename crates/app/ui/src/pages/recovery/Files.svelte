@@ -255,14 +255,17 @@
   const shownSrc = $derived(st?.current ?? selSrc);
 </script>
 
-<div class="steps">
+<div class="tool-head">
+  <h2>{t('Recover files')}</h2>
+</div>
+<ol class="stepper">
   {#each ['Pick the drive', 'Find files', 'Save them'] as name, k}
     {@const n = k + 1}
-    <span class="dot" class:done={n < step} class:now={n === step}>{#if n < step}<Icon name="CHECK" size={13} />{:else}{n}{/if}</span>
-    <span class:weak={n > step} class:strong={n === step}>{t(name)}</span>
-    {#if n < 3}<span class="line" class:done={n < step}></span>{/if}
+    <li class:on={n === step} class:done={n < step}>
+      <span class="n">{#if n < step}<Icon name="CHECK" size={12} />{:else}{n}{/if}</span>{t(name)}
+    </li>
   {/each}
-</div>
+</ol>
 
 {#if folded && st?.current}
   <div class="folded">
@@ -494,55 +497,19 @@
 {/if}
 
 <style>
-  .steps {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-  .dot {
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    border: 1px solid var(--border);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 13px;
-    color: var(--weak);
-    flex: none;
-  }
-  .dot.now {
-    border: none;
-    background: color-mix(in srgb, var(--accent) 20%, transparent);
-    color: var(--accent);
-  }
-  .dot.done {
-    border: none;
-    background: color-mix(in srgb, #34c759 20%, transparent);
-    color: #34c759;
-  }
-  .strong {
-    font-weight: 700;
-  }
-  .line {
-    flex: 1;
-    max-width: 120px;
-    height: 1px;
-    background: var(--border);
-  }
-  .line.done {
-    background: color-mix(in srgb, #34c759 50%, transparent);
-  }
   .card {
     margin-bottom: 12px;
+  }
+  .stepper {
+    max-width: 820px;
   }
   .folded {
     display: flex;
     align-items: center;
     gap: 10px;
-    background: var(--track);
-    border-radius: 12px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 10px 14px;
     margin-bottom: 12px;
   }
@@ -575,8 +542,12 @@
     text-align: left;
     width: 100%;
     padding: 14px;
-    border-radius: 12px;
+    border-radius: var(--radius);
     height: auto;
+    white-space: normal;
+  }
+  .choice:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
   }
   .choice span {
     display: flex;
@@ -858,7 +829,7 @@
   }
   .problems {
     margin: 4px 0 0;
-    color: #e8a317;
+    color: var(--yellow);
     font-size: 13px;
   }
 </style>

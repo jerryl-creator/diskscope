@@ -15,11 +15,10 @@
 <style>
   .plan {
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 10px 14px;
-    margin-top: 10px;
-    font-size: 13px;
+    font-size: var(--fs-sm);
   }
   p {
     margin: 2px 0;

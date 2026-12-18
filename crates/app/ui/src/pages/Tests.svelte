@@ -5,7 +5,6 @@
   import { GREEN, RED, YELLOW, statusColor } from '../lib/format';
   import { t, tf } from '../lib/i18n';
   import Icon from '../components/Icon.svelte';
-  import Segmented from '../components/Segmented.svelte';
   import Callout from '../components/Callout.svelte';
   import Repair from '../components/Repair.svelte';
   import AdminButton from '../components/AdminButton.svelte';
@@ -14,9 +13,9 @@
   import VolPicker from '../components/VolPicker.svelte';
 
   let { drive }: { drive: Drive } = $props();
-  type Sub = 'surface' | 'speed' | 'verify';
   const demo = app.info?.demo ?? '';
-  let sub = $state<Sub>((['speed', 'verify'].includes(demo) ? demo : app.takeSub(['surface', 'speed', 'verify'] as const, 'surface')) as Sub);
+  // Which test shows is picked in the page bar.
+  const sub = $derived(app.subOf('tests'));
 
   // ---- shared
   let vols = $state<Vol[]>([]);
@@ -101,234 +100,229 @@
   const stateColor = (s: string) => (s === 'clean' ? GREEN : s === 'errors' ? RED : s === 'stopped' ? YELLOW : 'var(--text)');
 </script>
 
-<p class="weak intro">{t('Check how a drive reads, writes and performs.')}</p>
-<div class="top">
-  <Segmented
-    bind:value={sub}
-    items={[
-      ['surface', 'GRID_FOUR', 'Surface scan (read-only)'],
-      ['speed', 'LIGHTNING', 'Speed'],
-      ['verify', 'SHIELD_CHECK', 'Fill & verify'],
-    ]}
-  />
-</div>
 {#if error}<Callout color={RED} icon="X_CIRCLE" title={t('Could not start')} body={error} />{/if}
 
 {#if sub === 'surface'}
-  <div class="card">
-    <p class="weak">{t('Reads the whole disk and maps how fast each part answers, so weak or failing areas show up. Every 1 MiB block is read and timed; failed blocks are re-read per sector. Nothing is written.')}</p>
-    {#if surfElsewhere}
-      <p style:color={YELLOW}>{tf('A surface scan of {} is running. One scan at a time.', surfElsewhere.disk)}</p>
-    {:else if surfHere && !surfHere.finished}
-      <button onclick={() => testsApi.surfaceStop()}><Icon name="STOP" /> {t('Stop')}</button>
-    {:else}
-      <div class="row">
+  <section class="setup card">
+    <div class="intro">
+      <h2>{t('Surface scan (read-only)')}</h2>
+      <p class="weak small">{t('Reads the whole disk and maps how fast each part answers, so weak or failing areas show up. Every 1 MiB block is read and timed; failed blocks are re-read per sector. Nothing is written.')}</p>
+    </div>
+    <div class="go">
+      {#if surfElsewhere}
+        <p class="small" style:color={YELLOW}>{tf('A surface scan of {} is running. One scan at a time.', surfElsewhere.disk)}</p>
+      {:else if surfHere && !surfHere.finished}
+        <button onclick={() => testsApi.surfaceStop()}><Icon name="STOP" /> {t('Stop')}</button>
+      {:else}
         <button class="primary" onclick={startSurface}><Icon name="PLAY" /> {t('Start scan')}</button>
-        {#if app.info?.elevated === false}<span class="weak small">{t('Reading a whole disk needs administrator rights.')}</span><AdminButton />{/if}
-      </div>
-    {/if}
-  </div>
+        {#if app.info?.elevated === false}<span class="weak xsmall">{t('Reading a whole disk needs administrator rights.')}</span><AdminButton />{/if}
+      {/if}
+    </div>
+  </section>
 
   {#if surfHere}
     {@const s = surfHere}
-    <div class="card">
+    <section class="card result">
       {#if s.error}
         <Callout color={RED} icon="X_CIRCLE" title={t('The scan failed')} body={s.error} />
       {:else}
-        <p class="row"><strong style:color={stateColor(s.state)}>{s.state_text}</strong> <span class="weak">{s.line}</span></p>
-        <div class="bar"><div style:width="{s.fraction * 100}%"></div><span>{Math.round(s.fraction * 100)}%</span></div>
-        <BlockMap cells={s.cells} colors={SURF} bind:squares />
-        <p class="legend">
+        <div class="row">
+          <strong style:color={stateColor(s.state)}>{s.state_text}</strong>
+          <span class="weak small grow">{s.line}</span>
+          <strong>{Math.round(s.fraction * 100)}%</strong>
+        </div>
+        <div class="progress"><div style:width="{s.fraction * 100}%" style:--c={stateColor(s.state) === 'var(--text)' ? 'var(--accent)' : stateColor(s.state)}></div></div>
+        <div class="map"><BlockMap cells={s.cells} colors={SURF} bind:squares /></div>
+        <div class="legend">
           <span class="weak">{s.square}</span>
-          {#each s.legend as [label, n], i}<span><i style:background={SURF[i + 1]}></i>{label} {n}</span>{/each}
-        </p>
+          {#each s.legend as [label, n], i}<span><i style:background={SURF[i + 1]}></i>{label} <span class="weak">{n}</span></span>{/each}
+        </div>
         {#if s.bad_count}
           <Callout color={RED} icon="WARNING" title={tf('{} unreadable sector(s)', s.bad_count)} body={tf('LBA {}{}', s.bad_first.join(', '), s.bad_count > s.bad_first.length ? ', …' : '')} />
         {/if}
       {/if}
-    </div>
+    </section>
     <Repair disk={drive.name} scan={s} />
   {/if}
 {:else if sub === 'speed'}
-  <div class="card">
-    <p class="weak">{t('Measures how fast the drive reads and writes, with a temporary test file. It runs sequential and random reads and writes, bypassing the system cache. Only the test file is written; it is deleted at the end.')}</p>
-    <VolPicker {vols} bind:sel={bVol} bind:custom={bCustom} disabled={bRunning} />
-    <div class="row">
-      <span class="weak lbl">{t('Test file size')}</span>
-      {#each SIZES as l, i}<button class:on={bSize === i} disabled={bRunning} onclick={() => (bSize = i)}>{l}</button>{/each}
-      <span class="weak small">{t("larger shows when an SSD's fast cache runs out")}</span>
+  <section class="setup card">
+    <div class="intro">
+      <h2>{t('Speed')}</h2>
+      <p class="weak small">{t('Measures how fast the drive reads and writes, with a temporary test file. It runs sequential and random reads and writes, bypassing the system cache. Only the test file is written; it is deleted at the end.')}</p>
     </div>
-    <div class="row act">
+    <div class="opts">
+      <VolPicker {vols} bind:sel={bVol} bind:custom={bCustom} disabled={bRunning} />
+      <div class="form">
+        <span class="label-cell">{t('Test file size')}</span>
+        <div class="chips">
+          {#each SIZES as l, i}<button class="chip" class:on={bSize === i} disabled={bRunning} onclick={() => (bSize = i)}>{l}</button>{/each}
+        </div>
+        <span></span><span class="weak xsmall">{t("larger shows when an SSD's fast cache runs out")}</span>
+      </div>
+      {#if !bRunning && bPlan}<PlanText text={bPlan.text} />{/if}
+    </div>
+    <div class="go">
       {#if bRunning}
         <button onclick={() => testsApi.benchStop()}><Icon name="STOP" /> {t('Stop')}</button>
       {:else}
         <button class="primary" disabled={!bPlan?.ok} onclick={startBench}><Icon name="PLAY" /> {t('Start speed test')}</button>
       {/if}
     </div>
-    {#if !bRunning && bPlan}<PlanText text={bPlan.text} />{/if}
-  </div>
+  </section>
 
   {#if bench}
     {@const b = bench}
-    <div class="card">
+    <section class="card result">
       {#if b.error}<Callout color={RED} icon="X_CIRCLE" title={t('The test failed')} body={b.error} />{/if}
-      <p class="row">
+      <div class="row">
         <strong>{b.phase}</strong>
-        {#if b.cached}<span style:color={YELLOW}>{t('· this filesystem does not allow bypassing the cache: read results may be too high')}</span>{/if}
-      </p>
-      {#if !b.finished}<div class="bar"><div style:width="{b.fraction * 100}%"></div></div>{/if}
+        {#if b.cached}<span class="small" style:color={YELLOW}>{t('· this filesystem does not allow bypassing the cache: read results may be too high')}</span>{/if}
+      </div>
+      {#if !b.finished}<div class="progress"><div style:width="{b.fraction * 100}%"></div></div>{/if}
       <div class="speeds">
         {#each b.rows as r}
           {@const max = Math.max(1, ...b.rows.map((x) => x.speed))}
-          <span>{r.name}</span>
-          <div class="track"><div style:width="{Math.max(1, (r.speed / max) * 100)}%" style:background={r.write ? YELLOW : 'var(--accent)'}></div></div>
-          <strong>{r.speed_text}</strong>
-          <span class="weak">{r.extra}</span>
+          <span class="small">{r.name}</span>
+          <div class="progress thick"><div style:width="{Math.max(1, (r.speed / max) * 100)}%" style:--c={r.write ? YELLOW : 'var(--accent)'}></div></div>
+          <strong class="num">{r.speed_text}</strong>
+          <span class="weak small">{r.extra}</span>
         {/each}
       </div>
       {#if b.curve.length >= 3}
-        <h3>{t('Sequential write speed over the test file')}</h3>
+        <span class="label">{t('Sequential write speed over the test file')}</span>
         <svg class="curve" viewBox="0 0 1000 110" preserveAspectRatio="none">
           <polyline fill="none" stroke={YELLOW} stroke-width="2" vector-effect="non-scaling-stroke" points={b.curve.map((v, i) => `${(i / (b.curve.length - 1)) * 1000},${110 - v * 110}`).join(' ')} />
         </svg>
         <p class="weak small">{b.curve_top}</p>
         {#if b.drop_note}<p class="weak small">{b.drop_note}</p>{/if}
       {/if}
-    </div>
+    </section>
   {/if}
 {:else}
-  <div class="card">
-    <p class="weak">{t('Fills free space with test files, reads everything back and checks every byte. Catches fake-capacity USB sticks and SD cards, bad areas and data that changes after writing. Existing files are not touched; the test files are deleted at the end.')}</p>
-    <VolPicker {vols} bind:sel={vVol} bind:custom={vCustom} disabled={vRunning} />
-    <div class="row">
-      <span class="weak lbl">{t('Amount')}</span>
-      <input type="text" class="amount" bind:value={vAmount} disabled={vRunning} placeholder={t('all free space')} />
-      <span class="weak small">{t('e.g. 8G; empty = all free space (a small safety margin is kept)')}</span>
+  <section class="setup card">
+    <div class="intro">
+      <h2>{t('Fill & verify')}</h2>
+      <p class="weak small">{t('Fills free space with test files, reads everything back and checks every byte. Catches fake-capacity USB sticks and SD cards, bad areas and data that changes after writing. Existing files are not touched; the test files are deleted at the end.')}</p>
     </div>
-    <label class="row"><input type="checkbox" bind:checked={vKeep} disabled={vRunning} /> {t('Keep the test files afterwards (to check them again later)')}</label>
-    <div class="row act">
+    <div class="opts">
+      <VolPicker {vols} bind:sel={vVol} bind:custom={vCustom} disabled={vRunning} />
+      <div class="form">
+        <span class="label-cell">{t('Amount')}</span>
+        <div class="row nowrap">
+          <input type="text" class="amount" bind:value={vAmount} disabled={vRunning} placeholder={t('all free space')} />
+          <span class="weak xsmall">{t('e.g. 8G; empty = all free space (a small safety margin is kept)')}</span>
+        </div>
+        <span></span>
+        <label class="row nowrap small"><input type="checkbox" bind:checked={vKeep} disabled={vRunning} /> {t('Keep the test files afterwards (to check them again later)')}</label>
+      </div>
+      {#if !vRunning && vPlan}<PlanText text={vPlan.text} />{/if}
+    </div>
+    <div class="go">
       {#if vRunning}
         <button onclick={() => testsApi.verifyStop()}><Icon name="STOP" /> {t('Stop')}</button>
       {:else}
         <button class="primary" disabled={!vPlan?.ok} onclick={startVerify}><Icon name="PLAY" /> {t('Start fill & verify')}</button>
       {/if}
     </div>
-    {#if !vRunning && vPlan}<PlanText text={vPlan.text} />{/if}
-  </div>
+  </section>
 
   {#if ver}
     {@const v = ver}
-    <div class="card">
-      <p class="row"><strong>{v.phase}</strong> <span class="weak">{v.line}</span></p>
-      {#if !v.finished}<div class="bar"><div style:width="{v.fraction * 100}%"></div><span>{Math.round(v.fraction * 100)}%</span></div>{/if}
+    <section class="card result">
+      <div class="row">
+        <strong>{v.phase}</strong>
+        <span class="weak small grow">{v.line}</span>
+        {#if !v.finished}<strong>{Math.round(v.fraction * 100)}%</strong>{/if}
+      </div>
+      {#if !v.finished}<div class="progress"><div style:width="{v.fraction * 100}%"></div></div>{/if}
       {#if v.error}<p style:color={YELLOW}>{v.error}</p>{/if}
-      <BlockMap cells={v.cells} colors={VER} bind:squares={vSquares} rows={14} />
-      <p class="legend">
+      <div class="map"><BlockMap cells={v.cells} colors={VER} bind:squares={vSquares} rows={14} /></div>
+      <div class="legend">
         <span class="weak">{v.square}</span>
         {#each v.legend as [c, label]}<span><i style:background={VER[c]}></i>{label}</span>{/each}
-      </p>
-      {#if v.verdict}<p class="verdict" style:color={statusColor(v.level)}>{v.verdict}</p>{/if}
+      </div>
+      {#if v.verdict}<p class="verdict" style:--c={statusColor(v.level)}>{v.verdict}</p>{/if}
       {#if v.kept}<p class="weak small">{v.kept}</p>{/if}
-    </div>
+    </section>
   {/if}
 {/if}
 
 <style>
+  .setup {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 14px 24px;
+    margin-bottom: 14px;
+  }
   .intro {
-    margin: 0 0 12px;
-  }
-  .top {
-    margin-bottom: 14px;
-  }
-  .card {
-    margin-bottom: 14px;
-  }
-  .card > p:first-child {
-    margin-top: 0;
-  }
-  .row {
     display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 780px;
+  }
+  .intro h2 {
+    font-size: var(--fs-lg);
+    font-weight: 650;
+  }
+  .opts {
+    grid-column: 1;
+    display: flex;
+    flex-direction: column;
     gap: 10px;
-    align-items: center;
-    flex-wrap: wrap;
-    margin: 6px 0;
   }
-  .act {
-    margin-top: 12px;
+  .go {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    max-width: 260px;
+    text-align: right;
   }
-  .lbl {
-    width: 90px;
+  .form {
+    grid-template-columns: 90px minmax(0, 620px);
   }
   .amount {
     width: 120px;
   }
-  button.on {
-    background: var(--accent-soft);
-    color: var(--accent);
-    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
-  }
-  .bar {
-    position: relative;
-    height: 18px;
-    border-radius: 6px;
-    background: var(--track);
-    overflow: hidden;
-    margin: 8px 0;
-  }
-  .bar div {
-    height: 100%;
-    background: var(--accent);
-    transition: width 0.4s;
-  }
-  .bar span {
-    position: absolute;
-    inset: 0;
-    text-align: center;
-    font-size: 12px;
-    line-height: 18px;
-  }
-  .legend {
+  .result {
     display: flex;
-    gap: 14px;
-    flex-wrap: wrap;
-    font-size: 13px;
-    align-items: center;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 14px;
   }
-  .legend i {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    border-radius: 2px;
-    margin-right: 5px;
+  .result .progress {
+    height: 6px;
+  }
+  .map {
+    padding: 8px;
+    border-radius: var(--radius);
+    background: var(--bg);
+    border: 1px solid var(--line);
   }
   .speeds {
     display: grid;
     grid-template-columns: 220px 1fr max-content max-content;
-    gap: 8px 14px;
+    gap: 10px 14px;
     align-items: center;
-    margin: 10px 0;
   }
-  .track {
-    height: 16px;
-    border-radius: 4px;
-    background: var(--track);
-  }
-  .track div {
-    height: 100%;
-    border-radius: 4px;
-  }
-  h3 {
-    font-size: 15px;
-    margin: 14px 0 6px;
+  .speeds .progress.thick {
+    height: 14px;
   }
   .curve {
     width: 100%;
     height: 110px;
-    background: color-mix(in srgb, var(--track) 50%, transparent);
-    border-radius: 8px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
   }
   .verdict {
-    font-weight: 700;
+    font-weight: 650;
     white-space: pre-wrap;
+    color: var(--c);
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--c) 10%, transparent);
   }
 </style>

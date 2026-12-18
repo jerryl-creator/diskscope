@@ -4300,3 +4300,63 @@
 
 = missing
 > 缺失
+
+= All situations
+> 所有情况
+
+= Answer a few questions and get the safest steps for your situation.
+> 回答几个问题，获取最适合你情况的安全步骤。
+
+= Copy onto
+> 复制到
+
+= Folder
+> 文件夹
+
+= Mounted at
+> 挂载于
+
+= Next steps
+> 下一步
+
+= Next:
+> 下一步：
+
+= No drives
+> 没有磁盘
+
+= No partitions
+> 没有分区
+
+= Sector size
+> 扇区大小
+
+= Settings
+> 设置
+
+= Used
+> 已用
+
+= free of {}
+> 可用，共 {}
+
+= See what uses the space
+> 查看空间被什么占用
+
+= Largest folders first, and what is safe to clean up.
+> 最大的文件夹排在前面，以及哪些可以安全清理。
+
+= Check its health
+> 检查健康状况
+
+= What the drive reports about itself, and how that changed.
+> 磁盘报告的自身状况，以及它如何变化。
+
+= Scan for bad sectors
+> 扫描坏扇区
+
+= Reads every sector and maps the slow and unreadable ones. Read-only.
+> 读取每个扇区，标出慢的和无法读取的扇区。只读。
+
+= Get data back
+> 找回数据

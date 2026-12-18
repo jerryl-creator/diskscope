@@ -41,7 +41,7 @@
     gap: 12px;
     padding: 8px 16px;
     background: var(--sidebar);
-    border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+    border-top: 1px solid var(--line);
     animation: rise 0.25s var(--ease);
   }
   @keyframes rise {

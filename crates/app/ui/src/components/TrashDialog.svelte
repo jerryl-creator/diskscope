@@ -12,7 +12,7 @@
 </script>
 
 <Dialog onclose={() => (space.confirm = null)}>
-  <h2><Icon name="TRASH" size={22} color="#ef4b4b" /> {t('Move to trash')}</h2>
+  <h2><Icon name="TRASH" size={22} color="var(--red)" /> {t('Move to trash')}</h2>
   {#if !c.result}
     <p class="weak">{t('Items go to the trash, so they can be restored from there.')}</p>
     <ul>
@@ -68,7 +68,7 @@
     opacity: 0.85;
   }
   .problem {
-    color: #ef4b4b;
+    color: var(--red);
   }
   .row {
     display: flex;
@@ -76,8 +76,8 @@
     gap: 8px;
   }
   .red {
-    background: #ef4b4b;
-    border-color: #ef4b4b;
+    background: var(--red);
+    border-color: var(--red);
   }
   button:disabled {
     opacity: 0.5;

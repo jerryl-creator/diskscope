@@ -53,26 +53,32 @@
 
 <style>
   aside {
-    width: 280px;
+    width: 290px;
     flex: none;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 3px;
     overflow: auto;
+    padding: 18px;
   }
   h3 {
-    margin: 8px 0 0;
-    font-size: 16px;
+    margin: 10px 0 0;
+    font-size: var(--fs-lg);
+    font-weight: 650;
     word-break: break-all;
   }
   .big {
-    font-size: 28px;
-    font-weight: 600;
-    margin: 4px 0;
+    font-size: var(--fs-2xl);
+    font-weight: 650;
+    margin: 2px 0 4px;
   }
   h4 {
-    margin: 16px 0 6px;
-    font-size: 14px;
+    margin: 18px 0 8px;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--weak);
   }
   .acts {
     display: flex;
@@ -84,7 +90,11 @@
     justify-content: flex-start;
   }
   .danger {
-    color: #ef4b4b;
+    color: var(--red);
+  }
+  .danger:hover {
+    background: color-mix(in srgb, var(--red) 12%, transparent);
+    border-color: color-mix(in srgb, var(--red) 40%, transparent);
   }
   .cat {
     margin-bottom: 8px;

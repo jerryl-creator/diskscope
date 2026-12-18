@@ -4,16 +4,13 @@
   import { human, partColor, statusColor, thousands, GREEN, RED, YELLOW } from '../lib/format';
   import { t, tf } from '../lib/i18n';
   import Icon from '../components/Icon.svelte';
-  import Segmented from '../components/Segmented.svelte';
   import Callout from '../components/Callout.svelte';
   import AdminButton from '../components/AdminButton.svelte';
   import LineChart from '../components/LineChart.svelte';
 
   let { drive }: { drive: Drive } = $props();
-  type Sub = 'smart' | 'history' | 'info' | 'map';
-  // Debug builds (DISKSIGHT_DEMO=history|info|map) open a sub-page for screenshots.
-  const demo = app.info?.demo ?? '';
-  let sub = $state<Sub>((['history', 'info', 'map'].includes(demo) ? demo : app.takeSub(['smart', 'history', 'info', 'map'] as const, 'smart')) as Sub);
+  // Which part shows is picked in the page bar (SMART, History…).
+  const sub = $derived(app.subOf('health'));
   let hist = $state<HistoryData | null>(null);
   let metric = $state(0);
   let ident = $state<Identity | string | null>(null);
@@ -57,23 +54,9 @@
   const alignColor = (a: string) => (a === 'misaligned' ? RED : a === 'physical' ? YELLOW : 'var(--weak)');
 </script>
 
-<p class="weak intro">{t('What the drive reports about itself, and how it is laid out. Read-only.')}</p>
-<div class="top">
-  <Segmented
-    bind:value={sub}
-    items={[
-      ['smart', 'HEARTBEAT', 'SMART'],
-      ['history', 'CHART_LINE_UP', 'History'],
-      ['info', 'IDENTIFICATION_CARD', 'Drive info'],
-      ['map', 'TREE_STRUCTURE', 'Storage map'],
-    ]}
-  />
-  <button onclick={again}><Icon name="ARROW_CLOCKWISE" /> {t('Read again')}</button>
-</div>
-
 {#if sub === 'smart'}
   {#if !h}
-    <p class="weak">{t('Reading health…')}</p>
+    <div class="empty"><span class="spin"></span>{t('Reading health…')}</div>
   {:else if typeof h === 'string'}
     {@const normal = h.includes('normal')}
     <Callout color={normal ? 'var(--accent)' : YELLOW} icon={normal ? 'INFO' : 'LOCK_SIMPLE'} title={normal ? t('No SMART data from this drive') : t('SMART data not available')} body={h}>
@@ -81,132 +64,158 @@
     </Callout>
   {:else}
     {@const life = h.life_used != null ? Math.max(0, 100 - h.life_used) : null}
-    <div class="card hero" style:--c={statusColor(h.status)}>
-      <Icon name={levelIcon(h.status)} size={38} color={statusColor(h.status)} />
-      <div>
-        <h2 style:color={statusColor(h.status)}>{h.status_text}</h2>
+    <section class="verdict" style:--c={statusColor(h.status)}>
+      <span class="badge"><Icon name={levelIcon(h.status)} size={30} color="var(--c)" /></span>
+      <div class="grow">
+        <h2>{h.status_text}</h2>
         <p>{h.notes.length ? h.notes.join(' ') : t('No problems reported.')}{life != null ? tf(' {l}% life left.', life) : ''}</p>
+        {#if life != null}<div class="progress"><div style:width="{life}%" style:--c="var(--c)"></div></div>{/if}
       </div>
-      {#if life != null}
-        <div class="life"><div style:width="{life}%" style:background={statusColor(h.status)}></div></div>
-      {/if}
-    </div>
+      <button onclick={again}><Icon name="ARROW_CLOCKWISE" /> {t('Read again')}</button>
+    </section>
+
+    {#if hist?.alerts.length}
+      {@const a = hist.alerts[0]}
+      <button class="trend" style:--c={statusColor(a.level)} onclick={() => (app.subs.health = 'history')}>
+        <Icon name={levelIcon(a.level)} color="var(--c)" />
+        <span class="grow">{tf('{icon}  Trend: {}', '', a.text).trim()}</span>
+        <span class="weak small">{hist.alerts.length > 1 ? tf('History (+{more} more)', hist.alerts.length - 1) : t('History')}</span>
+        <Icon name="CARET_RIGHT" size={12} color="var(--weak)" />
+      </button>
+    {/if}
 
     <div class="tiles">
-      {#if h.temperature_c != null}<div class="card tile"><span class="weak small"><Icon name="THERMOMETER" /> {t('Temperature')}</span><strong>{h.temperature_c} °C</strong></div>{/if}
-      {#if h.power_on_hours != null}<div class="card tile"><span class="weak small"><Icon name="CLOCK" /> {t('Powered on')}</span><strong>{thousands(h.power_on_hours)} h</strong></div>{/if}
-      {#if h.written != null}<div class="card tile"><span class="weak small"><Icon name="PENCIL_SIMPLE" /> {t('Written')}</span><strong>{human(h.written)}</strong></div>{/if}
-      {#if h.spare != null}<div class="card tile"><span class="weak small"><Icon name="LIFEBUOY" /> {t('Spare')}</span><strong>{h.spare}%</strong></div>{/if}
+      {#if h.temperature_c != null}<div class="tile"><span class="label">{t('Temperature')}</span><span class="value">{h.temperature_c} °C</span></div>{/if}
+      {#if h.power_on_hours != null}<div class="tile"><span class="label">{t('Powered on')}</span><span class="value">{thousands(h.power_on_hours)} h</span></div>{/if}
+      {#if h.written != null}<div class="tile"><span class="label">{t('Written')}</span><span class="value">{human(h.written)}</span></div>{/if}
+      {#if h.spare != null}<div class="tile"><span class="label">{t('Spare')}</span><span class="value">{h.spare}%</span></div>{/if}
     </div>
 
-    <div class="card">
-      {#if hist?.alerts.length}
-        {@const a = hist.alerts[0]}
-        <p class="trend" style:color={statusColor(a.level)}>
-          <Icon name={levelIcon(a.level)} /> <span>{tf('{icon}  Trend: {}', '', a.text).trim()}</span>
-          <button class="plain link" onclick={() => (sub = 'history')}>{hist.alerts.length > 1 ? tf('History (+{more} more)', hist.alerts.length - 1) : t('History')}</button>
-        </p>
-      {/if}
-      <dl>
-        {#each h.facts.filter(([k]) => !shownInTiles(k)) as [k, v]}
-          <dt>{k}</dt>
-          <dd>{v}</dd>
-        {/each}
-      </dl>
-    </div>
+    {#if h.facts.filter(([k]) => !shownInTiles(k)).length}
+      <div class="card facts">
+        <dl>
+          {#each h.facts.filter(([k]) => !shownInTiles(k)) as [k, v]}
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          {/each}
+        </dl>
+      </div>
+    {/if}
 
     {#if h.attributes.length}
-      <div class="card">
-        <h3>{t('Attributes')}</h3>
-        <table>
-          <thead><tr><th>ID</th><th>{t('Attribute')}</th><th>{t('Value')}</th><th>{t('Worst')}</th><th>{t('Threshold')}</th><th>{t('Raw')}</th></tr></thead>
-          <tbody>
-            {#each h.attributes as a}
-              <tr style:color={a.failing ? RED : a.watch && a.raw > 0 ? YELLOW : undefined}>
-                <td>{a.id}</td><td>{a.name}</td><td>{a.current}</td><td>{a.worst}</td><td>{a.threshold ?? '-'}</td><td>{a.raw}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
+      <section class="section">
+        <div class="section-head"><h2>{t('Attributes')}</h2></div>
+        <div class="card flush">
+          <table class="data">
+            <thead><tr><th class="num">ID</th><th>{t('Attribute')}</th><th class="num">{t('Value')}</th><th class="num">{t('Worst')}</th><th class="num">{t('Threshold')}</th><th class="num">{t('Raw')}</th></tr></thead>
+            <tbody>
+              {#each h.attributes as a}
+                {@const c = a.failing ? RED : a.watch && a.raw > 0 ? YELLOW : undefined}
+                <tr style:color={c}>
+                  <td class="num weak">{a.id}</td>
+                  <td>{#if c}<span class="dot" style:--c={c}></span>&nbsp;{/if}{a.name}</td>
+                  <td class="num">{a.current}</td><td class="num">{a.worst}</td><td class="num">{a.threshold ?? '—'}</td><td class="num mono">{a.raw}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      </section>
     {/if}
   {/if}
 {:else if sub === 'history'}
   {#if hist}
-    <div class="card">
-      <p class="row"><Icon name="CHART_LINE_UP" size={20} color="var(--accent)" /> <strong>{hist.summary}</strong></p>
-      <p class="weak small">{t('A reading is saved each time health is read here, at most once an hour unless something changed. Reading SMART needs administrator rights.')}</p>
-      {#if hist.count >= 2 && !hist.alerts.length}<p style:color={GREEN}><Icon name="SHIELD_CHECK" /> {t('No worrying trends: error counters are flat.')}</p>{/if}
-      {#each hist.alerts as a}<p style:color={statusColor(a.level)}><Icon name={levelIcon(a.level)} /> {a.text}</p>{/each}
-    </div>
-
-    <div class="card">
-      <p class="row"><Icon name="CLOCK_COUNTER_CLOCKWISE" size={18} color={hist.auto_on ? GREEN : 'var(--weak)'} /> <strong>{t('Automatic checks')}</strong></p>
-      <p class="weak">{hist.auto_text}</p>
-      {#if app.info?.elevated}
-        <button onclick={() => auto(!hist!.auto_on)}>{hist.auto_on ? t('Turn off') : t('Turn on daily checks')}</button>
-      {:else}
-        <p class="weak small">{t('Turning this on or off needs administrator rights.')}</p>
-        <AdminButton />
-      {/if}
-      {#if autoMsg}<p style:color={autoMsg[0] ? GREEN : YELLOW}>{autoMsg[1]}</p>{/if}
-    </div>
+    <section class="section">
+      <div class="section-head">
+        <div class="grow">
+          <h2>{hist.summary}</h2>
+          <p>{t('A reading is saved each time health is read here, at most once an hour unless something changed. Reading SMART needs administrator rights.')}</p>
+        </div>
+        <button onclick={again}><Icon name="ARROW_CLOCKWISE" /> {t('Read again')}</button>
+      </div>
+      {#if hist.count >= 2 && !hist.alerts.length}<Callout color={GREEN} icon="SHIELD_CHECK" title={t('No worrying trends: error counters are flat.')} />{/if}
+      {#each hist.alerts as a}<Callout color={statusColor(a.level)} icon={levelIcon(a.level)} title={a.text} />{/each}
+    </section>
 
     {#if hist.series.length}
-      <div class="card">
+      <div class="card chart">
         <div class="row">
-          <span class="weak">{t('Show')}</span>
-          <select bind:value={metric}>
-            {#each hist.series as s, i}<option value={i}>{s.label}</option>{/each}
-          </select>
+          <span class="label">{t('Show')}</span>
+          <div class="chips">
+            {#each hist.series as s, i}<button class="chip" class:on={metric === i} onclick={() => (metric = i)}>{s.label}</button>{/each}
+          </div>
         </div>
         <LineChart series={hist.series[metric]} />
       </div>
     {/if}
 
-    {#if hist.latest.length}
-      <div class="card">
-        <h3>{t('Latest readings')}</h3>
-        <table>
-          <thead><tr><th>{t('When (UTC)')}</th><th>{t('Status')}</th><th>{t('Temperature')}</th><th>{t('Power-on hours')}</th></tr></thead>
-          <tbody>
-            {#each hist.latest as r}
-              <tr><td>{r.when}</td><td style:color={statusColor(r.status)}>{r.status_text}</td><td>{r.temp != null ? `${r.temp} °C` : '-'}</td><td>{r.hours ?? '-'}</td></tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    {/if}
+    <div class="cols">
+      {#if hist.latest.length}
+        <section class="section">
+          <div class="section-head"><h2>{t('Latest readings')}</h2></div>
+          <div class="card flush">
+            <table class="data">
+              <thead><tr><th>{t('When (UTC)')}</th><th>{t('Status')}</th><th class="num">{t('Temperature')}</th><th class="num">{t('Power-on hours')}</th></tr></thead>
+              <tbody>
+                {#each hist.latest as r}
+                  <tr><td>{r.when}</td><td style:color={statusColor(r.status)}>{r.status_text}</td><td class="num">{r.temp != null ? `${r.temp} °C` : '—'}</td><td class="num">{r.hours ?? '—'}</td></tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      {/if}
+      <section class="section">
+        <div class="section-head"><h2>{t('Automatic checks')}</h2></div>
+        <div class="card stack auto">
+          <div class="row nowrap">
+            <Icon name="CLOCK_COUNTER_CLOCKWISE" size={22} color={hist.auto_on ? GREEN : 'var(--weak)'} />
+            <span class="weak">{hist.auto_text}</span>
+          </div>
+          {#if app.info?.elevated}
+            <div><button class={hist.auto_on ? '' : 'primary'} onclick={() => auto(!hist!.auto_on)}>{hist.auto_on ? t('Turn off') : t('Turn on daily checks')}</button></div>
+          {:else}
+            <p class="weak small">{t('Turning this on or off needs administrator rights.')}</p>
+            <div><AdminButton /></div>
+          {/if}
+          {#if autoMsg}<p style:color={autoMsg[0] ? GREEN : YELLOW}>{autoMsg[1]}</p>{/if}
+        </div>
+      </section>
+    </div>
+  {:else}
+    <div class="empty"><span class="spin"></span></div>
   {/if}
 {:else if sub === 'info'}
   {#if ident == null}
-    <p class="weak">{t('Reading drive details…')}</p>
+    <div class="empty"><span class="spin"></span>{t('Reading drive details…')}</div>
   {:else if typeof ident === 'string'}
-    <p class="err">{ident}</p>
+    <Callout color={RED} icon="X_CIRCLE" title={ident} />
   {:else}
     {#each ident.notes as n}<Callout color={YELLOW} icon="INFO" title={n} />{/each}
     <div class="grid">
       {#each ident.sections as s}
-        <div class="card">
-          <h3>{s.title}</h3>
-          <dl>
+        <section class="card">
+          <h3 class="label">{s.title}</h3>
+          <dl class="two">
             {#each s.facts as [k, v]}<dt>{k}</dt><dd>{v}</dd>{/each}
           </dl>
-        </div>
+        </section>
       {/each}
     </div>
   {/if}
 {:else if map == null}
-  <p class="weak">{t('Reading the partition table…')}</p>
+  <div class="empty"><span class="spin"></span>{t('Reading the partition table…')}</div>
 {:else if typeof map === 'string'}
-  <p class="err">{map}</p>
+  <Callout color={RED} icon="X_CIRCLE" title={map} />
 {:else}
   {@const m = map}
-  <div class="card">
+  <section class="card mapcard">
     <div class="row">
       <span class="pill" style:--c="var(--accent)">{tf('{} table', m.style)}</span>
-      {#if m.disk_id}<span class="weak small">{tf('disk ID {id}', m.disk_id)}</span>{/if}
+      {#if m.disk_id}<span class="weak small mono">{tf('disk ID {id}', m.disk_id)}</span>{/if}
       {#if m.unallocated >= 16 << 20}<span class="pill">{tf('{} unallocated', human(m.unallocated))}</span>{/if}
+      <span class="grow"></span>
+      <button class="small" onclick={again}><Icon name="ARROW_CLOCKWISE" /> {t('Read again')}</button>
     </div>
     <div class="mapbar">
       {#each m.rows as r}
@@ -221,81 +230,83 @@
         </div>
       {/each}
     </div>
-    {#each m.warnings as w}<Callout color={YELLOW} icon="WARNING" title={w.split(': ')[0]} body={w.split(': ').slice(1).join(': ')} />{/each}
-    {#if !m.detailed}
-      <Callout icon="LOCK_SIMPLE" title={t('Showing only what the system lists')} body={tf('Filesystem details need admin ({}).', app.info?.elevate_hint ?? '')}><AdminButton /></Callout>
-    {/if}
-  </div>
-  {#each m.rows as r}
-    <div class="card prow">
-      <div class="row">
-        <i class="sw" style:background={r.kind === 'free' ? 'var(--track)' : partColor(r.fs === 'unknown' ? '' : r.fs)}></i>
-        <strong>{r.title}</strong>
-        <span>{human(r.size)}</span>
-        {#if r.kind !== 'free'}<span style:color={partColor(r.fs === 'unknown' ? '' : r.fs)}>{r.fs}</span>{/if}
-        {#if r.label}<span>"{r.label}"</span>{/if}
-        <span class="grow"></span>
-        {#if r.kind === 'partition'}<span class="pill" style:--c={alignColor(r.align)}>{r.align_text}</span>{/if}
-        {#if r.mount}<span class="pill" style:--c="var(--accent)"><Icon name="FOLDER_OPEN" size={12} /> {r.mount}</span>{/if}
+  </section>
+  {#each m.warnings as w}<Callout color={YELLOW} icon="WARNING" title={w.split(': ')[0]} body={w.split(': ').slice(1).join(': ')} />{/each}
+  {#if !m.detailed}
+    <Callout icon="LOCK_SIMPLE" title={t('Showing only what the system lists')} body={tf('Filesystem details need admin ({}).', app.info?.elevate_hint ?? '')}><AdminButton /></Callout>
+  {/if}
+  <div class="rows">
+    {#each m.rows as r}
+      {@const c = r.kind === 'free' ? 'var(--track)' : partColor(r.fs === 'unknown' ? '' : r.fs)}
+      <div class="prow" style:--c={c}>
+        <div class="row">
+          <strong>{r.title}</strong>
+          <span class="weak">{human(r.size)}</span>
+          {#if r.kind !== 'free'}<span class="pill" style:--c={c}>{r.fs}</span>{/if}
+          {#if r.label}<span>"{r.label}"</span>{/if}
+          <span class="grow"></span>
+          {#if r.kind === 'partition'}<span class="pill" style:--c={alignColor(r.align)}>{r.align_text}</span>{/if}
+          {#if r.mount}<span class="pill" style:--c="var(--accent)"><Icon name="FOLDER_OPEN" size={12} /> {r.mount}</span>{/if}
+        </div>
+        {#if r.facts.length}<p class="weak small">{r.facts.join(' · ')}</p>{/if}
+        {#each r.stack as s}<p class="small">↳ {s.trim()}</p>{/each}
+        {#each r.notes as n}<p class="small" style:color={YELLOW}><Icon name="WARNING" size={12} /> {n}</p>{/each}
       </div>
-      <p class="weak small">{r.facts.join(' · ')}</p>
-      {#each r.stack as s}<p class="small">↳ {s.trim()}</p>{/each}
-      {#each r.notes as n}<p class="small" style:color={YELLOW}><Icon name="WARNING" size={12} /> {n}</p>{/each}
-    </div>
-  {/each}
+    {/each}
+  </div>
   {#if m.suspicious}<p class="weak small">{t('Something looks missing or damaged: a scan only reads the disk.')}</p>{/if}
 {/if}
 
 <style>
-  .intro {
-    margin: 0 0 12px;
-  }
-  .top {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 14px;
+  .empty {
+    flex-direction: row;
+    justify-content: center;
     gap: 10px;
   }
-  .card {
-    margin-bottom: 14px;
-  }
-  .hero {
+  .verdict {
     display: flex;
-    gap: 16px;
+    gap: 18px;
     align-items: center;
-    flex-wrap: wrap;
-    background: color-mix(in srgb, var(--c) 10%, var(--card));
+    padding: 20px 22px;
+    border-radius: var(--radius-lg);
+    border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
+    background: color-mix(in srgb, var(--c) 8%, var(--card));
+    margin-bottom: 12px;
   }
-  .hero h2 {
-    margin: 0;
-    font-size: 22px;
+  .badge {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--c) 16%, transparent);
+    flex: none;
   }
-  .hero p {
-    margin: 2px 0 0;
+  .verdict h2 {
+    font-size: var(--fs-xl);
+    font-weight: 650;
+    color: var(--c);
   }
-  .life {
-    flex-basis: 100%;
+  .verdict .progress {
+    margin-top: 10px;
+    max-width: 420px;
     height: 6px;
-    border-radius: 3px;
-    background: var(--track);
-    overflow: hidden;
   }
-  .life div {
-    height: 100%;
+  .trend {
+    width: 100%;
+    justify-content: flex-start;
+    background: color-mix(in srgb, var(--c) 7%, var(--card));
+    border-color: color-mix(in srgb, var(--c) 35%, transparent);
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    white-space: normal;
+    text-align: left;
   }
   .tiles {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 14px;
+    margin-bottom: 12px;
   }
-  .tile {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 14px 16px;
-  }
-  .tile strong {
-    font-size: 20px;
+  .facts {
+    margin-bottom: 18px;
   }
   dl {
     display: grid;
@@ -303,77 +314,61 @@
     gap: 8px 24px;
     margin: 0;
   }
-  .grid dl {
+  dl.two {
     grid-template-columns: max-content 1fr;
+    margin-top: 10px;
   }
   dt {
     color: var(--weak);
   }
   dd {
     margin: 0;
-    font-weight: 600;
+    font-weight: 500;
     word-break: break-word;
   }
-  h3 {
-    margin: 0 0 10px;
-    font-size: 15px;
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-  }
-  th {
-    text-align: left;
-    color: var(--weak);
-    font-weight: 600;
-    padding: 4px 8px;
-  }
-  td {
-    padding: 5px 8px;
-    border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
-  }
-  .row {
+  .chart {
+    margin-bottom: 18px;
     display: flex;
-    gap: 10px;
-    align-items: center;
-    flex-wrap: wrap;
-    margin: 0 0 6px;
+    flex-direction: column;
+    gap: 12px;
   }
-  .grow {
-    flex: 1;
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr);
+    gap: 20px;
+    align-items: start;
   }
-  .trend {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-  .link {
-    color: var(--accent);
-    text-decoration: underline;
+  @media (max-width: 1000px) {
+    .cols {
+      grid-template-columns: 1fr;
+    }
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
     gap: 14px;
+  }
+  .mapcard {
+    margin-bottom: 12px;
   }
   .mapbar {
     display: flex;
     gap: 3px;
-    height: 26px;
-    margin: 10px 0;
+    height: 34px;
+    margin-top: 14px;
   }
   .seg {
     flex-basis: 0;
     min-width: 6px;
-    border-radius: 6px;
+    border-radius: 7px;
     background: var(--c);
     display: flex;
     align-items: center;
     justify-content: center;
     overflow: hidden;
     color: #0b0b0b;
-    font-size: 12px;
+    font-size: var(--fs-xs);
+    font-weight: 500;
   }
   .seg span {
     white-space: nowrap;
@@ -385,23 +380,20 @@
     background: none;
     border: 1px dashed var(--border);
   }
-  .sw {
-    width: 12px;
-    height: 12px;
-    border-radius: 3px;
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 4px 0 12px;
+  }
+  .prow {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--c);
+    border-radius: var(--radius);
+    padding: 10px 14px;
   }
   .prow p {
-    margin: 4px 0 0;
-  }
-  .err {
-    color: #ef4b4b;
-  }
-  select {
-    font: inherit;
-    color: var(--text);
-    background-color: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 6px 10px;
+    margin-top: 4px;
   }
 </style>

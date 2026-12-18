@@ -48,27 +48,45 @@
 
 {#if drive && !mount}
   <div class="empty">
-    <Icon name="FOLDER_SIMPLE" size={40} color="var(--weak)" />
-    <p class="weak">{t('Nothing on this drive is mounted, so there are no folders to look into.')}</p>
+    <Icon name="FOLDER_SIMPLE" size={40} />
+    <strong>{t('Nothing on this drive is mounted, so there are no folders to look into.')}</strong>
   </div>
 {:else}
-  <div class="page">
-    <p class="weak intro">{t('What is using the space, largest first.')}</p>
-    <form class="bar" onsubmit={(e) => { e.preventDefault(); space.scan(space.input, drive?.name ?? null); }}>
-      <button type="button" title={t('Up')} disabled={!space.path.length} onclick={() => space.up()}><Icon name="ARROW_UP" /></button>
-      <input bind:value={space.input} spellcheck="false" />
+  <div class="space">
+    {#if !drive}
+      <div class="section-head">
+        <div class="grow">
+          <h1>{t('Folders')}</h1>
+          <p>{t('What is using the space, largest first.')}</p>
+        </div>
+      </div>
+    {/if}
+
+    <form class="toolbar" onsubmit={(e) => { e.preventDefault(); space.scan(space.input, drive?.name ?? null); }}>
+      <button type="button" class="ghost" title={t('Up')} disabled={!space.path.length} onclick={() => space.up()}><Icon name="ARROW_UP" /></button>
+      <div class="path">
+        <Icon name="FOLDER_SIMPLE" size={15} color="var(--weak)" />
+        <input bind:value={space.input} spellcheck="false" aria-label={t('Folder')} />
+      </div>
       {#if st?.running}
         <button type="button" onclick={() => spaceApi.cancel()}><Icon name="STOP" /> {t('Cancel')}</button>
       {:else}
         <button type="submit" class="primary"><Icon name="MAGNIFYING_GLASS" /> {t('Scan')}</button>
+      {/if}
+      {#if f && !st?.running}
+        <div class="views" role="tablist">
+          {#each views as [v, icon, label]}
+            <button type="button" role="tab" aria-selected={space.view === v} class:on={space.view === v} title={t(label)} onclick={() => (space.view = v)}><Icon name={icon} /> <span>{t(label)}</span></button>
+          {/each}
+        </div>
       {/if}
     </form>
 
     {#if space.error || st?.error}<div class="error">{space.error ?? st?.error}</div>{/if}
 
     {#if st?.running}
-      <div class="running">
-        <div class="spin"></div>
+      <div class="card running">
+        <span class="spin big"></span>
         <div>
           <strong>{t('Scanning…')}</strong>
           <div class="weak">{tf('{} files · {}', thousands(st.files), human(st.bytes))}</div>
@@ -77,37 +95,33 @@
     {:else if f}
       {#if space.suggestions.length}
         <div class="clean">
-          <Icon name="BROOM" size={20} color="var(--accent)" />
-          <strong>{tf('{} can be cleaned up', human(cleanable))}</strong>
-          <span class="weak">{tf('· {} items: {}', space.suggestions.length, kinds)}</span>
-          <span class="grow"></span>
+          <span class="ico"><Icon name="BROOM" size={18} color="var(--accent)" /></span>
+          <div class="grow">
+            <strong>{tf('{} can be cleaned up', human(cleanable))}</strong>
+            <span class="weak small">{tf('· {} items: {}', space.suggestions.length, kinds)}</span>
+          </div>
           <button class="primary" onclick={() => (space.cleanupOpen = true)}>{t('Review')}</button>
         </div>
       {/if}
 
-      <div class="head">
-        <nav class="crumbs">
-          {#each f.crumbs as c, i}
-            {#if i}<Icon name="CARET_RIGHT" size={12} color="var(--weak)" />{/if}
-            <button class="plain" class:here={i === f.crumbs.length - 1} onclick={() => space.up(f.crumbs.length - 1 - i)}>{c}</button>
-          {/each}
-          {#if f.partial}<span class="warn small">· {t('some folders unreadable')}</span>{/if}
-        </nav>
-        <div class="views">
-          {#each views as [v, icon, label]}
-            <button class:on={space.view === v} onclick={() => (space.view = v)}><Icon name={icon} /> {t(label)}</button>
-          {/each}
-        </div>
-      </div>
+      <nav class="crumbs">
+        {#each f.crumbs as c, i}
+          {#if i}<Icon name="CARET_RIGHT" size={11} color="var(--weak)" />{/if}
+          <button class="plain" class:here={i === f.crumbs.length - 1} onclick={() => space.up(f.crumbs.length - 1 - i)}>{c}</button>
+        {/each}
+        {#if f.partial}<span class="pill" style:--c="var(--yellow)">{t('some folders unreadable')}</span>{/if}
+        <span class="grow"></span>
+        <span class="weak small">{human(f.size)}</span>
+      </nav>
 
       <div class="body">
-        <div class="main card" class:flush={space.view === 'treemap'}>
+        <div class="main card flush">
           {#if space.view === 'treemap'}
-            <Treemap tiles={f.children} />
+            <div class="map"><Treemap tiles={f.children} /></div>
           {:else if space.view === 'list'}
             <div class="scroll fill"><FolderList folder={f} /></div>
           {:else}
-            <div class="scroll fill"><FilesFinder /></div>
+            <div class="scroll fill pad"><FilesFinder /></div>
           {/if}
         </div>
         <Details folder={f} />
@@ -119,9 +133,9 @@
         {/each}
       </div>
     {:else if !st?.has_tree}
-      <div class="empty">
-        <Icon name="CHART_PIE_SLICE" size={40} color="var(--weak)" />
-        <p class="weak">{t('Pick a folder and press Scan to see what fills it.')}</p>
+      <div class="empty card">
+        <Icon name="CHART_PIE_SLICE" size={40} />
+        <strong>{t('Pick a folder and press Scan to see what fills it.')}</strong>
       </div>
     {/if}
   </div>
@@ -131,72 +145,108 @@
 {#if space.cleanupOpen}<CleanupDialog />{/if}
 
 <style>
-  .page {
+  .space {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    height: 100%;
+    flex: 1;
+    min-height: 0;
   }
-  .intro {
-    margin: 0;
+  h1 {
+    font-size: var(--fs-2xl);
+    font-weight: 650;
   }
-  .bar {
+  .toolbar {
     display: flex;
     gap: 8px;
+    align-items: center;
   }
-  .bar input {
+  .path {
     flex: 1;
-    font: inherit;
-    color: var(--text);
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 7px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-left: 10px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 9px;
   }
-  .bar button:disabled {
-    opacity: 0.4;
+  .path:focus-within {
+    border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  }
+  .path input {
+    flex: 1;
+    border: none;
+    background: none;
+    outline: none;
+    padding-left: 0;
+  }
+  .views {
+    display: flex;
+    padding: 3px;
+    gap: 2px;
+    border-radius: 10px;
+    background: var(--raised);
+    border: 1px solid var(--line);
+    margin-left: 6px;
+  }
+  .views button {
+    min-height: 26px;
+    padding: 2px 10px;
+    border: none;
+    border-radius: 7px;
+    background: none;
+    color: var(--weak);
+    font-size: var(--fs-sm);
+  }
+  .views button.on {
+    background: var(--card);
+    color: var(--text);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  }
+  @media (max-width: 1100px) {
+    .views span {
+      display: none;
+    }
   }
   .error {
-    color: #ef4b4b;
-    background: color-mix(in srgb, #ef4b4b 12%, transparent);
-    border-radius: 10px;
+    color: var(--red);
+    background: color-mix(in srgb, var(--red) 10%, transparent);
+    border-radius: var(--radius);
     padding: 8px 12px;
   }
   .running {
     display: flex;
     gap: 14px;
     align-items: center;
-    padding: 10px 4px;
   }
-  .spin {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    border: 3px solid var(--track);
-    border-top-color: var(--accent);
-    animation: spin 0.8s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
+  .spin.big {
+    width: 26px;
+    height: 26px;
+    border-width: 3px;
   }
   .clean {
     display: flex;
-    gap: 10px;
-    align-items: center;
-    background: var(--accent-soft);
-    border-radius: 14px;
-    padding: 8px 14px;
-  }
-  .grow {
-    flex: 1;
-  }
-  .head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
     gap: 12px;
+    align-items: center;
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+    background: color-mix(in srgb, var(--accent) 8%, var(--card));
+    border-radius: var(--radius);
+    padding: 8px 10px 8px 12px;
+  }
+  .clean .grow {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    flex-wrap: wrap;
+  }
+  .ico {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: var(--accent-soft);
+    display: grid;
+    place-items: center;
   }
   .crumbs {
     display: flex;
@@ -207,65 +257,39 @@
   }
   .crumbs button {
     color: var(--weak);
-    padding: 2px 4px;
+    padding: 2px 5px;
   }
   .crumbs .here {
     color: var(--text);
     font-weight: 600;
   }
-  .warn {
-    color: #e8a317;
-  }
-  .views {
-    display: flex;
-    gap: 6px;
-  }
-  .views button {
-    border-radius: 999px;
-    background: transparent;
-  }
-  .views button.on {
-    background: var(--accent-soft);
-    color: var(--accent);
-    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
-  }
   .body {
-    flex: 1;
-    min-height: 380px;
+    flex: 1 1 0;
+    min-height: 400px;
     display: flex;
-    gap: 14px;
+    gap: 12px;
   }
   .main {
     flex: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
-    padding: 10px;
   }
-  .main.flush {
-    padding: 8px;
+  .map {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 6px;
   }
   .fill {
     flex: 1;
     height: 100%;
   }
-  .legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 16px;
-    font-size: 12.5px;
-  }
-  .legend i {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    border-radius: 3px;
-    margin-right: 6px;
+  .pad {
+    padding: 12px;
   }
   .empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding-top: 80px;
+    flex: 1;
+    justify-content: center;
   }
 </style>

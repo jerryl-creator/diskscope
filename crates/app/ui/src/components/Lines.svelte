@@ -19,6 +19,6 @@
     white-space: pre-wrap;
   }
   .bad {
-    color: #ef4b4b;
+    color: var(--red);
   }
 </style>

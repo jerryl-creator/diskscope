@@ -91,7 +91,7 @@
     min-width: 200px;
   }
   .danger {
-    color: #ef4b4b;
+    color: var(--red);
   }
   table {
     width: 100%;

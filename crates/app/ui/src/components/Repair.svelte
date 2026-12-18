@@ -88,7 +88,7 @@
         <span class="spin"></span><span>{j.line}</span>
         {#if !j.stopping}<button onclick={() => remapApi.stop()}><Icon name="STOP" /> {t('Stop')}</button>{/if}
       </div>
-      <div class="bar"><div style:width="{j.fraction * 100}%"></div></div>
+      <div class="progress"><div style:width="{j.fraction * 100}%"></div></div>
       <p class="weak small">{t('Keep the drive connected. Stopping is safe: sectors already done stay done.')}</p>
       {#if j.summary}<p class="weak">{j.summary}</p>{/if}
     {:else}
@@ -98,7 +98,7 @@
       {:else}<Callout color={RED} icon="WARNING" title={t('Some sectors could not be fixed')} body={tf("{}\nThe drive can't replace them (it may be out of spares). Copy your data off it and replace it.", j.summary)} />{/if}
       {#if j.counters.length}
         <p><strong>{t('What the drive reports (SMART), before → after')}</strong></p>
-        <table><tbody>{#each j.counters as [n, v]}<tr><td>{n}</td><td class="mono">{v}</td></tr>{/each}</tbody></table>
+        <table class="data"><tbody>{#each j.counters as [n, v]}<tr><td>{n}</td><td class="mono">{v}</td></tr>{/each}</tbody></table>
       {/if}
       {#if j.zeroed}<Callout color={YELLOW} icon="INFO" title={j.zeroed[0]} body={j.zeroed[1]} />{/if}
       {#if j.failed.length}<p class="weak small pre">{j.failed.join('\n')}</p>{/if}
@@ -130,12 +130,12 @@
           {#if !p.ok}<AdminButton />{/if}
         </div>
         {#if p.ok}
-          <div class="danger">
-            <strong style:color={RED}><Icon name="WARNING" /> {tf('This writes to {model}', p.confirm)}</strong>
+          <div class="danger-zone">
+            <h3><Icon name="WARNING" /> {tf('This writes to {model}', p.confirm)}</h3>
             {#if p.has_bad}<label class="row"><input type="checkbox" bind:checked={understood} /> {t("I understand that data in sectors that can't be read is replaced with zeros, and that I have a copy of anything important")}</label>{/if}
             <p>{t('Type its name to confirm:')} <code>{p.confirm}</code></p>
             <input type="text" bind:value={typed} placeholder={p.confirm} aria-label={t('Confirmation')} />
-            <button class="red" disabled={!typedOk || (p.has_bad && !understood)} title={t("Tick the box and type the drive's name above first")} onclick={start}><Icon name="SHIELD_CHECK" /> {tf('Repair {model}', p.confirm)}</button>
+            <button class="destructive" disabled={!typedOk || (p.has_bad && !understood)} title={t("Tick the box and type the drive's name above first")} onclick={start}><Icon name="SHIELD_CHECK" /> {tf('Repair {model}', p.confirm)}</button>
           </div>
         {/if}
       {:else if !err}
@@ -147,68 +147,35 @@
 {/if}
 
 <style>
-  h3 {
-    margin: 0 0 6px;
-    font-size: 16px;
+  .card {
+    margin-bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card > h3,
+  .row h3 {
+    font-size: var(--fs-lg);
+    font-weight: 650;
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
   .row {
     display: flex;
     gap: 10px;
     align-items: center;
-    margin: 8px 0;
   }
-  .grow {
-    flex: 1;
+  .danger-zone .row {
+    align-items: flex-start;
   }
-  .bar {
-    height: 12px;
-    border-radius: 6px;
-    background: var(--track);
-    overflow: hidden;
+  .danger-zone input[type='text'] {
+    max-width: 360px;
   }
-  .bar div {
-    height: 100%;
-    background: var(--accent);
-  }
-  .danger {
-    margin-top: 12px;
-    padding: 14px;
-    border-radius: 14px;
-    border: 1px solid color-mix(in srgb, #ef4b4b 40%, transparent);
-    background: color-mix(in srgb, #ef4b4b 10%, var(--card));
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .danger p {
-    margin: 0;
-  }
-  .red {
-    background: #ef4b4b;
-    color: white;
-    border-color: #ef4b4b;
-    font-weight: 700;
+  .destructive {
     align-self: flex-start;
   }
   .mono {
-    font-family: monospace;
     padding-left: 16px;
-  }
-  .pre {
-    white-space: pre-line;
-  }
-  .spin {
-    display: inline-block;
-    width: 13px;
-    height: 13px;
-    border: 2px solid var(--track);
-    border-top-color: var(--accent);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
   }
 </style>

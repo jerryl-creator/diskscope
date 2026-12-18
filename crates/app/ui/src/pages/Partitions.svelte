@@ -150,22 +150,30 @@
     f.kind === 'new' ? t('New partition') : f.kind === 'grow' ? tf('Grow partition #{n}', f.row.number) : f.kind === 'rename' ? tf('Rename partition #{n}', f.row.number) : tf('Type of partition #{n}', f.row.number);
 </script>
 
-<p class="weak intro">{t('Changes are queued as a dry run. Nothing is written until you review and confirm.')}</p>
-
-<div class="row">
-  <button disabled={v?.pending} onclick={() => open(v?.image ?? null, true)}><Icon name="ARROW_CLOCKWISE" /> {t('Reload')}</button>
-  <span class="weak"><Icon name="FLOPPY_DISK" /> {t('Disk image')}</span>
-  <input type="text" class="img" bind:value={imageInput} placeholder="/path/to/disk.img" />
-  <button disabled={v?.pending} onclick={() => open(imageInput)}><Icon name="FOLDER_SIMPLE" /> {t('Open')}</button>
-  {#if v?.image}<button disabled={v.pending} onclick={() => open(null, true)}>{t('Back to disks')}</button>{/if}
+<div class="source">
+  <span class="weak small"><Icon name="SHIELD_CHECK" size={13} color="var(--green)" /> {t('Changes are queued as a dry run. Nothing is written until you review and confirm.')}</span>
+  <span class="grow"></span>
+  <div class="imgfield">
+    <Icon name="FLOPPY_DISK" size={14} color="var(--weak)" />
+    <input type="text" bind:value={imageInput} placeholder={t('Disk image') + ': /path/to/disk.img'} onkeydown={(e) => e.key === 'Enter' && !v?.pending && open(imageInput)} />
+    <button class="small" disabled={v?.pending} onclick={() => open(imageInput)}>{t('Open')}</button>
+  </div>
+  {#if v?.image}<button class="small" disabled={v.pending} onclick={() => open(null, true)}>{t('Back to disks')}</button>{/if}
+  <button class="ghost small" title={t('Reload')} disabled={v?.pending} onclick={() => open(v?.image ?? null, true)}><Icon name="ARROW_CLOCKWISE" /></button>
 </div>
 
 {#if v?.error}
   <Callout color={YELLOW} icon="LOCK_SIMPLE" title={t("This disk's partition table can't be read here")} body={[v.error, ...v.blockers.map((b) => `• ${b}`)].join('\n')} />
   <Callout icon="LIGHTBULB" title={t('Want to practise?')} body={t('Open a disk-image file above: changes to an image never touch a real disk.')} />
 {:else if v}
-  <div class="card">
-    <p class="row"><strong class="big">{v.title}</strong> <span class="weak">{v.info}</span></p>
+  <section class="card head">
+    <div class="row">
+      <h2 class="title">{v.title}</h2>
+      <span class="weak small grow">{v.info}</span>
+      {#if v.read_only}<span class="pill" style:--c={YELLOW}><Icon name="WARNING" size={11} /> {t('Read-only')}</span>
+      {:else if v.blockers.length}<span class="pill" style:--c={RED}><Icon name="LOCK_SIMPLE" size={11} /> {t('Changes are locked on this disk')}</span>
+      {:else}<span class="pill" style:--c={GREEN}><Icon name="CHECK_CIRCLE" size={11} /> {t('Changes allowed')}</span>{/if}
+    </div>
     <div class="bar">
       {#each v.segs as s}
         <div
@@ -183,61 +191,64 @@
       {#if !v.segs.length}<div class="seg free" style:flex-grow="1"></div>{/if}
     </div>
     {#if v.read_only}<Callout color={YELLOW} icon="WARNING" title={t('Read-only')} body={v.read_only} />{/if}
-    {#if v.blockers.length}
-      <Callout color={RED} icon="LOCK_SIMPLE" title={t('Changes are locked on this disk')} body={v.blockers.join('\n')} />
-    {:else}
-      <Callout color={GREEN} icon="CHECK_CIRCLE" title={t('Changes allowed')} body={t('Still a dry run: nothing is written until you review and confirm.')} />
-    {/if}
-  </div>
+    {#if v.blockers.length}<Callout color={RED} icon="LOCK_SIMPLE" title={t('Changes are locked on this disk')} body={v.blockers.join('\n')} />{/if}
+  </section>
 
-  <div class="row tools">
-    <button onclick={() => (dlg = { d: 'newtable' })}><Icon name="FILE_PLUS" /> {t('New table…')}</button>
-    <button disabled={!v.pending} onclick={() => act(partsApi.undo)}><Icon name="ARROW_U_UP_LEFT" /> {t('Undo')}</button>
-    <button disabled={!v.pending} onclick={() => act(partsApi.clear)}><Icon name="X_CIRCLE" /> {t('Clear all')}</button>
-    <button onclick={() => (dlg = { d: 'restorePath', text: v!.backup_dir, error: null })}><Icon name="CLOCK_COUNTER_CLOCKWISE" /> {t('Restore backup…')}</button>
-    <button class="primary" disabled={!v.pending} onclick={review}><Icon name="FLOPPY_DISK" /> {t('Review & write…')}</button>
-  </div>
+  <div class="editor">
+    <section class="card flush main">
+      <div class="toolbar">
+        <button class="small" onclick={() => (dlg = { d: 'newtable' })}><Icon name="FILE_PLUS" /> {t('New table…')}</button>
+        <button class="small" disabled={!v.pending} onclick={() => act(partsApi.undo)}><Icon name="ARROW_U_UP_LEFT" /> {t('Undo')}</button>
+        <button class="small" disabled={!v.pending} onclick={() => act(partsApi.clear)}><Icon name="X_CIRCLE" /> {t('Clear all')}</button>
+        <span class="grow"></span>
+        <button class="small" onclick={() => (dlg = { d: 'restorePath', text: v!.backup_dir, error: null })}><Icon name="CLOCK_COUNTER_CLOCKWISE" /> {t('Restore backup…')}</button>
+      </div>
+      {#if v.rows.length}<table class="data">
+        <thead><tr><th></th><th class="num">#</th><th class="num">{t('Start')}</th><th class="num">{t('End')}</th><th class="num">{t('Size')}</th><th>{t('Type')}</th><th>{t('Name')}</th><th></th></tr></thead>
+        <tbody>
+          {#each v.rows as r}
+            {#if r.kind === 'part'}
+              <tr style:color={markColor(r.mark)} class:marked={!!r.mark.trim()}>
+                <td class="mark">{r.mark}</td>
+                <td class="num">{r.number}</td>
+                <td class="num mono">{r.start}</td>
+                <td class="num mono">{r.end}</td>
+                <td class="num">{r.size}</td>
+                <td><span class="row nowrap"><i class="sw" style:background={partColor(r.type_label)}></i>{r.type_label}</span></td>
+                <td>{r.name}{#if r.bootable}&nbsp;<span class="pill">boot</span>{/if}</td>
+                <td class="acts">
+                  <button class="plain" title={t('Grow…')} onclick={() => form('grow', r)}><Icon name="ARROWS_OUT_LINE_HORIZONTAL" /></button>
+                  <button class="plain" title={t('Change type…')} onclick={() => form('type', r)}><Icon name="TAG" /></button>
+                  {#if v.style === 'gpt'}<button class="plain" title={t('Rename…')} onclick={() => form('rename', r)}><Icon name="PENCIL_SIMPLE" /></button>{/if}
+                  {#if v.style === 'mbr'}<button class="plain" title={t('Toggle boot flag')} onclick={() => push({ kind: 'boot', number: r.number, on: !r.bootable })}><Icon name="LIGHTNING" /></button>{/if}
+                  <button class="plain danger" title={t('Delete')} onclick={() => push({ kind: 'delete', number: r.number })}><Icon name="TRASH" /></button>
+                </td>
+              </tr>
+            {:else}
+              <tr class="freerow">
+                <td></td><td></td><td class="num mono weak">{r.start}</td><td class="num mono weak">{r.end}</td><td class="num weak">{r.size}</td><td colspan="2" class="weak"><em>{t('free space')}</em></td>
+                <td class="acts"><button class="small" onclick={() => form('new', r)}><Icon name="PLUS" /> {t('New partition')}</button></td>
+              </tr>
+            {/if}
+          {/each}
+        </tbody>
+      </table>{/if}
+      {#if !v.style}<p class="weak small pad">{t('No partition table: use "New table…" to create one.')}</p>{/if}
+    </section>
 
-  <div class="card">
-    <table>
-      <thead><tr><th></th><th>#</th><th>{t('Start')}</th><th>{t('End')}</th><th>{t('Size')}</th><th>{t('Type')}</th><th>{t('Name')}</th><th></th></tr></thead>
-      <tbody>
-        {#each v.rows as r}
-          {#if r.kind === 'part'}
-            <tr style:color={markColor(r.mark)}>
-              <td>{r.mark}</td>
-              <td>{r.number}</td>
-              <td>{r.start}</td>
-              <td>{r.end}</td>
-              <td>{r.size}</td>
-              <td><i class="sw" style:background={partColor(r.type_label)}></i>{r.type_label}</td>
-              <td>{r.name}{r.bootable ? '  [boot]' : ''}</td>
-              <td class="acts">
-                <button class="plain" title={t('Grow…')} onclick={() => form('grow', r)}><Icon name="ARROWS_OUT_LINE_HORIZONTAL" /></button>
-                <button class="plain" title={t('Change type…')} onclick={() => form('type', r)}><Icon name="TAG" /></button>
-                {#if v.style === 'gpt'}<button class="plain" title={t('Rename…')} onclick={() => form('rename', r)}><Icon name="PENCIL_SIMPLE" /></button>{/if}
-                {#if v.style === 'mbr'}<button class="plain" title={t('Toggle boot flag')} onclick={() => push({ kind: 'boot', number: r.number, on: !r.bootable })}><Icon name="LIGHTNING" /></button>{/if}
-                <button class="plain danger" title={t('Delete')} onclick={() => push({ kind: 'delete', number: r.number })}><Icon name="TRASH" /></button>
-              </td>
-            </tr>
-          {:else}
-            <tr class="weak">
-              <td></td><td></td><td>{r.start}</td><td>{r.end}</td><td>{r.size}</td><td><em>{t('free space')}</em></td><td></td>
-              <td class="acts"><button onclick={() => form('new', r)}><Icon name="PLUS" /> {t('New partition')}</button></td>
-            </tr>
-          {/if}
-        {/each}
-      </tbody>
-    </table>
-    {#if !v.style}<p class="weak">{t('No partition table: use "New table…" to create one.')}</p>{/if}
+    <aside class="card pending">
+      <span class="label">{t('Pending changes (dry run, nothing written yet)')}</span>
+      {#if v.ops.length}
+        <ol>
+          {#each v.ops as o}<li>{o}</li>{/each}
+        </ol>
+      {:else}
+        <p class="weak small">{t('No pending changes.')}</p>
+      {/if}
+      {#if v.message}<p class="small" class:err={v.message.startsWith('✗')} class:weak={!v.message.startsWith('✗')}>{v.message}</p>{/if}
+      <button class="primary" disabled={!v.pending} onclick={review}><Icon name="FLOPPY_DISK" /> {t('Review & write…')}</button>
+    </aside>
   </div>
-
-  {#if v.ops.length}
-    <Callout color={YELLOW} icon="CLOCK_COUNTER_CLOCKWISE" title={t('Pending changes (dry run, nothing written yet)')} body={v.ops.map((o, i) => `${i + 1}. ${o}`).join('\n')} />
-  {:else}
-    <p class="weak">{t('No pending changes.')}</p>
-  {/if}
-  {#if v.message}<p class:err={v.message.startsWith('✗')} class="weak">{v.message}</p>{/if}
 {/if}
 
 {#if dlg}
@@ -274,7 +285,7 @@
       <h2>{t('Write partition table?')}</h2>
       <Lines text={plan.text} />
       <div class="row end">
-        <button class="danger-btn" disabled={!plan.ok || busy} onclick={() => write(plan)}>{busy ? t('Writing…') : t('Write now')}</button>
+        <button class="destructive" disabled={!plan.ok || busy} onclick={() => write(plan)}>{busy ? t('Writing…') : t('Write now')}</button>
         <button disabled={busy} onclick={() => (dlg = null)}>{t('Cancel')}</button>
       </div>
     {:else if dlg.d === 'restorePath'}
@@ -292,7 +303,7 @@
       <h2>{t('Restore partition table?')}</h2>
       <Lines text={plan.text} />
       <div class="row end">
-        <button class="danger-btn" disabled={!plan.ok || busy} onclick={() => restore(plan)}>{t('Restore now')}</button>
+        <button class="destructive" disabled={!plan.ok || busy} onclick={() => restore(plan)}>{t('Restore now')}</button>
         <button disabled={busy} onclick={() => (dlg = null)}>{t('Cancel')}</button>
       </div>
     {:else if dlg.d === 'growing'}
@@ -309,50 +320,56 @@
 {/if}
 
 <style>
-  .intro {
-    margin: 0 0 12px;
-  }
-  .row {
+  .source {
     display: flex;
-    gap: 10px;
     align-items: center;
+    gap: 8px;
     flex-wrap: wrap;
-    margin: 0 0 12px;
+    margin-bottom: 12px;
   }
-  .end {
-    justify-content: flex-end;
-    margin: 14px 0 0;
+  .imgfield {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 3px 2px 10px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--bg);
   }
-  .img {
-    width: 340px;
+  .imgfield input {
+    border: none;
+    background: none;
+    outline: none;
+    width: 300px;
+    min-height: 26px;
+    padding: 0;
   }
-  .wide {
-    width: 100%;
-    box-sizing: border-box;
-  }
-  .card {
+  .head {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
     margin-bottom: 14px;
   }
-  .big {
-    font-size: 17px;
+  .title {
+    font-size: var(--fs-lg);
+    font-weight: 650;
   }
   .bar {
     display: flex;
     gap: 3px;
-    height: 30px;
-    margin: 4px 0 12px;
+    height: 38px;
   }
   .seg {
     flex-basis: 0;
     min-width: 6px;
-    border-radius: 6px;
+    border-radius: 7px;
     background: var(--c);
     display: flex;
     align-items: center;
     justify-content: center;
     overflow: hidden;
     color: #0b0b0b;
-    font-size: 12px;
+    font-size: var(--fs-xs);
     font-weight: 500;
   }
   .seg.free {
@@ -360,11 +377,11 @@
     border: 1px dashed var(--border);
   }
   .seg.new {
-    outline: 2px solid #34c759;
+    outline: 2px solid var(--green);
     outline-offset: 1px;
   }
   .seg.changed {
-    outline: 2px solid #e8a317;
+    outline: 2px solid var(--yellow);
     outline-offset: 1px;
   }
   .seg span {
@@ -372,20 +389,34 @@
     overflow: hidden;
     padding: 0 6px;
   }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
+  .editor {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 14px;
+    align-items: start;
   }
-  th {
-    text-align: left;
-    color: var(--weak);
-    font-weight: 600;
-    padding: 4px 8px;
+  @media (max-width: 1050px) {
+    .editor {
+      grid-template-columns: 1fr;
+    }
   }
-  td {
-    padding: 5px 8px;
-    border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  .toolbar {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--raised);
+  }
+  .mark {
+    width: 18px;
+    font-weight: 700;
+  }
+  tr.marked td {
+    background: color-mix(in srgb, currentColor 6%, transparent);
+  }
+  .freerow td {
+    background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--border) 25%, transparent) 6px 7px);
   }
   .acts {
     text-align: right;
@@ -395,18 +426,41 @@
     padding: 4px 6px;
   }
   .danger {
-    color: #ef4b4b;
-  }
-  .danger-btn {
-    color: #ef4b4b;
-    border-color: color-mix(in srgb, #ef4b4b 50%, transparent);
+    color: var(--red);
   }
   .sw {
     display: inline-block;
     width: 10px;
     height: 10px;
     border-radius: 3px;
-    margin-right: 6px;
+    flex: none;
+  }
+  .pad {
+    padding: 12px;
+  }
+  .pending {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+  }
+  .pending ol {
+    margin: 0;
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: var(--fs-sm);
+    color: var(--yellow);
+  }
+  .pending .primary {
+    justify-content: center;
+  }
+  .row.end {
+    justify-content: flex-end;
+    margin-top: 14px;
   }
   .grid {
     display: grid;
@@ -415,25 +469,16 @@
     align-items: center;
     margin-top: 10px;
   }
+  .wide {
+    width: 100%;
+  }
   .err {
-    color: #ef4b4b;
+    color: var(--red);
     white-space: pre-wrap;
   }
   h2 {
     margin: 0 0 8px;
-    font-size: 18px;
-  }
-  .spin {
-    width: 14px;
-    height: 14px;
-    border: 2px solid var(--border);
-    border-top-color: var(--accent);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
+    font-size: var(--fs-lg);
+    font-weight: 650;
   }
 </style>

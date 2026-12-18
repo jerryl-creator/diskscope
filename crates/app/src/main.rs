@@ -54,6 +54,8 @@ struct Info {
     start_path: Option<String>,
     /// Debug builds, for screenshots: DISKSIGHT_DEMO=list|files|cleanup|trash.
     demo: Option<String>,
+    /// Languages to choose from: (code, own name).
+    langs: Vec<(&'static str, &'static str)>,
 }
 
 /// `--tab NAME` and a folder path from the command line.
@@ -88,7 +90,17 @@ fn info() -> Info {
         elevate_hint: disksight_core::elevate_hint(),
         lang: lang.code(),
         settings,
+        langs: i18n::Lang::ALL.iter().map(|l| (l.code(), l.name())).collect(),
     }
+}
+
+/// Switches the language (Rust's own text too) and saves it.
+#[tauri::command]
+fn set_language(lang: String) -> Result<HashMap<&'static str, &'static str>, String> {
+    let l = i18n::Lang::parse(&lang).ok_or("unknown language")?;
+    i18n::set(l);
+    settings::set("language", l.code()).map_err(|e| e.to_string())?;
+    Ok(i18n::pairs(l).into_iter().collect())
 }
 
 /// `(English, translation)` pairs for a language code.
@@ -660,7 +672,7 @@ fn main() {
             parts_open, parts_view, parts_push, parts_undo, parts_clear, parts_write_plan, parts_write, parts_grow_status,
             parts_restore_plan, parts_restore,
             rec_situations, rec_steps, img_sources, img_suggest, img_plan, img_start, img_stop, img_status,
-            lost_start, lost_stop, lost_status, lost_style, lost_restore, report_info, report_start, report_status, reveal_file,
+            lost_start, lost_stop, lost_status, lost_style, lost_restore, report_info, report_start, report_status, reveal_file, set_language,
             files_sources, files_add_image, files_start, files_stop, files_status, files_view, files_tick, files_select,
             files_preview, files_picture, files_suggest_dest, files_dest_problems, files_recover, files_clear_result,
             clone_sources, clone_dests, clone_plan, clone_start, clone_stop, clone_reset, clone_status,

@@ -70,12 +70,14 @@ export interface Info {
   start_tab: string | null;
   start_path: string | null;
   demo: string | null;
+  langs: [string, string][];
 }
 
 export const api = {
   info: () => invoke<Info>('info'),
   translations: (lang: string) => invoke<Record<string, string>>('translations', { lang }),
   setSetting: (key: string, value: string) => invoke<void>('set_setting', { key, value }),
+  setLanguage: (lang: string) => invoke<Record<string, string>>('set_language', { lang }),
   drives: () => invoke<Drive[]>('drives'),
   health: (name: string, force = false) => invoke<Health>('health', { name, force }),
   jobs: () => invoke<Job[]>('jobs'),

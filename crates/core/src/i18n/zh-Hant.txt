@@ -4300,3 +4300,63 @@
 
 = missing
 > 缺失
+
+= All situations
+> 所有情況
+
+= Answer a few questions and get the safest steps for your situation.
+> 回答幾個問題，取得最適合你情況的安全步驟。
+
+= Copy onto
+> 複製到
+
+= Folder
+> 資料夾
+
+= Mounted at
+> 掛載於
+
+= Next steps
+> 下一步
+
+= Next:
+> 下一步：
+
+= No drives
+> 沒有磁碟
+
+= No partitions
+> 沒有分割區
+
+= Sector size
+> 磁區大小
+
+= Settings
+> 設定
+
+= Used
+> 已用
+
+= free of {}
+> 可用，共 {}
+
+= See what uses the space
+> 查看空間被什麼佔用
+
+= Largest folders first, and what is safe to clean up.
+> 最大的資料夾排在前面，以及哪些可以安全清理。
+
+= Check its health
+> 檢查健康狀況
+
+= What the drive reports about itself, and how that changed.
+> 磁碟報告的自身狀況，以及它如何變化。
+
+= Scan for bad sectors
+> 掃描壞磁區
+
+= Reads every sector and maps the slow and unreadable ones. Read-only.
+> 讀取每個磁區，標出慢的和無法讀取的磁區。唯讀。
+
+= Get data back
+> 找回資料

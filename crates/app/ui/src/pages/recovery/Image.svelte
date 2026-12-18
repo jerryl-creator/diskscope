@@ -73,114 +73,73 @@
   const stateColor = $derived(job?.state === 'done' ? GREEN : job?.state === 'running' ? 'var(--text)' : YELLOW);
 </script>
 
-<div class="card">
-  <p class="weak">{t('Copies a disk to an image file, so you can rescue files from the copy instead of the failing drive. Readable areas are copied first, then bad areas sector by sector. Stop at any time; starting again with the same file resumes. The map file works with GNU ddrescue too.')}</p>
+<div class="tool-head">
+  <h2>{t('Image disk')}</h2>
+  <p>{t('Copies a disk to an image file, so you can rescue files from the copy instead of the failing drive. Readable areas are copied first, then bad areas sector by sector. Stop at any time; starting again with the same file resumes. The map file works with GNU ddrescue too.')}</p>
+</div>
+
+<section class="card tool-card">
   <div class="form">
-    <span>{t('Copy from')}</span>
+    <span class="label-cell">{t('Copy from')}</span>
     <select bind:value={src} disabled={running}>{#each sources as s}<option value={s.path}>{s.label}</option>{/each}</select>
-    <span>{t('Save image as')}</span>
-    <div class="row">
+    <span class="label-cell">{t('Save image as')}</span>
+    <div class="row nowrap">
       <input type="text" class="grow" bind:value={dest} disabled={running} oninput={() => (plan = null)} placeholder={t('on a different drive, e.g. E:\\rescue\\disk.img')} />
       <button disabled={running} onclick={suggest}>{t('Suggest')}</button>
     </div>
-    <span>{t('Retries for bad sectors')}</span>
+    <span class="label-cell">{t('Retries for bad sectors')}</span>
     <input type="number" min="0" max="5" bind:value={retries} disabled={running} oninput={() => (plan = null)} class="num" />
   </div>
   {#if !running}
-    <div class="row">
-      <button onclick={preview}>{t('Preview')}</button>
-      <button class="primary" disabled={!plan?.ok} onclick={start}><Icon name="PLAY" /> {t('Start imaging')}</button>
-    </div>
     {#if plan}<PlanText text={plan.text} />{/if}
     {#if noOther}<Callout color={YELLOW} icon="USB" title={t('Connect another drive first')} body={t('The image needs a drive to be saved on, and it must not be the disk being copied.')} />{/if}
   {/if}
   {#if error}<Callout color={RED} icon="X_CIRCLE" title={t('Could not start')} body={error} />{/if}
-</div>
+  {#if !running}
+    <div class="actions">
+      <button onclick={preview}>{t('Preview')}</button>
+      <button class="primary" disabled={!plan?.ok} onclick={start}><Icon name="PLAY" /> {t('Start imaging')}</button>
+    </div>
+  {/if}
+</section>
 
 {#if job}
   {@const j = job}
-  <div class="card">
+  <section class="card tool-card">
     {#if j.error}
       <Callout color={RED} icon="X_CIRCLE" title={t('Imaging failed')} body={j.error} />
     {:else}
       <div class="row">
         <strong style:color={stateColor}>{j.state_text}</strong>
-        <span class="weak">{j.line}</span>
-        <span class="grow"></span>
+        <span class="weak small grow">{j.line}</span>
+        <strong>{Math.round(j.fraction * 100)}%</strong>
         {#if running}<button onclick={() => recApi.imgStop()}><Icon name="STOP" /> {t('Stop')}</button>{/if}
       </div>
-      <div class="bar"><div style:width="{j.fraction * 100}%"></div><span>{Math.round(j.fraction * 100)}%</span></div>
-      <BlockMap cells={j.cells} colors={COLORS} bind:squares rows={16} />
-      <p class="legend"><span class="weak">{j.square}</span>{#each j.legend as [c, l]}<span><i style:background={COLORS[c]}></i>{l}</span>{/each}</p>
+      <div class="progress"><div style:width="{j.fraction * 100}%"></div></div>
+      <div class="map"><BlockMap cells={j.cells} colors={COLORS} bind:squares rows={16} /></div>
+      <div class="legend"><span class="weak">{j.square}</span>{#each j.legend as [c, l]}<span><i style:background={COLORS[c]}></i>{l}</span>{/each}</div>
       {#if j.finished}
-        <div class="row">
+        <div class="actions">
+          <span class="weak small">{t('Next:')}</span>
           <button onclick={() => openLost(j.dest)}><Icon name="MAGNIFYING_GLASS" /> {t('Find lost partitions in the image')}</button>
           <button onclick={() => openFiles(j.dest)}><Icon name="ARROW_U_UP_LEFT" /> {t('Recover files from the image')}</button>
         </div>
       {/if}
     {/if}
-  </div>
+  </section>
 {/if}
 
 <style>
-  .card {
-    margin-bottom: 14px;
-  }
-  .card > p:first-child {
-    margin-top: 0;
-  }
-  .form {
-    display: grid;
-    grid-template-columns: 180px minmax(0, 560px);
-    gap: 10px 12px;
-    align-items: center;
-    margin: 12px 0;
-  }
-  .form span {
-    color: var(--weak);
-  }
-  .row {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    flex-wrap: wrap;
-    margin: 8px 0;
-  }
-  .grow {
-    flex: 1;
-  }
   .num {
-    width: 70px;
+    width: 80px;
   }
-  .bar {
-    position: relative;
-    height: 18px;
-    border-radius: 6px;
-    background: var(--track);
-    overflow: hidden;
+  .progress {
+    height: 6px;
   }
-  .bar div {
-    height: 100%;
-    background: var(--accent);
-  }
-  .bar span {
-    position: absolute;
-    inset: 0;
-    text-align: center;
-    font-size: 12px;
-    line-height: 18px;
-  }
-  .legend {
-    display: flex;
-    gap: 14px;
-    flex-wrap: wrap;
-    font-size: 13px;
-  }
-  .legend i {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    border-radius: 2px;
-    margin-right: 5px;
+  .map {
+    padding: 8px;
+    border-radius: var(--radius);
+    background: var(--bg);
+    border: 1px solid var(--line);
   }
 </style>

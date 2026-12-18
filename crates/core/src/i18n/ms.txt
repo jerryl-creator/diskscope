@@ -4300,3 +4300,63 @@
 
 = missing
 > hilang
+
+= All situations
+> Semua situasi
+
+= Answer a few questions and get the safest steps for your situation.
+> Jawab beberapa soalan dan dapatkan langkah paling selamat untuk situasi anda.
+
+= Copy onto
+> Salin ke
+
+= Folder
+> Folder
+
+= Mounted at
+> Dilekap di
+
+= Next steps
+> Langkah seterusnya
+
+= Next:
+> Seterusnya:
+
+= No drives
+> Tiada pemacu
+
+= No partitions
+> Tiada petak
+
+= Sector size
+> Saiz sektor
+
+= Settings
+> Tetapan
+
+= Used
+> Digunakan
+
+= free of {}
+> kosong daripada {}
+
+= See what uses the space
+> Lihat apa yang menggunakan ruang
+
+= Largest folders first, and what is safe to clean up.
+> Folder terbesar dahulu, dan apa yang selamat untuk dibersihkan.
+
+= Check its health
+> Semak kesihatannya
+
+= What the drive reports about itself, and how that changed.
+> Apa yang dilaporkan oleh pemacu tentang dirinya, dan bagaimana ia berubah.
+
+= Scan for bad sectors
+> Imbas sektor rosak
+
+= Reads every sector and maps the slow and unreadable ones. Read-only.
+> Membaca setiap sektor dan memetakan yang perlahan dan tidak boleh dibaca. Baca sahaja.
+
+= Get data back
+> Dapatkan semula data

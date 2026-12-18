@@ -38,12 +38,12 @@
     align-items: flex-start;
   }
   .warn {
-    color: #e8a317;
-    border-color: color-mix(in srgb, #e8a317 50%, transparent);
-    background: color-mix(in srgb, #e8a317 10%, var(--card));
+    color: var(--yellow);
+    border-color: color-mix(in srgb, var(--yellow) 50%, transparent);
+    background: color-mix(in srgb, var(--yellow) 10%, var(--card));
   }
   .err {
-    color: #ef4b4b;
+    color: var(--red);
     white-space: pre-wrap;
   }
 </style>

@@ -23,11 +23,10 @@
   .pick {
     display: grid;
     gap: 8px;
-    margin: 10px 0;
   }
   label {
     display: grid;
-    grid-template-columns: 90px minmax(0, 520px);
+    grid-template-columns: 90px minmax(0, 620px);
     align-items: center;
     gap: 10px;
   }

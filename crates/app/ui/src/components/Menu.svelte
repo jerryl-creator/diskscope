@@ -61,6 +61,6 @@
     background: var(--track);
   }
   .danger {
-    color: #ef4b4b;
+    color: var(--red);
   }
 </style>

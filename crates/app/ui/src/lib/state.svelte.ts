@@ -8,8 +8,41 @@ const TABS: Tab[] = ['overview', 'space', 'health', 'tests', 'partitions', 'reco
 
 /** Pages of a drive, shown as tabs. */
 export type Tab = 'overview' | 'space' | 'health' | 'tests' | 'partitions' | 'recover';
-/** What the left column has picked: a drive, or one of the items below the list. */
-export type Place = 'drive' | 'all' | 'folders' | 'recovery';
+/** What the window shows: a drive's pages, all drives, or any folder. */
+export type Place = 'drive' | 'all' | 'folders';
+
+/** The pages of a drive, in the top bar: id, icon, label. */
+export const PAGES: [Tab, string, string][] = [
+  ['overview', 'HOUSE', 'Overview'],
+  ['space', 'CHART_PIE_SLICE', 'Space'],
+  ['health', 'HEARTBEAT', 'Health'],
+  ['tests', 'GAUGE', 'Tests'],
+  ['partitions', 'SQUARES_FOUR', 'Partitions'],
+  ['recover', 'LIFEBUOY', 'Recover'],
+];
+
+/** Each page's sub-pages, shown in the bar under the top bar; the first is the default. */
+export const SUBS: Partial<Record<Tab, [string, string, string][]>> = {
+  health: [
+    ['smart', 'HEARTBEAT', 'SMART'],
+    ['history', 'CHART_LINE_UP', 'History'],
+    ['info', 'IDENTIFICATION_CARD', 'Drive info'],
+    ['map', 'TREE_STRUCTURE', 'Storage map'],
+  ],
+  tests: [
+    ['surface', 'GRID_FOUR', 'Surface scan (read-only)'],
+    ['speed', 'LIGHTNING', 'Speed'],
+    ['verify', 'SHIELD_CHECK', 'Fill & verify'],
+  ],
+  recover: [
+    ['assistant', 'COMPASS', 'Assistant'],
+    ['image', 'COPY', 'Image disk'],
+    ['lost', 'MAGNIFYING_GLASS', 'Lost partitions'],
+    ['files', 'ARROW_U_UP_LEFT', 'Recover files'],
+    ['clone', 'COPY', 'Clone'],
+    ['report', 'CLIPBOARD_TEXT', 'Report'],
+  ],
+};
 
 class AppState {
   info = $state<Info | null>(null);
@@ -22,10 +55,13 @@ class AppState {
   health = $state<Record<string, Health | string>>({});
   jobs = $state<Job[]>([]);
   theme = $state('aurora');
-  /** A sub-page for the next page to open on (e.g. 'map' of Health). */
-  sub: string | null = null;
+  /** The sub-page shown on each page (SUBS); kept when switching drives. */
+  subs = $state<Record<string, string>>({});
   /** Bumped by go(), so the page opens again on its sub-page. */
   navGen = $state(0);
+  /** The top bar's pop-overs. */
+  switcherOpen = $state(false);
+  settingsOpen = $state(false);
   /** Bumped when the translations change, so text re-renders. */
   langGen = $state(0);
 
@@ -41,14 +77,22 @@ class AppState {
     for (const d of this.drives) this.loadHealth(d.name);
     space.demoMode = this.info.demo;
     const start = this.info.start_tab;
-    // Debug screenshots of the Tests page: the simulated drive, or a folder.
-    const testDemo = ['surface', 'speed', 'verify', 'repair'].includes(this.info.demo ?? '');
-    if (this.info.demo?.startsWith('parts')) {
+    // Debug screenshots (DISKSIGHT_DEMO): open the page and sub-page shown.
+    const demo = this.info.demo ?? '';
+    const testDemo = ['surface', 'speed', 'verify', 'repair'].includes(demo);
+    if (demo === 'switcher') this.switcherOpen = true;
+    if (demo === 'settings') this.settingsOpen = true;
+    if (['history', 'info', 'map'].includes(demo)) {
+      this.tab = 'health';
+      this.subs.health = demo;
+    } else if (demo.startsWith('parts')) {
       this.tab = 'partitions';
-    } else if (['assistant', 'image', 'lost', 'report', 'recfiles', 'recgrid', 'clone'].includes(this.info.demo ?? '')) {
+    } else if (['assistant', 'image', 'lost', 'report', 'recfiles', 'recgrid', 'clone'].includes(demo)) {
       this.tab = 'recover';
+      this.subs.recover = demo.startsWith('rec') ? 'files' : demo;
     } else if (testDemo) {
       this.tab = 'tests';
+      this.subs.tests = demo === 'repair' ? 'surface' : demo;
       const i = this.drives.findIndex((d) => d.name === 'test0');
       if (i >= 0) this.sel = i;
     } else if (this.info.start_path) {
@@ -56,8 +100,10 @@ class AppState {
       space.scan(this.info.start_path);
     } else if (start && (TABS as string[]).includes(start)) {
       this.tab = start as Tab;
-    } else if (start === 'all' || start === 'folders' || start === 'recovery') {
+    } else if (start === 'all' || start === 'folders') {
       this.place = start;
+    } else if (start === 'recovery') {
+      this.tab = 'recover';
     }
     setInterval(() => this.pollJobs(), 400);
   }
@@ -87,10 +133,20 @@ class AppState {
 
   pickDrive(i: number) {
     this.sel = i;
-    if (this.place !== 'drive') {
-      this.place = 'drive';
-      this.tab = 'overview';
-    }
+    this.place = 'drive';
+    this.switcherOpen = false;
+  }
+
+  /** The sub-page shown on `tab`. */
+  subOf(tab: Tab): string {
+    return this.subs[tab] ?? SUBS[tab]?.[0][0] ?? '';
+  }
+
+  /** Switches the language, Rust's text included. */
+  async setLanguage(code: string) {
+    setTable(await api.setLanguage(code));
+    if (this.info) this.info.lang = code;
+    this.langGen++;
   }
 
   /** Opens a page, as "tab" or "tab/sub" (job tray, assistant buttons). */
@@ -101,19 +157,10 @@ class AppState {
       return;
     }
     if (!(TABS as string[]).includes(tab)) return;
-    this.sub = sub ?? null;
+    if (sub && SUBS[tab as Tab]?.some((x) => x[0] === sub)) this.subs[tab] = sub;
     this.navGen++;
-    // The Recovery tools page shows the same thing: stay there.
-    if (tab === 'recover' && this.place === 'recovery') return;
-    if (this.place !== 'drive') this.place = 'drive';
+    this.place = 'drive';
     this.tab = tab as Tab;
-  }
-
-  /** Takes the sub-page asked for, if it is one of `allowed`. */
-  takeSub<T extends string>(allowed: readonly T[], fallback: T): T {
-    const s = this.sub;
-    this.sub = null;
-    return (allowed as readonly string[]).includes(s ?? '') ? (s as T) : fallback;
   }
 
   setTheme(name: string, save = true) {

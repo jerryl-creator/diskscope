@@ -37,13 +37,16 @@
   onDestroy(() => clearInterval(timer));
 </script>
 
-<div class="card">
-  <p class="weak">{t("One HTML file with every drive's health, details and storage map, to keep or send to someone helping you. It also has the SMART attributes and the scans run in this session. It includes serial numbers; share it only with people you trust.")}</p>
-  <div class="row"><span>{t('Save as')}</span><input type="text" class="grow" bind:value={path} /></div>
-  {#if extras.length}<p class="weak small">{tf('Also includes: {}', extras.join(', '))}</p>{/if}
-  <div class="row">
-    {#if running}<span class="weak">{t('Reading every drive…')}</span>
-    {:else}<button class="primary" onclick={create}><Icon name="CLIPBOARD_TEXT" /> {t('Create report')}</button>{/if}
+<div class="tool-head">
+  <h2>{t('Report')}</h2>
+  <p>{t("One HTML file with every drive's health, details and storage map, to keep or send to someone helping you. It also has the SMART attributes and the scans run in this session. It includes serial numbers; share it only with people you trust.")}</p>
+</div>
+
+<section class="card tool-card">
+  <div class="form">
+    <span class="label-cell">{t('Save as')}</span>
+    <input type="text" bind:value={path} />
+    {#if extras.length}<span></span><span class="weak small">{tf('Also includes: {}', extras.join(', '))}</span>{/if}
   </div>
   {#if saved}
     <Callout color={GREEN} icon="CHECK_CIRCLE" title={t('Report saved')} body={saved}>
@@ -51,19 +54,8 @@
     </Callout>
   {/if}
   {#if error}<Callout color={RED} icon="X_CIRCLE" title={t("Couldn't create the report")} body={error} />{/if}
-</div>
-
-<style>
-  .card > p:first-child {
-    margin-top: 0;
-  }
-  .row {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    margin: 10px 0;
-  }
-  .grow {
-    flex: 1;
-  }
-</style>
+  <div class="actions">
+    {#if running}<span class="spin"></span><span class="weak">{t('Reading every drive…')}</span>
+    {:else}<button class="primary" onclick={create}><Icon name="CLIPBOARD_TEXT" /> {t('Create report')}</button>{/if}
+  </div>
+</section>

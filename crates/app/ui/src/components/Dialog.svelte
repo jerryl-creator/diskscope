@@ -17,7 +17,8 @@
     position: fixed;
     inset: 0;
     z-index: 40;
-    background: rgb(0 0 0 / 0.5);
+    background: rgb(0 0 0 / 0.55);
+    backdrop-filter: blur(3px);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -27,6 +28,9 @@
     max-width: calc(100vw - 40px);
     max-height: calc(100vh - 60px);
     overflow: auto;
+    padding: 22px 24px;
+    box-shadow: var(--shadow-pop);
+    border-color: var(--border);
     animation: rise 0.2s var(--ease);
   }
   @keyframes fade {

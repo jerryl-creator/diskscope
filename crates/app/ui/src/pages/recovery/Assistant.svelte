@@ -27,79 +27,85 @@
 </script>
 
 {#if !sit}
-  <h2>{t('What happened?')}</h2>
+  <div class="section-head head">
+    <div>
+      <h2>{t('What happened?')}</h2>
+      <p>{t('Answer a few questions and get the safest steps for your situation.')}</p>
+    </div>
+  </div>
   <div class="grid">
     {#each list as s}
-      <button class="card sit" onclick={() => pick(s)}>
+      <button class="sit" onclick={() => pick(s)}>
         <span class="ic" style:--c={LOOK[s.id][1]}><Icon name={LOOK[s.id][0]} size={24} color={LOOK[s.id][1]} /></span>
-        <span class="txt"><strong>{s.title}</strong><span class="weak">{s.blurb}</span></span>
+        <span class="txt"><strong>{s.title}</strong><span class="weak small">{s.blurb}</span></span>
         <Icon name="CARET_RIGHT" color="var(--weak)" />
       </button>
     {/each}
   </div>
 {:else}
-  <div class="row">
-    <button onclick={() => (sit = null)}>{t('← All situations')}</button>
-    <h2>{sit.title}</h2>
+  <button class="ghost back" onclick={() => (sit = null)}><Icon name="ARROW_LEFT" size={14} /> {t('All situations')}</button>
+  <div class="section-head head">
+    <div>
+      <h2>{sit.title}</h2>
+      {#if drive && sit.id !== 3}<p>{t('Drive:')} {drive.model || drive.name} ({drive.name})</p>{/if}
+    </div>
   </div>
-  {#if drive && sit.id !== 3}<p class="weak">{t('Drive:')} {drive.model || drive.name} ({drive.name})</p>{/if}
   {#if !steps}
-    <p class="weak">…</p>
+    <div class="empty"><span class="spin"></span></div>
   {:else}
     {@const numbered = steps.map((s, i) => steps!.slice(0, i + 1).filter((x) => !x.caution).length)}
-    {#each steps as st, i}
-      <div class="card step" class:caution={st.caution}>
-        <span class="num">{#if st.caution}<Icon name="WARNING" size={20} color={YELLOW} />{:else}{numbered[i]}{/if}</span>
-        <div>
-          <strong style:color={st.caution ? YELLOW : undefined}>{st.title}</strong>
-          <p class="weak">{st.detail}</p>
-          {#if st.tool}<button onclick={() => open(st.tool!)}><Icon name="CARET_RIGHT" /> {st.tool_label}</button>{/if}
-        </div>
-      </div>
-    {/each}
+    <ol class="steps">
+      {#each steps as st, i}
+        <li class="step" class:caution={st.caution}>
+          <span class="num">{#if st.caution}<Icon name="WARNING" size={18} color="var(--yellow)" />{:else}{numbered[i]}{/if}</span>
+          <div class="body">
+            <strong>{st.title}</strong>
+            <p class="weak small">{st.detail}</p>
+            {#if st.tool}<button class="small" onclick={() => open(st.tool!)}>{st.tool_label} <Icon name="ARROW_RIGHT" size={12} /></button>{/if}
+          </div>
+        </li>
+      {/each}
+    </ol>
   {/if}
 {/if}
 
 <style>
+  .head {
+    margin-bottom: 14px;
+  }
   h2 {
-    font-size: 18px;
-    margin: 0 0 12px;
+    font-size: var(--fs-xl);
+    font-weight: 650;
   }
-  .row {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    margin-bottom: 8px;
-  }
-  .row h2 {
-    margin: 0;
+  .back {
+    margin: -6px 0 6px -8px;
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 12px;
   }
   .sit {
-    display: flex;
+    background: var(--card);
+    border-radius: var(--radius-lg);
+    padding: 16px;
     gap: 14px;
-    align-items: center;
     text-align: left;
-    font: inherit;
-    color: inherit;
-    cursor: pointer;
+    white-space: normal;
+    align-items: center;
   }
   .sit:hover {
-    border-color: var(--accent);
+    background: var(--card);
+    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
   }
   .ic {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
     flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: color-mix(in srgb, var(--c) 16%, transparent);
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--c) 15%, transparent);
   }
   .txt {
     flex: 1;
@@ -107,23 +113,63 @@
     flex-direction: column;
     gap: 2px;
   }
+  .steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    max-width: 860px;
+  }
+  /* The line joining the step numbers. */
+  .steps::before {
+    content: '';
+    position: absolute;
+    left: 15px;
+    top: 16px;
+    bottom: 16px;
+    width: 2px;
+    background: var(--line);
+  }
   .step {
     display: flex;
-    gap: 14px;
-    margin-bottom: 10px;
-  }
-  .step.caution {
-    border-color: color-mix(in srgb, #e8a317 50%, transparent);
-    background: color-mix(in srgb, #e8a317 8%, var(--card));
-  }
-  .step p {
-    margin: 4px 0 8px;
+    gap: 16px;
+    padding-bottom: 14px;
+    position: relative;
   }
   .num {
-    font-size: 20px;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    flex: none;
+    display: grid;
+    place-items: center;
     font-weight: 700;
     color: var(--accent);
-    width: 24px;
-    flex: none;
+    background: var(--accent-soft);
+    border: 2px solid var(--bg);
+    z-index: 1;
+  }
+  .body {
+    flex: 1;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: flex-start;
+  }
+  .caution .num {
+    background: color-mix(in srgb, var(--yellow) 18%, var(--bg));
+  }
+  .caution .body {
+    border-color: color-mix(in srgb, var(--yellow) 45%, transparent);
+    background: color-mix(in srgb, var(--yellow) 7%, var(--card));
+  }
+  .caution strong {
+    color: var(--yellow);
   }
 </style>
