@@ -3,7 +3,8 @@
 # demo disk image, so no real paths, names or serial numbers appear.
 #
 #   sh docs/make-screenshots.sh            # everything
-#   sh docs/make-screenshots.sh gui        # GUI screenshots only
+#   sh docs/make-screenshots.sh app        # the DiskSight app (Tauri) only
+#   sh docs/make-screenshots.sh gui        # DiskSight Classic (egui) only
 #   sh docs/make-screenshots.sh tui        # TUI animation only
 #   sh docs/make-screenshots.sh compose    # theme strip + social preview
 #
@@ -162,6 +163,82 @@ gui() {
     cp "$OUT/usage.png" "$SRC/theme-aurora.png"
 }
 
+# ------------------------------------------------------------- app shots
+
+# The DiskSight app (crates/app), debug build: its demo switches
+# (DISKSIGHT_DEMO) and the simulated drive only exist there. The drive
+# list shows just the demo disk image (DISKSIGHT_FAKE_ONLY), so no model
+# name or serial number of this machine appears. The README images are the
+# app's; DiskSight Classic shots go to target/screenshots/classic.
+ashot() {
+    settings=$1 name=$2
+    shift 2
+    cfg=$WORK/acfg-$name
+    mkdir -p "$cfg/disksight"
+    printf '%b' "$settings" > "$cfg/disksight/settings"
+    DISKSIGHT_FAKE_DISK=$DISK DISKSIGHT_FAKE_ONLY=1 DISKSIGHT_FAKE_NAME='Demo drive' \
+        XDG_CONFIG_HOME=$cfg XDG_DATA_HOME=${DATA:-$WORK/data-empty} ./target/debug/disksight-app "$@" >/dev/null 2>&1 &
+    pid=$!
+    sleep "${WAIT:-6}"
+    spectacle -b -n -a -e -S -o "$WORK/$name.png" 2>/dev/null
+    sleep 1
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    # Only keep a capture of the app's own window (1280 x 800 at scale 1,
+    # or a multiple); anything else means another window was in front.
+    w=$(magick identify -format '%w' "$WORK/$name.png" 2>/dev/null || echo 0)
+    h=$(magick identify -format '%h' "$WORK/$name.png" 2>/dev/null || echo 0)
+    if [ $((w * 800)) -ne $((h * 1280)) ] || [ "$w" -lt 1280 ]; then
+        echo "  $name.png: another window was captured (${w}x$h), skipped" >&2
+        rm -f "$WORK/$name.png"
+        return 0
+    fi
+    magick "$WORK/$name.png" -resize '1600x>' -strip "${DEST:-$OUT}/$name.png"
+    echo "  $name.png"
+}
+
+ADARK='theme=aurora\n'
+
+app() {
+    [ -d "$DEMO" ] || demo_data
+    [ -f "$DISK" ] || demo_disk
+    [ -f "$CARD" ] || demo_card
+    (cd crates/app/ui && npm run build >/dev/null)
+    cargo build -q -p disksight-app
+    echo "App screenshots:"
+    ashot "$ADARK" usage "$DEMO"
+    DISKSIGHT_DEMO=files ashot "$ADARK" files "$DEMO"
+    # A copy, so the shown path is short; edits are only queued anyway.
+    cp "$DISK" /tmp/demo-parts.img
+    DISKSIGHT_DEMO=parts-edit ashot "$ADARK" partitions /tmp/demo-parts.img
+    DISKSIGHT_DEMO=assistant ashot "$ADARK" assistant
+    DISKSIGHT_DEMO=settings ashot "$ADARK" appearance
+    WAIT=10 DISKSIGHT_DEMO=recgrid ashot "$ADARK" recover "$CARD"
+    demo_history_for 'Demo drive test0'
+    DATA=$WORK/data DISKSIGHT_DEMO=history ashot "$ADARK" history
+    for t in paper ocean ember high-contrast; do
+        n=$(echo "$t" | tr -d -)
+        DEST=$SRC ashot "theme=$t\n" "theme-$n" "$DEMO"
+    done
+    cp "$OUT/usage.png" "$SRC/theme-aurora.png"
+}
+
+# Health history for the history file id $1 (model, then serial or, without
+# one, the device name), like demo_history.
+demo_history_for() {
+    mkdir -p "$WORK/data/disksight/history"
+    file=$(echo "$1" | sed 's/  */ /g; s/[^A-Za-z0-9.-]/_/g; s/^_*//; s/_*$//')
+    python3 - "$WORK/data/disksight/history/$file.log" <<'PY'
+import sys, math, time
+now = int(time.time()); out = []
+for i in range(40):
+    t = now - int((39 - i) * 1.5 * 86400)
+    media = 0 if i < 30 else (3 if i < 36 else 12 + (i - 36) * 3)
+    out.append(f"t={t}\tstatus={'Good' if i < 37 else 'Warning'}\ttemp={40 + int(6 * math.sin(i / 3)) + i % 4}\thours={4400 + i * 5}\tlife=2\twritten={(9000 + i * 40) * 10**9}\tspare={100 if i < 34 else 97}\tc:Media errors={media}\tc:Error log entries={4 + i // 8}\tc:Unsafe shutdowns={40 + i // 5}")
+open(sys.argv[1], 'w').write("\n".join(out) + "\n")
+PY
+}
+
 # ------------------------------------------------------------- TUI animation
 
 tui() {
@@ -213,17 +290,18 @@ compose() {
         -annotate +74+392 'Disk usage, health,' \
         -annotate +74+428 'speed tests, partitions' \
         -annotate +74+464 'and data recovery' \
-        -pointsize 20 -fill '#8d86b4' -annotate +74+520 'Linux · Windows · GUI + TUI · Rust' \
+        -pointsize 20 -fill '#8d86b4' -annotate +74+520 'Linux · Windows · Rust' \
         \( "$WORK/shot.png" -bordercolor '#2d2850' -border 2 \) -geometry +500+130 -composite \
         "$OUT/social-preview.png"
     echo "  social-preview.png"
 }
 
 case "${1:-all}" in
-    gui) gui ;;
+    app) app ;;
+    gui) DEST=$SRC/classic; mkdir -p "$DEST"; export DEST; gui ;;
     tui) tui ;;
     compose) compose ;;
     data) demo_data; demo_disk ;;
-    all) demo_data; demo_disk; gui; tui; compose ;;
-    *) echo "usage: $0 [all|gui|tui|compose|data]" >&2; exit 2 ;;
+    all) demo_data; demo_disk; app; tui; compose ;;
+    *) echo "usage: $0 [all|app|gui|tui|compose|data]" >&2; exit 2 ;;
 esac

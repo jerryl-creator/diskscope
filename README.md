@@ -9,25 +9,41 @@ first start, and the installers remove the old version.*
 
 Disk usage, drive health, speed tests, partition editing and data
 recovery for **Linux and Windows**, written in Rust.
-One core library, two front ends:
+One core library, three front ends:
 
 | binary          | what                                    |
 |-----------------|-----------------------------------------|
+| `disksight-app` | **DiskSight**, the desktop app (Tauri + Svelte): drives on the left, the drive's pages in the middle, details on the right |
+| `disksight-gui` | **DiskSight Classic**, the previous desktop app (egui); still shipped for this transition |
 | `disksight`     | terminal UI (ratatui), keyboard-driven  |
-| `disksight-gui` | desktop app (egui): Overview home, treemap of usage, 11 themes |
 
-![DiskSight: treemap of a folder, with cleanup suggestions and a details panel](docs/images/usage.png)
+![DiskSight: drives on the left, a treemap of a folder with cleanup suggestions in the middle, and its details on the right](docs/images/usage.png)
 
 ## Download
 
 Prebuilt binaries are on the
-[Releases](https://github.com/jerryl-creator/disksight/releases) page:
+[Releases](https://github.com/jerryl-creator/disksight/releases) page.
+
+**DiskSight** (the new app):
+
+- **Windows:** `DiskSight-<ver>-windows-x64-setup.exe`. A per-user
+  installer, no admin needed. Needs the WebView2 runtime, which Windows 10
+  and 11 already have; the installer fetches it if it is missing.
+  Or `DiskSight-<ver>-windows-x64.exe`: the same app as one portable
+  file, nothing to install; keep it anywhere and run it.
+- **Linux:** `DiskSight-<ver>-linux-x86_64.AppImage`. Make it executable
+  (`chmod +x`) and run it.
+
+**DiskSight Classic and the terminal app** (for this transition):
 
 - **Windows:** `disksight-<ver>-windows-x64.zip`. Unzip and run
   `install.cmd` (per-user, no admin needed), or run the `.exe` files directly.
 - **Linux:** `disksight-<ver>-linux-x64.tar.gz`. Unpack and run
   `sh packaging/install-linux.sh`. Runs on distros with glibc 2.35 or newer
   (Ubuntu 22.04+, Debian 12+, Fedora 36+, current Arch and openSUSE).
+
+Both apps can be installed side by side; they share settings and health
+history.
 
 `SHA256SUMS.txt` lists the checksums. To build from source, see
 [Build & run](#build--run).
@@ -44,7 +60,7 @@ signed build-provenance attestation: proof that this repository's release
 workflow built it, and from which commit. With the GitHub CLI:
 
 ```bash
-gh attestation verify disksight-<ver>-windows-x64.zip -R jerryl-creator/disksight
+gh attestation verify DiskSight-<ver>-windows-x64-setup.exe -R jerryl-creator/disksight
 ```
 
 > **Read this first.** DiskSight can rewrite partition tables and fill a
@@ -57,16 +73,16 @@ gh attestation verify disksight-<ver>-windows-x64.zip -R jerryl-creator/disksigh
 
 <table>
   <tr>
-    <td><img src="docs/images/recover.png" alt="Recover files on a camera card: deleted photos with their names, and a preview of one"></td>
+    <td><img src="docs/images/recover.png" alt="Recover files on a camera card: deleted photos found, checked and shown as thumbnails"></td>
     <td><img src="docs/images/history.png" alt="Health history: rising media errors flagged, with a chart"></td>
   </tr>
   <tr>
-    <td align="center"><b>Recover files</b>: deleted photos on a card, previewed before recovering</td>
+    <td align="center"><b>Recover files</b>: deleted photos on a card, checked and previewed before recovering</td>
     <td align="center"><b>Health history</b>: warns when a counter starts rising</td>
   </tr>
   <tr>
     <td><img src="docs/images/files.png" alt="Files: the largest files below a folder, with search and filters"></td>
-    <td><img src="docs/images/partitions.png" alt="Partition editor on a disk image: edits are queued as a dry run"></td>
+    <td><img src="docs/images/partitions.png" alt="Partition editor on a disk image: a new partition queued as a dry run"></td>
   </tr>
   <tr>
     <td align="center"><b>Files</b>: largest files, search, type and age filters</td>
@@ -74,11 +90,11 @@ gh attestation verify disksight-<ver>-windows-x64.zip -R jerryl-creator/disksigh
   </tr>
   <tr>
     <td><img src="docs/images/assistant.png" alt="Recovery assistant: pick what happened"></td>
-    <td><img src="docs/images/appearance.png" alt="Appearance: themes, follow system mode, accent and text size"></td>
+    <td><img src="docs/images/appearance.png" alt="Settings: 11 themes and 4 languages"></td>
   </tr>
   <tr>
     <td align="center"><b>Recovery</b>: an assistant picks the right tool</td>
-    <td align="center"><b>Appearance</b>: 11 themes, system light/dark, accent, text size</td>
+    <td align="center"><b>Settings</b>: 11 themes, English, 简体中文, 繁體中文, Bahasa Melayu</td>
   </tr>
 </table>
 
@@ -91,7 +107,8 @@ Same window in Aurora, Paper, Ocean, Ember and High contrast:
 ![Five themes](docs/images/themes.png)
 
 Screenshots are made from a demo folder and disk image by
-[`docs/make-screenshots.sh`](docs/make-screenshots.sh).
+[`docs/make-screenshots.sh`](docs/make-screenshots.sh). They show the new
+DiskSight app; DiskSight Classic has the same pages in an egui window.
 
 ## Features
 
@@ -291,7 +308,7 @@ Midnight, Graphite, Frost, Ocean, Forest, Ember, Paper, Sand, Mint, High
 contrast), **Match system light/dark mode** (pick one dark and one light
 theme; on by default on first run), an accent colour (theme's own, 8
 presets or any colour), text size (also Ctrl + / Ctrl − / Ctrl 0),
-icon rail / full sidebar / top tabs, comfortable or compact, details panel
+drives list / icon rail / full sidebar / top tabs, comfortable or compact, details panel
 on/off.
 
 Languages: English, Simplified Chinese (简体中文), Traditional Chinese

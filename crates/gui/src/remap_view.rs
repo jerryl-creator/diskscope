@@ -37,6 +37,11 @@ impl RemapUi {
         self.job.as_ref().is_some_and(|j| !j.is_finished())
     }
 
+    /// How far the running repair is, for the job tray.
+    pub fn progress(&self) -> Option<f64> {
+        self.job.as_ref().filter(|j| !j.is_finished()).map(|j| j.fraction())
+    }
+
     /// Forget everything (a new scan or another drive).
     pub fn reset(&mut self) {
         if !self.busy() {

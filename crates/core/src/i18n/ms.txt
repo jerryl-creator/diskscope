@@ -3953,3 +3953,512 @@
 
 = a volume on this disk could not be dismounted ({e})
 > satu volum pada cakera ini tidak dapat dinyahlekap ({e})
+
+= Running
+> Sedang berjalan
+
+= Imaging a drive
+> Membuat imej pemacu
+
+= Looking for lost partitions
+> Mencari petak yang hilang
+
+= Searching by content
+> Mencari mengikut kandungan
+
+= Reading the file list
+> Membaca senarai fail
+
+= Recovering files
+> Memulihkan fail
+
+= Checking found files
+> Menyemak fail yang ditemui
+
+= Writing the report
+> Menulis laporan
+
+= Cloning: {}
+> Mengklon: {}
+
+= Scanning {} · {} files
+> Mengimbas {} · {} fail
+
+= Reading drive health
+> Membaca kesihatan pemacu
+
+= Repairing bad sectors
+> Membaiki sektor rosak
+
+= Drives list
+> Senarai pemacu
+
+= Drives
+> Pemacu
+
+= More
+> Lagi
+
+= All drives
+> Semua pemacu
+
+= Folders
+> Folder
+
+= Recovery tools
+> Alat pemulihan
+
+= Health needs admin
+> Kesihatan perlukan pentadbir
+
+= Reading health…
+> Membaca kesihatan…
+
+= Space
+> Ruang
+
+= Recover
+> Pulihkan
+
+= Free space
+> Ruang kosong
+
+= Not mounted
+> Tidak dilekap
+
+= {} hours
+> {} jam
+
+= {} of {}
+> {} daripada {}
+
+= Nothing on this drive is mounted, so there are no folders to look into.
+> Tiada apa-apa pada pemacu ini yang dilekap, jadi tiada folder untuk dilihat.
+
+= Scan a folder instead
+> Imbas folder sebaliknya
+
+= Stop the surface scan first.
+> Hentikan imbasan permukaan dahulu.
+
+= Apply or discard the partition changes first.
+> Gunakan atau buang perubahan petak dahulu.
+
+= {} drive(s)
+> {} pemacu
+
+= {} drive(s) failing
+> {} pemacu semakin rosak
+
+= {} drive(s) need attention
+> {} pemacu perlu perhatian
+
+= {} drives OK
+> {} pemacu OK
+
+= {} free
+> {} kosong
+
+= health needs admin
+> kesihatan perlukan pentadbir
+
+= Needs admin
+> Perlukan pentadbir
+
+= removable
+> boleh tanggal
+
+= This page is not in the new interface yet. It works in DiskSight (disksight-gui) meanwhile.
+> Halaman ini belum ada dalam antara muka baharu. Sementara itu, ia berfungsi dalam DiskSight (disksight-gui).
+
+= That drive is no longer connected.
+> Pemacu itu tidak lagi disambungkan.
+
+# Tauri app
+
+= A speed test is already running.
+> Ujian kelajuan sedang berjalan.
+
+= A surface scan is already running.
+> Imbasan permukaan sedang berjalan.
+
+= A surface scan of {} is running. One scan at a time.
+> Imbasan permukaan {} sedang berjalan. Satu imbasan pada satu masa.
+
+= Could not start
+> Tidak dapat dimulakan
+
+= Files
+> Fail
+
+= Fill & verify is already running.
+> Isi & sahkan sedang berjalan.
+
+= Items go to the trash, so they can be restored from there.
+> Item dipindahkan ke tong sampah, jadi boleh dipulihkan dari sana.
+
+= List
+> Senarai
+
+= Move to trash…
+> Pindah ke tong sampah…
+
+= Move {} to trash ({})
+> Pindah {} ke tong sampah ({})
+
+= Move {} to trash…
+> Pindah {} ke tong sampah…
+
+= No worrying trends: error counters are flat.
+> Tiada trend membimbangkan: kiraan ralat tidak berubah.
+
+= Part of a file name
+> Sebahagian nama fail
+
+= Pick a folder and press Scan to see what fills it.
+> Pilih folder dan tekan Imbas untuk melihat apa yang memenuhinya.
+
+= Reading a whole disk needs administrator rights.
+> Membaca seluruh cakera memerlukan hak pentadbir.
+
+= Repairing bad sectors is not in this version of the app yet.
+> Pembaikan sektor rosak belum ada dalam versi aplikasi ini.
+
+= Restart as administrator
+> Mula semula sebagai pentadbir
+
+= Review {} items ({})
+> Semak {} item ({})
+
+= Show in file manager
+> Tunjuk dalam pengurus fail
+
+= Speed test · {}
+> Ujian kelajuan · {}
+
+= Start scan
+> Mula imbasan
+
+= Surface scan · {}
+> Imbasan permukaan · {}
+
+= The folder changed since this was planned. Review it again.
+> Folder telah berubah sejak ini dirancang. Semak semula.
+
+= Treemap
+> Peta pokok
+
+= Waiting for the password…
+> Menunggu kata laluan…
+
+= largest {} shown
+> {} terbesar ditunjukkan
+
+= some folders unreadable
+> sesetengah folder tidak boleh dibaca
+
+= {} file(s)
+> {} fail
+
+= {} files · {}
+> {} fail · {}
+
+= {} more
+> {} lagi
+
+= A copy is already running.
+> Salinan sudah berjalan.
+
+= A repair is running.
+> Pembaikan sedang berjalan.
+
+= A scan is already running.
+> Imbasan sudah berjalan.
+
+= Check the plan again first.
+> Semak pelan semula dahulu.
+
+= Choose a folder on a different drive.
+> Pilih folder pada pemacu lain.
+
+= Choose at least one partition.
+> Pilih sekurang-kurangnya satu petak.
+
+= Click to preview
+> Klik untuk pratonton
+
+= Copy another drive
+> Salin pemacu lain
+
+= Copying {}
+> Menyalin {}
+
+= Couldn't read this file
+> Fail ini tidak dapat dibaca
+
+= Disk image
+> Imej cakera
+
+= Erase {model} and copy
+> Padam {model} dan salin
+
+= Everything on {model} will be replaced
+> Semua pada {model} akan diganti
+
+= Filter by name or folder
+> Tapis mengikut nama atau folder
+
+= Grid
+> Grid
+
+= Growing the filesystem · {}
+> Membesarkan sistem fail · {}
+
+= Imaging is already running.
+> Pengimejan sudah berjalan.
+
+= No preview picture in this file
+> Tiada gambar pratonton dalam fail ini
+
+= Options
+> Pilihan
+
+= Or an image file
+> Atau fail imej
+
+= Preview the plan again first.
+> Pratonton pelan semula dahulu.
+
+= Recover 1 file
+> Pulihkan 1 fail
+
+= Recover this file
+> Pulihkan fail ini
+
+= Recover {} files
+> Pulihkan {} fail
+
+= Repair {model}
+> Baiki {model}
+
+= Repairing bad sectors · {}
+> Membaiki sektor rosak · {}
+
+= Review & write…
+> Semak & tulis…
+
+= Scan first.
+> Imbas dahulu.
+
+= Scan the drive first.
+> Imbas pemacu dahulu.
+
+= Show {} more
+> Tunjuk {} lagi
+
+= The changes were edited after this review. Review them again.
+> Perubahan telah disunting selepas semakan ini. Semak semula.
+
+= The disk was reloaded after this review. Review it again.
+> Cakera dimuat semula selepas semakan ini. Semak semula.
+
+= The drive changed since the plan was made: check the plan again.
+> Pemacu telah berubah sejak pelan dibuat: semak pelan semula.
+
+= The drives changed since the plan was made: check the plan again.
+> Pemacu telah berubah sejak pelan dibuat: semak pelan semula.
+
+= The partition table couldn't be read.
+> Jadual petak tidak dapat dibaca.
+
+= The report is already being written.
+> Laporan sedang ditulis.
+
+= This backup can't be restored here.
+> Sandaran ini tidak dapat dipulihkan di sini.
+
+= This writes to {model}
+> Ini menulis ke {model}
+
+= Tick the files to recover first.
+> Tandakan fail untuk dipulihkan dahulu.
+
+= Wait for the scan to finish.
+> Tunggu imbasan selesai.
+
+= Write or clear the queued changes first.
+> Tulis atau kosongkan perubahan beratur dahulu.
+
+= Writing…
+> Menulis…
+
+= different drive
+> pemacu lain
+
+= max, 20G, 512M
+> maks, 20G, 512M
+
+= missing
+> hilang
+
+= All situations
+> Semua situasi
+
+= Answer a few questions and get the safest steps for your situation.
+> Jawab beberapa soalan dan dapatkan langkah paling selamat untuk situasi anda.
+
+= Copy onto
+> Salin ke
+
+= Folder
+> Folder
+
+= Mounted at
+> Dilekap di
+
+= Next steps
+> Langkah seterusnya
+
+= Next:
+> Seterusnya:
+
+= No drives
+> Tiada pemacu
+
+= No partitions
+> Tiada petak
+
+= Sector size
+> Saiz sektor
+
+= Settings
+> Tetapan
+
+= Used
+> Digunakan
+
+= free of {}
+> kosong daripada {}
+
+= See what uses the space
+> Lihat apa yang menggunakan ruang
+
+= Largest folders first, and what is safe to clean up.
+> Folder terbesar dahulu, dan apa yang selamat untuk dibersihkan.
+
+= Check its health
+> Semak kesihatannya
+
+= What the drive reports about itself, and how that changed.
+> Apa yang dilaporkan oleh pemacu tentang dirinya, dan bagaimana ia berubah.
+
+= Scan for bad sectors
+> Imbas sektor rosak
+
+= Reads every sector and maps the slow and unreadable ones. Read-only.
+> Membaca setiap sektor dan memetakan yang perlahan dan tidak boleh dibaca. Baca sahaja.
+
+= Get data back
+> Dapatkan semula data
+
+= A counter worth watching: it should stay at zero.
+> Pembilang yang perlu diperhatikan: ia sepatutnya kekal sifar.
+
+= Below its failure threshold: the drive itself says this is failing.
+> Di bawah ambang kegagalan: pemacu sendiri mengatakan ini sedang gagal.
+
+= Bootable
+> Boleh but
+
+= Changed, not written yet
+> Diubah, belum ditulis
+
+= Details
+> Butiran
+
+= Device
+> Peranti
+
+= New, not written yet
+> Baharu, belum ditulis
+
+= Number
+> Nombor
+
+= Select a drive on the left.
+> Pilih pemacu di sebelah kiri.
+
+= Select a row on the page to see its details here.
+> Pilih baris pada halaman untuk melihat butirannya di sini.
+
+= yes
+> ya
+
+= no
+> tidak
+
+= What to copy
+> Apa yang hendak disalin
+
+= What do you want to clone?
+> Apa yang anda mahu klon?
+
+= DiskSight then finds the drive that holds it and tells you what to know before and after.
+> DiskSight kemudian mencari pemacu yang menyimpannya dan memberitahu apa yang perlu diketahui sebelum dan selepas.
+
+= Something else
+> Lain-lain
+
+= Move Windows to a new drive (a bigger or faster SSD), with everything on it.
+> Pindahkan Windows ke pemacu baharu (SSD yang lebih besar atau pantas), dengan semua kandungannya.
+
+= Move a Linux system to a new drive, with its boot partition and settings.
+> Pindahkan sistem Linux ke pemacu baharu, dengan partisyen but dan tetapannya.
+
+= A data drive, a USB stick or a memory card, or an image file made with Image disk.
+> Pemacu data, pemacu USB atau kad memori, atau fail imej yang dibuat dengan Imej cakera.
+
+= Which drive holds {}?
+> Pemacu manakah yang menyimpan {}?
+
+= Before you copy
+> Sebelum anda menyalin
+
+= No connected drive looks like it holds {}. If it is on one of these, pick it anyway; restarting as administrator lets DiskSight look closer.
+> Tiada pemacu bersambung yang kelihatan menyimpan {}. Jika ia pada salah satu daripada ini, pilih sahaja; mula semula sebagai pentadbir membolehkan DiskSight menyemak dengan lebih teliti.
+
+= Other drives
+> Pemacu lain
+
+= Connected drives
+> Pemacu bersambung
+
+= Copy it while that Windows is not running: start this computer from a USB stick with DiskSight on it, or connect the drive to another computer.
+> Salin semasa Windows itu tidak berjalan: mulakan komputer ini daripada pemacu USB yang mengandungi DiskSight, atau sambungkan pemacu ke komputer lain.
+
+= Shut Windows down fully first (hold Shift while you click Shut down). With Fast Startup it only hibernates, and a hibernated drive is copied half-written.
+> Matikan Windows sepenuhnya dahulu (tahan Shift semasa mengklik Matikan). Dengan Permulaan Pantas ia hanya hibernasi, dan pemacu yang hibernasi disalin separuh bertulis.
+
+= If the drive uses BitLocker (Device encryption), have its recovery key ready: aka.ms/myrecoverykey.
+> Jika pemacu menggunakan BitLocker (Penyulitan peranti), sediakan kunci pemulihannya: aka.ms/myrecoverykey.
+
+= Copy it while that Linux is not running: start this computer from a live USB stick with the DiskSight AppImage, or connect the drive to another computer.
+> Salin semasa Linux itu tidak berjalan: mulakan komputer ini daripada pemacu USB langsung dengan AppImage DiskSight, atau sambungkan pemacu ke komputer lain.
+
+= Encrypted (LUKS) and LVM setups are copied as they are: the new drive unlocks with the same passphrase.
+> Persediaan tersulit (LUKS) dan LVM disalin seadanya: pemacu baharu dibuka dengan frasa laluan yang sama.
+
+= To start from the new drive, unplug the old one. If the computer still starts the old way, pick the new drive in the UEFI/BIOS boot menu (often F12, F11 or Esc at power-on).
+> Untuk bermula daripada pemacu baharu, cabut pemacu lama. Jika komputer masih bermula seperti dahulu, pilih pemacu baharu dalam menu but UEFI/BIOS (selalunya F12, F11 atau Esc semasa dihidupkan).
+
+= The copy keeps the same IDs (UUIDs), so /etc/fstab and the boot loader work on the new drive without changes.
+> Salinan mengekalkan ID yang sama (UUID), jadi /etc/fstab dan pemuat but berfungsi pada pemacu baharu tanpa perubahan.
+
+= Copying a drive needs administrator rights.
+> Menyalin pemacu memerlukan hak pentadbir.
+
+= Copying a drive needs administrator rights. As administrator, DiskSight also reads each drive to find Windows and Linux.
+> Menyalin pemacu memerlukan hak pentadbir. Sebagai pentadbir, DiskSight juga membaca setiap pemacu untuk mencari Windows dan Linux.
+
+= No connected drive looks like it holds {}. If it is on one of these, pick it anyway.
+> Tiada pemacu bersambung yang kelihatan menyimpan {}. Jika ia pada salah satu daripada ini, pilih sahaja.

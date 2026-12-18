@@ -83,6 +83,10 @@ impl Disk {
 
 /// Lists physical disks (skips loop, ram, zram and optical devices).
 pub fn list() -> std::io::Result<Vec<Disk>> {
+    #[cfg(debug_assertions)]
+    if crate::fault::only() {
+        return Ok(crate::fault::disk().into_iter().collect());
+    }
     #[allow(unused_mut)]
     let mut v = imp::list()?;
     #[cfg(debug_assertions)]

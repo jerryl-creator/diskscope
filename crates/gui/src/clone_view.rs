@@ -74,6 +74,13 @@ impl CloneUi {
         self.job.as_ref().is_some_and(|j| !j.is_finished()) || self.planning.is_some()
     }
 
+    /// What the running clone is doing, for the job tray.
+    pub fn progress(&self) -> Option<(String, Option<f64>)> {
+        let j = self.job.as_ref().filter(|j| !j.is_finished())?;
+        let frac = if j.phase_index() >= 6 { j.verify_fraction() } else { j.copy_fraction() };
+        Some((tf!("Cloning: {}", disksight_core::i18n::tr(j.phase())), Some(frac)))
+    }
+
     pub fn stop(&self) {
         if let Some(j) = &self.job {
             j.stop();

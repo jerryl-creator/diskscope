@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=DiskSight
+Name=DiskSight Classic
 GenericName=Disk Analyzer
 Comment=Disk usage treemap, drive health, surface scan and partitions
 Exec=disksight-gui %f

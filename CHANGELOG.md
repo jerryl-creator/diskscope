@@ -6,6 +6,37 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-18
+
+### Added
+- **A new DiskSight app.** Rebuilt with a web interface (Tauri + Svelte):
+  drives on the left with their health and free space, the drive's pages
+  in the middle, and the details of whatever is selected on the right.
+  Every feature of the classic app, with the same safety checks. Released
+  as a Windows installer (`DiskSight-<ver>-windows-x64-setup.exe`), a
+  portable Windows .exe (`DiskSight-<ver>-windows-x64.exe`, nothing to
+  install) and a Linux AppImage.
+- **Clone: "What do you want to clone?"** Pick Windows, Linux or
+  something else; DiskSight lists the drives that hold that system first
+  and shows what to do before copying (shut Windows down fully, have the
+  BitLocker key ready, copy from a live USB) and afterwards (unplug the
+  old drive, pick the new one in the boot menu). In the new app.
+- **Job tray.** Scans, tests, recoveries and clones that are running show
+  along the bottom of the window with their progress, on every page; a
+  click opens the job's page.
+
+### Changed
+- **The egui app is now "DiskSight Classic"** and still ships in the
+  Windows zip and Linux tarball for this release. Its Start menu shortcut,
+  Installed apps entry and Linux menu entry are renamed so they don't
+  clash with the new app; installing this version replaces the old
+  shortcut and entry. Both apps share settings and health history.
+- **DiskSight Classic: new default layout, drives on the left.** Each drive is listed with
+  its health and free space; picking one shows its pages as tabs
+  (Overview, Space, Health, Tests, Partitions, Recover). Folders, all
+  drives and the recovery tools sit below the list. The icon rail, full
+  sidebar and top tabs are still in Appearance.
+
 ## [0.9.0] - 2026-12-17
 
 ### Fixed
@@ -351,7 +382,8 @@ First release (withdrawn; use 0.1.1).
 - TUI: the same tabs, keyboard-driven, with five colour themes.
 - Fuzz tests for every parser that reads from a disk.
 
-[Unreleased]: https://github.com/jerryl-creator/disksight/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/jerryl-creator/disksight/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/jerryl-creator/disksight/releases/tag/v0.10.0
 [0.9.0]: https://github.com/jerryl-creator/disksight/releases/tag/v0.9.0
 [0.8.0]: https://github.com/jerryl-creator/disksight/releases/tag/v0.8.0
 [0.7.0]: https://github.com/jerryl-creator/disksight/releases/tag/v0.7.0

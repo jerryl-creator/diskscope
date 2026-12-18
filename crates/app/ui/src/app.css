@@ -1,0 +1,646 @@
+/* DiskSight's look: a dense, calm work tool. Three panes divided by
+   hairlines, small corners, one compact type scale, and shared building
+   blocks (panels, tiles, bars, tables, the danger zone) so every page reads
+   the same way. Colours come from the theme (themes.css). */
+
+@font-face {
+  font-family: 'Phosphor';
+  src: url('/fonts/Phosphor.ttf') format('truetype');
+  font-display: block;
+}
+
+:root {
+  --radius: 7px;
+  --radius-lg: 10px;
+  --line: color-mix(in srgb, var(--border) 70%, transparent);
+  --hover: color-mix(in srgb, var(--text) 6%, transparent);
+  --raised: color-mix(in srgb, var(--card) 70%, var(--bg));
+  --shadow-pop: 0 12px 40px rgb(0 0 0 / 0.35), 0 2px 6px rgb(0 0 0 / 0.2);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --green: #34c759;
+  --yellow: #e8a317;
+  --red: #ef4b4b;
+  --fs-xs: 11px;
+  --fs-sm: 12.5px;
+  --fs: 13.5px;
+  --fs-lg: 15px;
+  --fs-xl: 18px;
+  --fs-2xl: 22px;
+  --pane: color-mix(in srgb, var(--sidebar) 85%, var(--bg));
+  --row: 30px;
+  font-family: 'Inter', 'Noto Sans', 'Noto Sans CJK SC', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-size: var(--fs);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'tnum' 1;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  user-select: none;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+.ph {
+  font-family: 'Phosphor';
+  font-style: normal;
+  font-weight: normal;
+  line-height: 1;
+  display: inline-block;
+}
+
+/* ---- controls */
+
+button {
+  font: inherit;
+  font-size: var(--fs);
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 11px;
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+button:hover {
+  background: var(--track);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  outline-offset: 1px;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+  font-weight: 600;
+}
+
+button.primary:hover {
+  background: color-mix(in srgb, var(--accent) 85%, white);
+}
+
+button.destructive {
+  background: var(--red);
+  border-color: var(--red);
+  color: white;
+  font-weight: 600;
+}
+
+button.ghost,
+button.plain {
+  background: none;
+  border-color: transparent;
+  color: var(--weak);
+}
+
+button.ghost:hover,
+button.plain:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+button.plain {
+  padding: 4px;
+  min-height: 0;
+}
+
+button.small {
+  min-height: 24px;
+  padding: 2px 9px;
+  font-size: var(--fs-sm);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  filter: saturate(0.6);
+}
+
+select,
+input[type='text'],
+input[type='number'],
+input:not([type]) {
+  font: inherit;
+  color: var(--text);
+  background-color: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 9px;
+  min-height: 28px;
+}
+
+input::placeholder {
+  color: color-mix(in srgb, var(--weak) 75%, transparent);
+}
+
+input:disabled,
+select:disabled {
+  opacity: 0.6;
+}
+
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 30px !important;
+  background-image: linear-gradient(45deg, transparent 50%, var(--weak) 50%), linear-gradient(135deg, var(--weak) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 55%, calc(100% - 11px) 55%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+label {
+  cursor: pointer;
+}
+
+code {
+  font-family: ui-monospace, 'JetBrains Mono', 'Cascadia Mono', monospace;
+  font-size: 0.92em;
+  background: var(--track);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+
+/* ---- text */
+
+.weak {
+  color: var(--weak);
+}
+
+.small {
+  font-size: var(--fs-sm);
+}
+
+.xsmall {
+  font-size: var(--fs-xs);
+}
+
+.strong {
+  font-weight: 600;
+}
+
+.mono {
+  font-family: ui-monospace, 'JetBrains Mono', 'Cascadia Mono', monospace;
+}
+
+.ell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.pre {
+  white-space: pre-line;
+}
+
+/* ---- layout helpers */
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.row.nowrap {
+  flex-wrap: nowrap;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.scroll {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* ---- surfaces */
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+}
+
+.card.tight {
+  padding: 12px 14px;
+}
+
+.card.flush {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* A titled block of a page: heading, one line of explanation, actions. */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.section-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.section-head h2 {
+  font-size: var(--fs);
+  font-weight: 650;
+}
+
+.section-head p {
+  color: var(--weak);
+  font-size: var(--fs-sm);
+  max-width: 760px;
+}
+
+.label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--weak);
+}
+
+/* Stat tiles: a label over a big value. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.tile {
+  background: var(--card);
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tile .value {
+  font-size: var(--fs-lg);
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+/* Form rows: a label column and a field column. */
+.form {
+  display: grid;
+  grid-template-columns: minmax(140px, 200px) minmax(0, 620px);
+  gap: 10px 14px;
+  align-items: center;
+}
+
+.form > .label-cell {
+  color: var(--weak);
+}
+
+/* ---- small parts */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  padding: 2px 9px;
+  border-radius: 999px;
+  color: var(--c, var(--weak));
+  background: color-mix(in srgb, var(--c, var(--weak)) 15%, transparent);
+  white-space: nowrap;
+}
+
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c, var(--weak));
+  flex: none;
+}
+
+.progress {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.progress > div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--c, var(--accent));
+  transition: width 0.3s var(--ease);
+}
+
+.progress.thick {
+  height: 18px;
+}
+
+.progress > span {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+.spin {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--track);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  flex: none;
+  vertical-align: middle;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Chips: pick one or toggle filters. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.chip {
+  border-radius: 999px;
+  min-height: 24px;
+  padding: 3px 12px;
+  font-size: var(--fs-sm);
+  background: transparent;
+}
+
+.chip.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+/* Data tables. */
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+table.data th {
+  text-align: left;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--weak);
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--raised);
+  position: sticky;
+  top: 0;
+}
+
+table.data td {
+  height: var(--row);
+  padding: 3px 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 35%, transparent);
+}
+
+table.data tr:last-child td {
+  border-bottom: none;
+}
+
+table.data tr:hover td {
+  background: var(--hover);
+}
+
+table.data .num {
+  text-align: right;
+}
+
+/* The block around any action that writes to a drive. */
+.danger-zone {
+  border: 1px solid color-mix(in srgb, var(--red) 45%, transparent);
+  background: color-mix(in srgb, var(--red) 7%, var(--card));
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.danger-zone h3 {
+  color: var(--red);
+  font-size: var(--fs);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* An empty state: icon, line, hint. */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 36px 16px;
+  color: var(--weak);
+}
+
+.empty strong {
+  color: var(--text);
+}
+
+/* Legend of a map or chart. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: var(--fs-sm);
+  align-items: center;
+}
+
+.legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* A tool page: a heading with one line of explanation, a card of choices
+   ending in its actions, then the result. */
+.tool-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 14px;
+  max-width: 860px;
+}
+
+.tool-head h2 {
+  font-size: var(--fs-lg);
+  font-weight: 650;
+}
+
+.tool-head p {
+  color: var(--weak);
+  font-size: var(--fs-sm);
+}
+
+.tool-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+/* Numbered steps of a wizard (Clone, Recover files). */
+.stepper {
+  list-style: none;
+  display: flex;
+  gap: 6px;
+  padding: 0;
+  margin: 0 0 14px;
+}
+.stepper li {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  color: var(--weak);
+  font-size: var(--fs-sm);
+  border-bottom: 2px solid var(--track);
+}
+.stepper li.on {
+  color: var(--text);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+.stepper li.done {
+  border-bottom-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.stepper .n {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  background: var(--track);
+}
+.on .n,
+.done .stepper .n {
+  background: var(--accent);
+  color: white;
+}
+
+/* Clickable rows that fill the inspector. */
+table.data tr.pick {
+  cursor: pointer;
+}
+
+table.data tr.picked td {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+table.data tr.picked td:first-child {
+  box-shadow: inset 2px 0 var(--accent);
+}
+
+/* A page's title row: name, one line, actions on the right. */
+.page-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.page-title h1 {
+  font-size: var(--fs-xl);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}

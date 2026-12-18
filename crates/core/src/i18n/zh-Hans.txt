@@ -3953,3 +3953,512 @@
 
 = a volume on this disk could not be dismounted ({e})
 > 无法卸除此磁盘上的某个卷（{e}）
+
+= Running
+> 运行中
+
+= Imaging a drive
+> 正在制作驱动器镜像
+
+= Looking for lost partitions
+> 正在查找丢失的分区
+
+= Searching by content
+> 正在按内容搜索
+
+= Reading the file list
+> 正在读取文件列表
+
+= Recovering files
+> 正在恢复文件
+
+= Checking found files
+> 正在检查找到的文件
+
+= Writing the report
+> 正在写入报告
+
+= Cloning: {}
+> 克隆：{}
+
+= Scanning {} · {} files
+> 正在扫描 {} · {} 个文件
+
+= Reading drive health
+> 正在读取驱动器健康状况
+
+= Repairing bad sectors
+> 正在修复坏扇区
+
+= Drives list
+> 驱动器列表
+
+= Drives
+> 驱动器
+
+= More
+> 更多
+
+= All drives
+> 所有驱动器
+
+= Folders
+> 文件夹
+
+= Recovery tools
+> 恢复工具
+
+= Health needs admin
+> 健康状况需要管理员权限
+
+= Reading health…
+> 正在读取健康状况…
+
+= Space
+> 空间
+
+= Recover
+> 恢复
+
+= Free space
+> 可用空间
+
+= Not mounted
+> 未挂载
+
+= {} hours
+> {} 小时
+
+= {} of {}
+> {} / {}
+
+= Nothing on this drive is mounted, so there are no folders to look into.
+> 此驱动器上没有已挂载的卷，因此没有可查看的文件夹。
+
+= Scan a folder instead
+> 改为扫描文件夹
+
+= Stop the surface scan first.
+> 请先停止表面扫描。
+
+= Apply or discard the partition changes first.
+> 请先应用或放弃分区更改。
+
+= {} drive(s)
+> {} 个驱动器
+
+= {} drive(s) failing
+> {} 个驱动器正在损坏
+
+= {} drive(s) need attention
+> {} 个驱动器需要注意
+
+= {} drives OK
+> {} 个驱动器正常
+
+= {} free
+> 可用 {}
+
+= health needs admin
+> 健康状况需要管理员权限
+
+= Needs admin
+> 需要管理员权限
+
+= removable
+> 可移动
+
+= This page is not in the new interface yet. It works in DiskSight (disksight-gui) meanwhile.
+> 新界面中还没有此页面。在此期间，可在 DiskSight (disksight-gui) 中使用。
+
+= That drive is no longer connected.
+> 该驱动器已断开连接。
+
+# Tauri app
+
+= A speed test is already running.
+> 速度测试已在运行。
+
+= A surface scan is already running.
+> 表面扫描已在运行。
+
+= A surface scan of {} is running. One scan at a time.
+> 正在对 {} 进行表面扫描。一次只能运行一个扫描。
+
+= Could not start
+> 无法开始
+
+= Files
+> 文件
+
+= Fill & verify is already running.
+> 填充与校验已在运行。
+
+= Items go to the trash, so they can be restored from there.
+> 项目会移到回收站，可以从那里恢复。
+
+= List
+> 列表
+
+= Move to trash…
+> 移到回收站…
+
+= Move {} to trash ({})
+> 将 {} 移到回收站（{}）
+
+= Move {} to trash…
+> 将 {} 移到回收站…
+
+= No worrying trends: error counters are flat.
+> 没有令人担心的趋势：错误计数没有增加。
+
+= Part of a file name
+> 文件名的一部分
+
+= Pick a folder and press Scan to see what fills it.
+> 选择一个文件夹并按“扫描”，查看是什么占满了它。
+
+= Reading a whole disk needs administrator rights.
+> 读取整个磁盘需要管理员权限。
+
+= Repairing bad sectors is not in this version of the app yet.
+> 此版本的应用暂不支持修复坏扇区。
+
+= Restart as administrator
+> 以管理员身份重新启动
+
+= Review {} items ({})
+> 查看 {} 个项目（{}）
+
+= Show in file manager
+> 在文件管理器中显示
+
+= Speed test · {}
+> 速度测试 · {}
+
+= Start scan
+> 开始扫描
+
+= Surface scan · {}
+> 表面扫描 · {}
+
+= The folder changed since this was planned. Review it again.
+> 规划之后文件夹已发生变化。请重新查看。
+
+= Treemap
+> 矩形树图
+
+= Waiting for the password…
+> 正在等待输入密码…
+
+= largest {} shown
+> 显示最大的 {} 项
+
+= some folders unreadable
+> 部分文件夹无法读取
+
+= {} file(s)
+> {} 个文件
+
+= {} files · {}
+> {} 个文件 · {}
+
+= {} more
+> 还有 {} 项
+
+= A copy is already running.
+> 已有复制正在进行。
+
+= A repair is running.
+> 修复正在进行。
+
+= A scan is already running.
+> 已有扫描正在进行。
+
+= Check the plan again first.
+> 请先重新检查计划。
+
+= Choose a folder on a different drive.
+> 请选择另一块磁盘上的文件夹。
+
+= Choose at least one partition.
+> 请至少选择一个分区。
+
+= Click to preview
+> 点击预览
+
+= Copy another drive
+> 复制另一块磁盘
+
+= Copying {}
+> 正在复制 {}
+
+= Couldn't read this file
+> 无法读取此文件
+
+= Disk image
+> 磁盘镜像
+
+= Erase {model} and copy
+> 清除 {model} 并复制
+
+= Everything on {model} will be replaced
+> {model} 上的所有内容都将被替换
+
+= Filter by name or folder
+> 按名称或文件夹筛选
+
+= Grid
+> 网格
+
+= Growing the filesystem · {}
+> 正在扩大文件系统 · {}
+
+= Imaging is already running.
+> 已有镜像制作正在进行。
+
+= No preview picture in this file
+> 此文件中没有预览图片
+
+= Options
+> 选项
+
+= Or an image file
+> 或者一个镜像文件
+
+= Preview the plan again first.
+> 请先重新预览计划。
+
+= Recover 1 file
+> 恢复 1 个文件
+
+= Recover this file
+> 恢复此文件
+
+= Recover {} files
+> 恢复 {} 个文件
+
+= Repair {model}
+> 修复 {model}
+
+= Repairing bad sectors · {}
+> 正在修复坏扇区 · {}
+
+= Review & write…
+> 检查并写入…
+
+= Scan first.
+> 请先扫描。
+
+= Scan the drive first.
+> 请先扫描该磁盘。
+
+= Show {} more
+> 再显示 {} 个
+
+= The changes were edited after this review. Review them again.
+> 检查之后更改又被编辑过。请重新检查。
+
+= The disk was reloaded after this review. Review it again.
+> 检查之后磁盘已重新载入。请重新检查。
+
+= The drive changed since the plan was made: check the plan again.
+> 制定计划后磁盘已有变化：请重新检查计划。
+
+= The drives changed since the plan was made: check the plan again.
+> 制定计划后磁盘已有变化：请重新检查计划。
+
+= The partition table couldn't be read.
+> 无法读取分区表。
+
+= The report is already being written.
+> 报告正在写入。
+
+= This backup can't be restored here.
+> 此备份无法在这里还原。
+
+= This writes to {model}
+> 这会写入 {model}
+
+= Tick the files to recover first.
+> 请先勾选要恢复的文件。
+
+= Wait for the scan to finish.
+> 请等待扫描完成。
+
+= Write or clear the queued changes first.
+> 请先写入或清除排队的更改。
+
+= Writing…
+> 正在写入…
+
+= different drive
+> 另一块磁盘
+
+= max, 20G, 512M
+> 最大、20G、512M
+
+= missing
+> 缺失
+
+= All situations
+> 所有情况
+
+= Answer a few questions and get the safest steps for your situation.
+> 回答几个问题，获取最适合你情况的安全步骤。
+
+= Copy onto
+> 复制到
+
+= Folder
+> 文件夹
+
+= Mounted at
+> 挂载于
+
+= Next steps
+> 下一步
+
+= Next:
+> 下一步：
+
+= No drives
+> 没有磁盘
+
+= No partitions
+> 没有分区
+
+= Sector size
+> 扇区大小
+
+= Settings
+> 设置
+
+= Used
+> 已用
+
+= free of {}
+> 可用，共 {}
+
+= See what uses the space
+> 查看空间被什么占用
+
+= Largest folders first, and what is safe to clean up.
+> 最大的文件夹排在前面，以及哪些可以安全清理。
+
+= Check its health
+> 检查健康状况
+
+= What the drive reports about itself, and how that changed.
+> 磁盘报告的自身状况，以及它如何变化。
+
+= Scan for bad sectors
+> 扫描坏扇区
+
+= Reads every sector and maps the slow and unreadable ones. Read-only.
+> 读取每个扇区，标出慢的和无法读取的扇区。只读。
+
+= Get data back
+> 找回数据
+
+= A counter worth watching: it should stay at zero.
+> 值得留意的计数器：它应该保持为零。
+
+= Below its failure threshold: the drive itself says this is failing.
+> 低于故障阈值：磁盘自身报告此项正在失效。
+
+= Bootable
+> 可启动
+
+= Changed, not written yet
+> 已更改，尚未写入
+
+= Details
+> 详细信息
+
+= Device
+> 设备
+
+= New, not written yet
+> 新建，尚未写入
+
+= Number
+> 编号
+
+= Select a drive on the left.
+> 请在左侧选择一个磁盘。
+
+= Select a row on the page to see its details here.
+> 在页面上选择一行，即可在此查看详细信息。
+
+= yes
+> 是
+
+= no
+> 否
+
+= What to copy
+> 复制什么
+
+= What do you want to clone?
+> 您想克隆什么？
+
+= DiskSight then finds the drive that holds it and tells you what to know before and after.
+> DiskSight 随后会找到存放它的磁盘，并告诉您之前和之后需要了解的事项。
+
+= Something else
+> 其他
+
+= Move Windows to a new drive (a bigger or faster SSD), with everything on it.
+> 将 Windows 连同其中的所有内容迁移到新磁盘（更大或更快的 SSD）。
+
+= Move a Linux system to a new drive, with its boot partition and settings.
+> 将 Linux 系统连同其启动分区和设置迁移到新磁盘。
+
+= A data drive, a USB stick or a memory card, or an image file made with Image disk.
+> 数据盘、U 盘或存储卡，或用“磁盘映像”制作的映像文件。
+
+= Which drive holds {}?
+> 哪块磁盘存放着 {}？
+
+= Before you copy
+> 复制之前
+
+= No connected drive looks like it holds {}. If it is on one of these, pick it anyway; restarting as administrator lets DiskSight look closer.
+> 没有已连接的磁盘看起来存放着 {}。如果它在下列磁盘之一上，仍可直接选择；以管理员身份重新启动可让 DiskSight 检查得更仔细。
+
+= Other drives
+> 其他磁盘
+
+= Connected drives
+> 已连接的磁盘
+
+= Copy it while that Windows is not running: start this computer from a USB stick with DiskSight on it, or connect the drive to another computer.
+> 请在该 Windows 未运行时复制：用装有 DiskSight 的 U 盘启动这台电脑，或把磁盘接到另一台电脑上。
+
+= Shut Windows down fully first (hold Shift while you click Shut down). With Fast Startup it only hibernates, and a hibernated drive is copied half-written.
+> 请先完全关闭 Windows（按住 Shift 再点击“关机”）。开启快速启动时它只是休眠，而休眠的磁盘会被复制成写了一半的状态。
+
+= If the drive uses BitLocker (Device encryption), have its recovery key ready: aka.ms/myrecoverykey.
+> 如果磁盘使用 BitLocker（设备加密），请准备好恢复密钥：aka.ms/myrecoverykey。
+
+= Copy it while that Linux is not running: start this computer from a live USB stick with the DiskSight AppImage, or connect the drive to another computer.
+> 请在该 Linux 未运行时复制：用带有 DiskSight AppImage 的 Live U 盘启动这台电脑，或把磁盘接到另一台电脑上。
+
+= Encrypted (LUKS) and LVM setups are copied as they are: the new drive unlocks with the same passphrase.
+> 加密（LUKS）和 LVM 配置会原样复制：新磁盘使用相同的密码短语解锁。
+
+= To start from the new drive, unplug the old one. If the computer still starts the old way, pick the new drive in the UEFI/BIOS boot menu (often F12, F11 or Esc at power-on).
+> 要从新磁盘启动，请拔下旧磁盘。如果电脑仍按原来的方式启动，请在 UEFI/BIOS 启动菜单中选择新磁盘（通常在开机时按 F12、F11 或 Esc）。
+
+= The copy keeps the same IDs (UUIDs), so /etc/fstab and the boot loader work on the new drive without changes.
+> 副本保留相同的标识（UUID），因此 /etc/fstab 和引导程序在新磁盘上无需修改即可使用。
+
+= Copying a drive needs administrator rights.
+> 复制磁盘需要管理员权限。
+
+= Copying a drive needs administrator rights. As administrator, DiskSight also reads each drive to find Windows and Linux.
+> 复制磁盘需要管理员权限。以管理员身份运行时，DiskSight 还会读取每块磁盘以找出 Windows 和 Linux。
+
+= No connected drive looks like it holds {}. If it is on one of these, pick it anyway.
+> 没有已连接的磁盘看起来存放着 {}。如果它在下列磁盘之一上，仍可直接选择。
