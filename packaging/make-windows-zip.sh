@@ -3,7 +3,8 @@
 # Needs: rustup target x86_64-pc-windows-gnu, mingw-w64 (gcc + windres), python3.
 set -eu
 cd "$(dirname "$0")/.."
-VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+# VERSION may be set (a pre-release tag's version); else Cargo.toml's.
+VERSION=${VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)}
 cargo build --release --target x86_64-pc-windows-gnu -p disksight -p disksight-gui
 OUT=target/dist/disksight-$VERSION-windows-x64
 rm -rf "$OUT" "$OUT.zip"
