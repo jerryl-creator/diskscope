@@ -106,9 +106,9 @@ class AppState {
       this.subs.health = demo;
     } else if (demo.startsWith('parts')) {
       this.tab = 'partitions';
-    } else if (['assistant', 'image', 'lost', 'report', 'recfiles', 'recgrid', 'clone'].includes(demo)) {
+    } else if (['assistant', 'image', 'lost', 'report', 'recfiles', 'recgrid', 'clone', 'clone-windows', 'clone-linux'].includes(demo)) {
       this.tab = 'recover';
-      this.subs.recover = demo.startsWith('rec') ? 'files' : demo;
+      this.subs.recover = demo.startsWith('rec') ? 'files' : demo.startsWith('clone') ? 'clone' : demo;
     } else if (testDemo) {
       this.tab = 'tests';
       this.subs.tests = demo === 'repair' ? 'surface' : demo;

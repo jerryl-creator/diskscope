@@ -4396,3 +4396,60 @@
 
 = no
 > tidak
+
+= What to copy
+> Apa yang hendak disalin
+
+= What do you want to clone?
+> Apa yang anda mahu klon?
+
+= DiskSight then finds the drive that holds it and tells you what to know before and after.
+> DiskSight kemudian mencari pemacu yang menyimpannya dan memberitahu apa yang perlu diketahui sebelum dan selepas.
+
+= Something else
+> Lain-lain
+
+= Move Windows to a new drive (a bigger or faster SSD), with everything on it.
+> Pindahkan Windows ke pemacu baharu (SSD yang lebih besar atau pantas), dengan semua kandungannya.
+
+= Move a Linux system to a new drive, with its boot partition and settings.
+> Pindahkan sistem Linux ke pemacu baharu, dengan partisyen but dan tetapannya.
+
+= A data drive, a USB stick or a memory card, or an image file made with Image disk.
+> Pemacu data, pemacu USB atau kad memori, atau fail imej yang dibuat dengan Imej cakera.
+
+= Which drive holds {}?
+> Pemacu manakah yang menyimpan {}?
+
+= Before you copy
+> Sebelum anda menyalin
+
+= No connected drive looks like it holds {}. If it is on one of these, pick it anyway; restarting as administrator lets DiskSight look closer.
+> Tiada pemacu bersambung yang kelihatan menyimpan {}. Jika ia pada salah satu daripada ini, pilih sahaja; mula semula sebagai pentadbir membolehkan DiskSight menyemak dengan lebih teliti.
+
+= Other drives
+> Pemacu lain
+
+= Connected drives
+> Pemacu bersambung
+
+= Copy it while that Windows is not running: start this computer from a USB stick with DiskSight on it, or connect the drive to another computer.
+> Salin semasa Windows itu tidak berjalan: mulakan komputer ini daripada pemacu USB yang mengandungi DiskSight, atau sambungkan pemacu ke komputer lain.
+
+= Shut Windows down fully first (hold Shift while you click Shut down). With Fast Startup it only hibernates, and a hibernated drive is copied half-written.
+> Matikan Windows sepenuhnya dahulu (tahan Shift semasa mengklik Matikan). Dengan Permulaan Pantas ia hanya hibernasi, dan pemacu yang hibernasi disalin separuh bertulis.
+
+= If the drive uses BitLocker (Device encryption), have its recovery key ready: aka.ms/myrecoverykey.
+> Jika pemacu menggunakan BitLocker (Penyulitan peranti), sediakan kunci pemulihannya: aka.ms/myrecoverykey.
+
+= Copy it while that Linux is not running: start this computer from a live USB stick with the DiskSight AppImage, or connect the drive to another computer.
+> Salin semasa Linux itu tidak berjalan: mulakan komputer ini daripada pemacu USB langsung dengan AppImage DiskSight, atau sambungkan pemacu ke komputer lain.
+
+= Encrypted (LUKS) and LVM setups are copied as they are: the new drive unlocks with the same passphrase.
+> Persediaan tersulit (LUKS) dan LVM disalin seadanya: pemacu baharu dibuka dengan frasa laluan yang sama.
+
+= To start from the new drive, unplug the old one. If the computer still starts the old way, pick the new drive in the UEFI/BIOS boot menu (often F12, F11 or Esc at power-on).
+> Untuk bermula daripada pemacu baharu, cabut pemacu lama. Jika komputer masih bermula seperti dahulu, pilih pemacu baharu dalam menu but UEFI/BIOS (selalunya F12, F11 atau Esc semasa dihidupkan).
+
+= The copy keeps the same IDs (UUIDs), so /etc/fstab and the boot loader work on the new drive without changes.
+> Salinan mengekalkan ID yang sama (UUID), jadi /etc/fstab dan pemuat but berfungsi pada pemacu baharu tanpa perubahan.

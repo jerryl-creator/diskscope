@@ -540,6 +540,8 @@ export interface DiskOption {
   icon: string;
   locked: string | null;
   warn: string | null;
+  /** Systems it looks like it holds (sources only). */
+  systems: ('windows' | 'linux')[];
 }
 export interface ClonePlan {
   token: number;

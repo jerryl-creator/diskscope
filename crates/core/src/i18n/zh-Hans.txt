@@ -4396,3 +4396,60 @@
 
 = no
 > 否
+
+= What to copy
+> 复制什么
+
+= What do you want to clone?
+> 您想克隆什么？
+
+= DiskSight then finds the drive that holds it and tells you what to know before and after.
+> DiskSight 随后会找到存放它的磁盘，并告诉您之前和之后需要了解的事项。
+
+= Something else
+> 其他
+
+= Move Windows to a new drive (a bigger or faster SSD), with everything on it.
+> 将 Windows 连同其中的所有内容迁移到新磁盘（更大或更快的 SSD）。
+
+= Move a Linux system to a new drive, with its boot partition and settings.
+> 将 Linux 系统连同其启动分区和设置迁移到新磁盘。
+
+= A data drive, a USB stick or a memory card, or an image file made with Image disk.
+> 数据盘、U 盘或存储卡，或用“磁盘映像”制作的映像文件。
+
+= Which drive holds {}?
+> 哪块磁盘存放着 {}？
+
+= Before you copy
+> 复制之前
+
+= No connected drive looks like it holds {}. If it is on one of these, pick it anyway; restarting as administrator lets DiskSight look closer.
+> 没有已连接的磁盘看起来存放着 {}。如果它在下列磁盘之一上，仍可直接选择；以管理员身份重新启动可让 DiskSight 检查得更仔细。
+
+= Other drives
+> 其他磁盘
+
+= Connected drives
+> 已连接的磁盘
+
+= Copy it while that Windows is not running: start this computer from a USB stick with DiskSight on it, or connect the drive to another computer.
+> 请在该 Windows 未运行时复制：用装有 DiskSight 的 U 盘启动这台电脑，或把磁盘接到另一台电脑上。
+
+= Shut Windows down fully first (hold Shift while you click Shut down). With Fast Startup it only hibernates, and a hibernated drive is copied half-written.
+> 请先完全关闭 Windows（按住 Shift 再点击“关机”）。开启快速启动时它只是休眠，而休眠的磁盘会被复制成写了一半的状态。
+
+= If the drive uses BitLocker (Device encryption), have its recovery key ready: aka.ms/myrecoverykey.
+> 如果磁盘使用 BitLocker（设备加密），请准备好恢复密钥：aka.ms/myrecoverykey。
+
+= Copy it while that Linux is not running: start this computer from a live USB stick with the DiskSight AppImage, or connect the drive to another computer.
+> 请在该 Linux 未运行时复制：用带有 DiskSight AppImage 的 Live U 盘启动这台电脑，或把磁盘接到另一台电脑上。
+
+= Encrypted (LUKS) and LVM setups are copied as they are: the new drive unlocks with the same passphrase.
+> 加密（LUKS）和 LVM 配置会原样复制：新磁盘使用相同的密码短语解锁。
+
+= To start from the new drive, unplug the old one. If the computer still starts the old way, pick the new drive in the UEFI/BIOS boot menu (often F12, F11 or Esc at power-on).
+> 要从新磁盘启动，请拔下旧磁盘。如果电脑仍按原来的方式启动，请在 UEFI/BIOS 启动菜单中选择新磁盘（通常在开机时按 F12、F11 或 Esc）。
+
+= The copy keeps the same IDs (UUIDs), so /etc/fstab and the boot loader work on the new drive without changes.
+> 副本保留相同的标识（UUID），因此 /etc/fstab 和引导程序在新磁盘上无需修改即可使用。

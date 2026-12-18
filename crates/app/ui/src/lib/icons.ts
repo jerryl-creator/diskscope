@@ -3,6 +3,9 @@ export const icons = {
   HOUSE: '\u{E2C2}',
   HARD_DRIVES: '\u{E2A0}',
   HARD_DRIVE: '\u{E29E}',
+  // Not used by the egui app: added here by hand.
+  WINDOWS_LOGO: '\u{E692}',
+  LINUX_LOGO: '\u{EB02}',
   CHART_PIE_SLICE: '\u{E15A}',
   CHART_LINE_UP: '\u{E156}',
   FOLDER: '\u{E24A}',

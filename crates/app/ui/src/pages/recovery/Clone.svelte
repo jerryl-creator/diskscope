@@ -13,6 +13,8 @@
   import PlanText from '../../components/PlanText.svelte';
   import AdminButton from '../../components/AdminButton.svelte';
 
+  type Goal = 'windows' | 'linux' | 'other';
+  let goal = $state<Goal | null>(null);
   let src = $state<CloneSrc | null>(null);
   let dest = $state<string | null>(null);
   let grow = $state(true);
@@ -33,7 +35,44 @@
   }
   onDestroy(poller(poll, () => !!job && !job.finished));
 
-  const step = $derived(!src ? 0 : !dest ? 1 : 2);
+  const step = $derived(!goal ? 0 : !src ? 1 : !dest ? 2 : 3);
+
+  const GOALS: [Goal, string, string, string, string][] = [
+    ['windows', 'WINDOWS_LOGO', '#3b9cff', 'Windows', 'Move Windows to a new drive (a bigger or faster SSD), with everything on it.'],
+    ['linux', 'LINUX_LOGO', '#f5b83d', 'Linux', 'Move a Linux system to a new drive, with its boot partition and settings.'],
+    ['other', 'HARD_DRIVES', 'var(--accent)', 'Something else', 'A data drive, a USB stick or a memory card, or an image file made with Image disk.'],
+  ];
+  const osName = (o: 'windows' | 'linux') => (o === 'windows' ? 'Windows' : 'Linux');
+
+  /** Drives holding the chosen system first; the rest after. */
+  const ranked = $derived.by(() => {
+    if (goal !== 'windows' && goal !== 'linux') return { match: [] as DiskOption[], rest: sources };
+    const g = goal;
+    return { match: sources.filter((d) => d.systems.includes(g)), rest: sources.filter((d) => !d.systems.includes(g)) };
+  });
+
+  /** What to know before copying a system, and what to do after. */
+  const BEFORE: Record<'windows' | 'linux', string[]> = {
+    windows: [
+      'Copy it while that Windows is not running: start this computer from a USB stick with DiskSight on it, or connect the drive to another computer.',
+      'Shut Windows down fully first (hold Shift while you click Shut down). With Fast Startup it only hibernates, and a hibernated drive is copied half-written.',
+      'If the drive uses BitLocker (Device encryption), have its recovery key ready: aka.ms/myrecoverykey.',
+    ],
+    linux: [
+      'Copy it while that Linux is not running: start this computer from a live USB stick with the DiskSight AppImage, or connect the drive to another computer.',
+      'Encrypted (LUKS) and LVM setups are copied as they are: the new drive unlocks with the same passphrase.',
+    ],
+  };
+  const AFTER: Record<'windows' | 'linux', string[]> = {
+    windows: [
+      'To start from the new drive, unplug the old one. If the computer still starts the old way, pick the new drive in the UEFI/BIOS boot menu (often F12, F11 or Esc at power-on).',
+    ],
+    linux: [
+      'The copy keeps the same IDs (UUIDs), so /etc/fstab and the boot loader work on the new drive without changes.',
+      'To start from the new drive, unplug the old one. If the computer still starts the old way, pick the new drive in the UEFI/BIOS boot menu (often F12, F11 or Esc at power-on).',
+    ],
+  };
+  const sys = $derived(goal === 'windows' || goal === 'linux' ? goal : null);
 
   async function pickSource(s: CloneSrc) {
     imageErr = null;
@@ -66,13 +105,15 @@
   }
   function back() {
     err = null;
-    if (step === 2) {
+    if (step === 3) {
       dest = null;
       plan = null;
       typed = '';
-    } else {
+    } else if (step === 2) {
       src = null;
       dests = null;
+    } else {
+      goal = null;
     }
   }
   async function start() {
@@ -91,6 +132,7 @@
   }
   async function another() {
     await cloneApi.reset();
+    goal = null;
     src = null;
     dest = null;
     plan = null;
@@ -101,7 +143,11 @@
 
   // Debug screenshots: DISKSIGHT_DEMO=clone with an image path copies it
   // onto the simulated drive (the plan, not the copy).
+  // DISKSIGHT_DEMO=clone-windows / clone-linux: stop at the drive list.
+  if (app.info?.demo === 'clone-windows') goal = 'windows';
+  if (app.info?.demo === 'clone-linux') goal = 'linux';
   if (app.info?.demo === 'clone' && app.info.start_path) {
+    goal = 'other';
     const p = app.info.start_path;
     pickSource({ kind: 'image', path: p }).then(() => {
       const fake = dests?.find((d) => d.name === 'test0');
@@ -114,7 +160,7 @@
   <button class="opt" disabled={d.locked != null} onclick={pick}>
     <span class="ic" style:--c={d.locked != null ? 'var(--weak)' : color}><Icon name={d.icon} size={22} color={d.locked != null ? 'var(--weak)' : color} /></span>
     <span class="txt">
-      <strong>{d.title}</strong>
+      <span class="row nowrap title"><strong>{d.title}</strong>{#each d.systems as o}<span class="os" class:hit={o === goal}><Icon name={o === 'windows' ? 'WINDOWS_LOGO' : 'LINUX_LOGO'} size={12} /> {osName(o)}</span>{/each}</span>
       <span class="weak small">{d.desc}</span>
       {#if d.warn}<span class="small" style:color={YELLOW}><Icon name="WARNING" size={13} /> {d.warn}</span>{/if}
     </span>
@@ -136,7 +182,7 @@
         {:else if j.result === 'stopped'}<Callout color={YELLOW} icon="STOP" title={j.title} body={j.body} />
         {:else}<Callout color={RED} icon="X_CIRCLE" title={j.title} body={j.body} />{/if}
         {#if j.reload_note}<Callout color={YELLOW} icon="ARROW_CLOCKWISE" title={t('The new partitions show up after a restart')} body={j.reload_note} />{/if}
-        {#if (j.result === 'done' || j.result === 'bad') && j.after.length}<Callout color="var(--accent)" icon="INFO" title={t('What to do now')} body={j.after.map((a) => '• ' + a).join('\n')} />{/if}
+        {#if (j.result === 'done' || j.result === 'bad') && (j.after.length || sys)}<Callout color="var(--accent)" icon="INFO" title={t('What to do now')} body={[...j.after, ...(sys ? AFTER[sys].map((a) => t(a)) : [])].map((a) => '• ' + a).join('\n')} />{/if}
         <div class="actions"><button onclick={another}><Icon name="COPY" /> {t('Copy another drive')}</button></div>
       </section>
     {:else}
@@ -171,7 +217,7 @@
     {/if}
   {:else}
     <ol class="stepper">
-      {#each [t('Copy from'), t('Copy onto'), t('Check the plan')] as label, k}
+      {#each [t('What to copy'), t('Copy from'), t('Copy onto'), t('Check the plan')] as label, k}
         <li class:on={k === step} class:done={k < step}>
           <span class="n">{#if k < step}<Icon name="CHECK" size={12} />{:else}{k + 1}{/if}</span>{label}
         </li>
@@ -182,12 +228,43 @@
       {#if step > 0}<button class="ghost back" onclick={back}><Icon name="ARROW_LEFT" size={14} /> {t('Back')}</button>{/if}
       {#if step === 0}
         <div>
-          <h3>{t('Which drive should be copied?')}</h3>
+          <h3>{t('What do you want to clone?')}</h3>
+          <p class="weak small">{t('DiskSight then finds the drive that holds it and tells you what to know before and after.')}</p>
+        </div>
+        <div class="goals">
+          {#each GOALS as [id, icon, color, title, desc]}
+            <button class="goal" onclick={() => (goal = id)}>
+              <span class="ic" style:--c={color}><Icon name={icon} size={26} {color} /></span>
+              <strong>{t(title)}</strong>
+              <span class="weak small">{t(desc)}</span>
+            </button>
+          {/each}
+        </div>
+      {:else if step === 1}
+        <div>
+          <h3>{sys ? tf('Which drive holds {}?', osName(sys)) : t('Which drive should be copied?')}</h3>
           <p class="weak small">{t('It is only read. Unreadable spots are retried, then skipped and reported.')}</p>
         </div>
-        <div class="opts">
-          {#each sources as d}{@render option(d, 'var(--accent)', () => pickSource({ kind: 'disk', name: d.name }))}{/each}
-        </div>
+        {#if sys}
+          <Callout color="var(--accent)" icon="CHECK_SQUARE" title={t('Before you copy')} body={BEFORE[sys].map((b) => '• ' + t(b)).join('\n')} />
+          {#if ranked.match.length}
+            <div class="opts">
+              {#each ranked.match as d}{@render option(d, 'var(--accent)', () => pickSource({ kind: 'disk', name: d.name }))}{/each}
+            </div>
+          {:else}
+            <p class="small none"><Icon name="INFO" size={14} /> {tf('No connected drive looks like it holds {}. If it is on one of these, pick it anyway; restarting as administrator lets DiskSight look closer.', osName(sys))}</p>
+          {/if}
+          {#if ranked.rest.length}
+            <span class="label">{ranked.match.length ? t('Other drives') : t('Connected drives')}</span>
+            <div class="opts">
+              {#each ranked.rest as d}{@render option(d, 'var(--accent)', () => pickSource({ kind: 'disk', name: d.name }))}{/each}
+            </div>
+          {/if}
+        {:else}
+          <div class="opts">
+            {#each sources as d}{@render option(d, 'var(--accent)', () => pickSource({ kind: 'disk', name: d.name }))}{/each}
+          </div>
+        {/if}
         <div class="image">
           <strong class="small"><Icon name="FILE" /> {t('Or an image file')}</strong>
           <p class="weak xsmall">{t('Puts a copy made with Image disk back onto a drive.')}</p>
@@ -197,7 +274,7 @@
           </div>
           {#if imageErr}<p class="small" style:color={RED}>{imageErr}</p>{/if}
         </div>
-      {:else if step === 1}
+      {:else if step === 2}
         <div>
           <h3>{t('Copy it onto which drive?')}</h3>
           <p class="weak small">{t('Everything on that drive is replaced.')} · <Icon name="COPY" size={12} /> {tf('Copying {}', srcLabel)}</p>
@@ -226,7 +303,7 @@
             <button class="small" title={t('Read both drives again (after plugging, unmounting or closing something)')} onclick={makePlan}><Icon name="ARROW_CLOCKWISE" /> {t('Check again')}</button>
             {#if !p.ok}<AdminButton />{/if}
           </div>
-          {#if p.after.length}<Callout color="var(--accent)" icon="INFO" title={t('Afterwards')} body={p.after.map((a) => '• ' + a).join('\n')} />{/if}
+          {#if p.after.length || sys}<Callout color="var(--accent)" icon="INFO" title={t('Afterwards')} body={[...p.after, ...(sys ? AFTER[sys].map((a) => t(a)) : [])].map((a) => '• ' + a).join('\n')} />{/if}
           {#if p.ok}
             <div class="danger-zone">
               <h3><Icon name="WARNING" /> {tf('Everything on {model} will be replaced', p.confirm)}</h3>
@@ -286,6 +363,56 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+  }
+  .goals {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @container (max-width: 640px) {
+    .goals {
+      grid-template-columns: 1fr;
+    }
+  }
+  .goal {
+    background: var(--raised);
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 16px;
+    text-align: left;
+    white-space: normal;
+    border-radius: var(--radius-lg);
+  }
+  .goal:hover {
+    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+    background: var(--raised);
+  }
+  .goal strong {
+    font-size: var(--fs-lg);
+    margin-top: 4px;
+  }
+  .title {
+    gap: 8px;
+  }
+  .os {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: var(--fs-xs);
+    padding: 1px 7px;
+    border-radius: 999px;
+    color: var(--weak);
+    border: 1px solid var(--border);
+  }
+  .os.hit {
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+  .none {
+    color: var(--weak);
   }
   .image {
     padding: 12px 14px;

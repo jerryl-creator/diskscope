@@ -50,6 +50,76 @@ pub struct DiskOption {
     /// Why it can't be picked.
     locked: Option<String>,
     warn: Option<String>,
+    /// Operating systems it looks like it holds (sources only).
+    systems: Vec<Os>,
+}
+
+#[derive(Serialize, Clone, Copy, PartialEq, Debug)]
+#[serde(rename_all = "lowercase")]
+pub enum Os {
+    Windows,
+    Linux,
+}
+
+/// What a drive's partitions say about the systems on it. Read from the
+/// partition table and each partition's filesystem header when the drive
+/// can be read (administrator), else from the filesystems the system lists.
+/// A drive with only data partitions (NTFS or ext4 alone) is neither.
+pub fn systems(d: &drives::Disk) -> Vec<Os> {
+    use disksight_core::fsprobe::{Fs, probe};
+    use disksight_core::partition::{PartType, Target, guid_bytes, io::read_table};
+    const ESP: &str = "C12A7328-F81F-11D2-BA4B-00A0C93EC93B";
+    const BIOS_BOOT: &str = "21686148-6449-6E6F-744E-656564454649";
+    const WIN: [&str; 2] = ["E3C9E316-0B5C-4DB8-817D-F92DF00215AE", "DE94BBA4-06D1-4D40-A16A-BFD50179D6AC"];
+    const LINUX: [&str; 4] = [
+        "4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709", // root (x86-64)
+        "B921B045-1DF0-41C3-AF44-4C6F280D3FAE", // root (ARM64)
+        "0657FD6D-A4AB-43C4-84E5-0933C84B4F4F", // swap
+        "E6D6D379-F507-44C2-A23C-238F2A3DF928", // LVM
+    ];
+    let gpt = |t: PartType, list: &[&str]| matches!(t, PartType::Gpt(g) if list.iter().any(|s| guid_bytes(s) == g));
+
+    let (mut boot, mut win_mark, mut linux_mark, mut ntfs, mut linux_fs) = (false, false, false, false, false);
+    let mut note = |fs: &str| match fs {
+        "ntfs" | "bitlocker" => ntfs = true,
+        "ext2" | "ext3" | "ext4" | "btrfs" | "xfs" | "f2fs" | "luks" | "lvm" | "crypto_luks" | "lvm2_member" => linux_fs = true,
+        "swap" => linux_mark = true,
+        "vfat" | "fat32" | "fat16" => boot = true,
+        _ => {}
+    };
+    let read = read_table(&Target::disk(d)).ok().zip(std::fs::File::open(&d.path).ok());
+    if let Some((table, f)) = read {
+        for e in &table.entries {
+            let t = e.ptype;
+            if gpt(t, &[ESP, BIOS_BOOT]) || matches!(t, PartType::Mbr(0xEF)) || e.bootable {
+                boot = true;
+            }
+            win_mark |= gpt(t, &WIN) || matches!(t, PartType::Mbr(0x27));
+            linux_mark |= gpt(t, &LINUX) || matches!(t, PartType::Mbr(0x82 | 0x8E));
+            if let Some(p) = probe(&f, e.start * table.sector) {
+                match p.fs {
+                    Fs::Ntfs | Fs::BitLocker => ntfs = true,
+                    Fs::Ext2 | Fs::Ext3 | Fs::Ext4 | Fs::Btrfs | Fs::Xfs | Fs::F2fs | Fs::Luks | Fs::Lvm => linux_fs = true,
+                    Fs::Swap => linux_mark = true,
+                    _ => {}
+                }
+            }
+        }
+    } else {
+        for p in &d.partitions {
+            if let Some(fs) = &p.fs {
+                note(&fs.to_lowercase());
+            }
+        }
+    }
+    let mut v = Vec::new();
+    if ntfs && (boot || win_mark) {
+        v.push(Os::Windows);
+    }
+    if linux_fs && (boot || linux_mark) {
+        v.push(Os::Linux);
+    }
+    v
 }
 
 #[derive(Serialize)]
@@ -130,6 +200,7 @@ pub fn sources(health: &dyn Fn(&str) -> Option<Status>) -> Vec<DiskOption> {
                     icon: "LOCK_SIMPLE",
                     locked: Some(String::new()),
                     warn: None,
+                    systems: systems(d),
                 }
             } else {
                 DiskOption {
@@ -143,6 +214,7 @@ pub fn sources(health: &dyn Fn(&str) -> Option<Status>) -> Vec<DiskOption> {
                         Some(Status::Warning) => Some(i18n::tr("Reports a health warning.").into()),
                         _ => None,
                     },
+                    systems: systems(d),
                 }
             }
         })
@@ -159,10 +231,10 @@ pub fn dests(src: &Src, health: &dyn Fn(&str) -> Option<Status>) -> Result<(Stri
         .map(|d| {
             let (title, icon) = (title_for(d), icon_for(d));
             if d.is_system {
-                DiskOption { name: d.name.clone(), title, desc: i18n::tr("Holds the running operating system: never a target.").into(), icon: "LOCK_SIMPLE", locked: Some(String::new()), warn: None }
+                DiskOption { name: d.name.clone(), title, desc: i18n::tr("Holds the running operating system: never a target.").into(), icon: "LOCK_SIMPLE", locked: Some(String::new()), warn: None, systems: vec![] }
             } else if d.logical_sector.max(512) as u64 != s.sector {
                 let why = tf!("Uses {}-byte sectors, the source {}: partitions would land in the wrong place.", d.logical_sector, s.sector);
-                DiskOption { name: d.name.clone(), title, desc: why, icon, locked: Some(String::new()), warn: None }
+                DiskOption { name: d.name.clone(), title, desc: why, icon, locked: Some(String::new()), warn: None, systems: vec![] }
             } else {
                 let mut desc = disk_desc(d);
                 if d.size < s.size {
@@ -174,7 +246,7 @@ pub fn dests(src: &Src, health: &dyn Fn(&str) -> Option<Status>) -> Result<(Stri
                     _ if !d.partitions.is_empty() => Some(i18n::tr("Has partitions: they will be erased.").into()),
                     _ => None,
                 };
-                DiskOption { name: d.name.clone(), title, desc, icon, locked: None, warn }
+                DiskOption { name: d.name.clone(), title, desc, icon, locked: None, warn, systems: vec![] }
             }
         })
         .collect();
@@ -344,6 +416,50 @@ impl Cloner {
 #[cfg(test)]
 mod unit {
     use super::*;
+
+    fn disk_with(fs: &[&str]) -> Disk {
+        Disk {
+            name: "sdz".into(),
+            // Not readable: the filesystems the system lists are used.
+            path: "/nonexistent/sdz".into(),
+            model: "Test".into(),
+            serial: None,
+            bus: Bus::Usb,
+            size: 1 << 30,
+            logical_sector: 512,
+            physical_sector: 512,
+            rotational: None,
+            removable: false,
+            is_system: false,
+            partitions: fs
+                .iter()
+                .enumerate()
+                .map(|(i, f)| drives::Partition {
+                    name: format!("sdz{}", i + 1),
+                    path: format!("/dev/sdz{}", i + 1),
+                    start: 0,
+                    size: 0,
+                    fs: Some(f.to_string()),
+                    mount: None,
+                    fs_total: None,
+                    fs_free: None,
+                })
+                .collect(),
+        }
+    }
+
+    /// A system needs a boot partition (or swap) beside its filesystem;
+    /// a drive with only a data partition holds no system.
+    #[test]
+    fn systems_from_listed_filesystems() {
+        assert_eq!(systems(&disk_with(&["vfat", "ntfs"])), vec![Os::Windows]);
+        assert_eq!(systems(&disk_with(&["vfat", "ext4"])), vec![Os::Linux]);
+        assert_eq!(systems(&disk_with(&["btrfs", "swap"])), vec![Os::Linux]);
+        assert_eq!(systems(&disk_with(&["vfat", "NTFS", "ext4"])), vec![Os::Windows, Os::Linux]);
+        assert!(systems(&disk_with(&["ntfs"])).is_empty());
+        assert!(systems(&disk_with(&["ext4"])).is_empty());
+        assert!(systems(&disk_with(&["exfat"])).is_empty());
+    }
 
     /// Image onto image: refused without the shown token, the typed name,
     /// or when the source changed after the plan was shown; with all
