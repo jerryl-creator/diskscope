@@ -5,6 +5,11 @@
 //! * `DISKSIGHT_FAKE_BAD=LBA,LBA,…` makes those 512-byte sectors of it fail
 //!   to read until they are written, like a drive's pending sectors.
 //! * `DISKSIGHT_FAKE_SLOW=MIB,MIB,…` makes reads of those 1 MiB blocks slow.
+//! * `DISKSIGHT_FAKE_NAME=TEXT` names it (README screenshots).
+//! * `DISKSIGHT_FAKE_ONLY=1` hides the real drives, so screenshots show no
+//!   model names or serial numbers from the machine taking them.
+//!
+//! Its partitions are read from the file's partition table, if it has one.
 
 use crate::drives::{Bus, Disk};
 use std::collections::BTreeSet;
@@ -30,8 +35,9 @@ pub fn disk() -> Option<Disk> {
     let size = std::fs::metadata(&p).ok()?.len() / 512 * 512;
     Some(Disk {
         name: "test0".into(),
+        partitions: partitions(&p),
         path: p,
-        model: "Test drive".into(),
+        model: std::env::var("DISKSIGHT_FAKE_NAME").ok().filter(|n| !n.is_empty()).unwrap_or_else(|| "Test drive".into()),
         serial: None,
         bus: Bus::Other,
         size,
@@ -40,8 +46,37 @@ pub fn disk() -> Option<Disk> {
         rotational: Some(true),
         removable: false,
         is_system: false,
-        partitions: Vec::new(),
     })
+}
+
+/// Whether only the simulated drive should be listed.
+pub fn only() -> bool {
+    fake_path().is_some() && std::env::var_os("DISKSIGHT_FAKE_ONLY").is_some()
+}
+
+/// The partitions in the simulated drive's table, with their filesystems.
+fn partitions(p: &str) -> Vec<crate::drives::Partition> {
+    use crate::partition::{Target, io::read_table};
+    let Ok(target) = Target::image(std::path::Path::new(p)) else { return Vec::new() };
+    let Ok(table) = read_table(&target) else { return Vec::new() };
+    let Ok(f) = std::fs::File::open(p) else { return Vec::new() };
+    table
+        .entries
+        .iter()
+        .map(|e| {
+            let start = e.start * table.sector;
+            crate::drives::Partition {
+                name: format!("test0p{}", e.number),
+                path: format!("{p}#{}", e.number),
+                start,
+                size: (e.end + 1 - e.start) * table.sector,
+                fs: crate::fsprobe::probe(&f, start).map(|x| x.fs.label().to_string()),
+                mount: None,
+                fs_total: None,
+                fs_free: None,
+            }
+        })
+        .collect()
 }
 
 /// Fails a read of the simulated drive that touches an unreadable sector.

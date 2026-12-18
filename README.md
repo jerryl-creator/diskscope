@@ -17,7 +17,7 @@ One core library, three front ends:
 | `disksight-gui` | **DiskSight Classic**, the previous desktop app (egui); still shipped for this transition |
 | `disksight`     | terminal UI (ratatui), keyboard-driven  |
 
-![DiskSight: treemap of a folder, with cleanup suggestions and a details panel](docs/images/usage.png)
+![DiskSight: drives on the left, a treemap of a folder with cleanup suggestions in the middle, and its details on the right](docs/images/usage.png)
 
 ## Download
 
@@ -71,16 +71,16 @@ gh attestation verify DiskSight-<ver>-windows-x64-setup.exe -R jerryl-creator/di
 
 <table>
   <tr>
-    <td><img src="docs/images/recover.png" alt="Recover files on a camera card: deleted photos with their names, and a preview of one"></td>
+    <td><img src="docs/images/recover.png" alt="Recover files on a camera card: deleted photos found, checked and shown as thumbnails"></td>
     <td><img src="docs/images/history.png" alt="Health history: rising media errors flagged, with a chart"></td>
   </tr>
   <tr>
-    <td align="center"><b>Recover files</b>: deleted photos on a card, previewed before recovering</td>
+    <td align="center"><b>Recover files</b>: deleted photos on a card, checked and previewed before recovering</td>
     <td align="center"><b>Health history</b>: warns when a counter starts rising</td>
   </tr>
   <tr>
     <td><img src="docs/images/files.png" alt="Files: the largest files below a folder, with search and filters"></td>
-    <td><img src="docs/images/partitions.png" alt="Partition editor on a disk image: edits are queued as a dry run"></td>
+    <td><img src="docs/images/partitions.png" alt="Partition editor on a disk image: a new partition queued as a dry run"></td>
   </tr>
   <tr>
     <td align="center"><b>Files</b>: largest files, search, type and age filters</td>
@@ -88,11 +88,11 @@ gh attestation verify DiskSight-<ver>-windows-x64-setup.exe -R jerryl-creator/di
   </tr>
   <tr>
     <td><img src="docs/images/assistant.png" alt="Recovery assistant: pick what happened"></td>
-    <td><img src="docs/images/appearance.png" alt="Appearance: themes, follow system mode, accent and text size"></td>
+    <td><img src="docs/images/appearance.png" alt="Settings: 11 themes and 4 languages"></td>
   </tr>
   <tr>
     <td align="center"><b>Recovery</b>: an assistant picks the right tool</td>
-    <td align="center"><b>Appearance</b>: 11 themes, system light/dark, accent, text size</td>
+    <td align="center"><b>Settings</b>: 11 themes, English, 简体中文, 繁體中文, Bahasa Melayu</td>
   </tr>
 </table>
 
@@ -105,7 +105,8 @@ Same window in Aurora, Paper, Ocean, Ember and High contrast:
 ![Five themes](docs/images/themes.png)
 
 Screenshots are made from a demo folder and disk image by
-[`docs/make-screenshots.sh`](docs/make-screenshots.sh).
+[`docs/make-screenshots.sh`](docs/make-screenshots.sh). They show the new
+DiskSight app; DiskSight Classic has the same pages in an egui window.
 
 ## Features
 

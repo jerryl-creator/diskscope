@@ -27,10 +27,11 @@
 
   const diskName = () => (v?.image ? null : drive.name);
 
-  // Debug screenshots (DISKSIGHT_DEMO=parts|parts-plan): open the image
-  // given on the command line; parts-plan also queues edits and reviews.
+  // Debug screenshots (DISKSIGHT_DEMO=parts|parts-plan|parts-edit): open the
+  // image given on the command line; parts-plan also makes a new table,
+  // queues a partition and reviews; parts-edit queues one in free space.
   const demo = app.info?.demo ?? '';
-  const demoImage = (demo === 'parts' || demo === 'parts-plan') && app.info?.start_path ? app.info.start_path : null;
+  const demoImage = ['parts', 'parts-plan', 'parts-edit'].includes(demo) && app.info?.start_path ? app.info.start_path : null;
   // The image the page shows; null = the picked drive.
   let wantImage: string | null = demoImage;
   if (demoImage) imageInput = demoImage;
@@ -52,6 +53,11 @@
   });
 
   async function demoSteps() {
+    if (demo === 'parts-edit') {
+      const free = v?.rows.find((r) => r.kind === 'free');
+      if (free) await act(() => partsApi.push({ kind: 'new', free: free.free, size: '200M', type_idx: 0, name: 'Backup' }));
+      return;
+    }
     if (demo !== 'parts-plan') return;
     await act(() => partsApi.push({ kind: 'new_table', gpt: true }));
     const free = v?.rows.find((r) => r.kind === 'free');

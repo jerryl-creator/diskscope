@@ -40,11 +40,16 @@ cat <<NOTES
 $SECTION
 
 ### Downloads
-- **Windows**: \`disksight-$VERSION-windows-x64.zip\`, unzip, then run \`disksight-gui.exe\` (or \`install.cmd\` to add it to the Start menu). SmartScreen may warn because the exe is not code-signed: *More info → Run anyway*.
+**DiskSight**, the new app:
+- **Windows**: \`DiskSight-$VERSION-windows-x64-setup.exe\`, a per-user installer (no admin needed). SmartScreen may warn because it is not code-signed: *More info → Run anyway*.
+- **Linux** (x86-64): \`DiskSight-$VERSION-linux-x86_64.AppImage\`, make it executable (\`chmod +x\`) and run it.
+
+**DiskSight Classic** (the egui app) and the terminal app:
+- **Windows**: \`disksight-$VERSION-windows-x64.zip\`, unzip, then run \`disksight-gui.exe\` (or \`install.cmd\` to add it to the Start menu).
 - **Linux** (x86-64, glibc 2.35+): \`disksight-$VERSION-linux-x64.tar.gz\`, unpack, then run \`sh packaging/install-linux.sh\`.
 
 Check a download: compare it with \`SHA256SUMS.txt\`, or verify that it was built here from this tag:
 \`\`\`
-gh attestation verify disksight-$VERSION-windows-x64.zip --repo $REPO
+gh attestation verify DiskSight-$VERSION-windows-x64-setup.exe --repo $REPO
 \`\`\`
 NOTES
