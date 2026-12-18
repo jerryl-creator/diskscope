@@ -4453,3 +4453,12 @@
 
 = The copy keeps the same IDs (UUIDs), so /etc/fstab and the boot loader work on the new drive without changes.
 > Salinan mengekalkan ID yang sama (UUID), jadi /etc/fstab dan pemuat but berfungsi pada pemacu baharu tanpa perubahan.
+
+= Copying a drive needs administrator rights.
+> Menyalin pemacu memerlukan hak pentadbir.
+
+= Copying a drive needs administrator rights. As administrator, DiskSight also reads each drive to find Windows and Linux.
+> Menyalin pemacu memerlukan hak pentadbir. Sebagai pentadbir, DiskSight juga membaca setiap pemacu untuk mencari Windows dan Linux.
+
+= No connected drive looks like it holds {}. If it is on one of these, pick it anyway.
+> Tiada pemacu bersambung yang kelihatan menyimpan {}. Jika ia pada salah satu daripada ini, pilih sahaja.

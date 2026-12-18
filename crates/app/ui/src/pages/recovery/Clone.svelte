@@ -245,6 +245,12 @@
           <h3>{sys ? tf('Which drive holds {}?', osName(sys)) : t('Which drive should be copied?')}</h3>
           <p class="weak small">{t('It is only read. Unreadable spots are retried, then skipped and reported.')}</p>
         </div>
+        {#if app.info?.elevated === false}
+          <div class="needs-admin">
+            <span class="small"><Icon name="LOCK_SIMPLE" size={14} /> {sys ? t('Copying a drive needs administrator rights. As administrator, DiskSight also reads each drive to find Windows and Linux.') : t('Copying a drive needs administrator rights.')}</span>
+            <AdminButton />
+          </div>
+        {/if}
         {#if sys}
           <Callout color="var(--accent)" icon="CHECK_SQUARE" title={t('Before you copy')} body={BEFORE[sys].map((b) => '• ' + t(b)).join('\n')} />
           {#if ranked.match.length}
@@ -252,7 +258,7 @@
               {#each ranked.match as d}{@render option(d, 'var(--accent)', () => pickSource({ kind: 'disk', name: d.name }))}{/each}
             </div>
           {:else}
-            <p class="small none"><Icon name="INFO" size={14} /> {tf('No connected drive looks like it holds {}. If it is on one of these, pick it anyway; restarting as administrator lets DiskSight look closer.', osName(sys))}</p>
+            <p class="small none"><Icon name="INFO" size={14} /> {app.info?.elevated === false ? tf('No connected drive looks like it holds {}. If it is on one of these, pick it anyway; restarting as administrator lets DiskSight look closer.', osName(sys)) : tf('No connected drive looks like it holds {}. If it is on one of these, pick it anyway.', osName(sys))}</p>
           {/if}
           {#if ranked.rest.length}
             <span class="label">{ranked.match.length ? t('Other drives') : t('Connected drives')}</span>
@@ -410,6 +416,20 @@
     color: var(--accent);
     border-color: color-mix(in srgb, var(--accent) 45%, transparent);
     background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+  .needs-admin {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    border: 1px solid color-mix(in srgb, var(--yellow) 35%, transparent);
+    background: color-mix(in srgb, var(--yellow) 7%, transparent);
+  }
+  .needs-admin > span {
+    flex: 1 1 260px;
   }
   .none {
     color: var(--weak);

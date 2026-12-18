@@ -6,6 +6,7 @@
   import { t } from '../lib/i18n';
   import Icon from './Icon.svelte';
   import SettingsMenu from './SettingsMenu.svelte';
+  import AdminButton from './AdminButton.svelte';
 
   const statusOf = (name: string) => {
     const h = app.health[name];
@@ -57,6 +58,7 @@
 
   <div class="grow"></div>
   <div class="foot">
+    <AdminButton compact />
     <SettingsMenu />
     <span class="who xsmall">
       {#if app.info?.elevated}<Icon name="CROWN_SIMPLE" size={12} color="var(--yellow)" /> {t('Administrator')}

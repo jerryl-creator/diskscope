@@ -117,8 +117,9 @@ class AppState {
     } else if (this.info.start_path) {
       this.place = 'folders';
       space.scan(this.info.start_path);
-    } else if (start && (TABS as string[]).includes(start)) {
-      this.tab = start as Tab;
+    } else if (start && (TABS as string[]).includes(start.split('/')[0])) {
+      // A page and sub-page ("recover/clone"), e.g. after restarting as administrator.
+      this.go(start);
     } else if (start === 'all' || start === 'folders') {
       this.place = start;
     } else if (start === 'recovery') {
@@ -188,6 +189,13 @@ class AppState {
   openPlace(place: Place) {
     this.place = place;
     this.inspect = null;
+  }
+
+  /** Where the window is now, to reopen there ("recover/clone", "folders"). */
+  here(): string {
+    if (this.place !== 'drive') return this.place;
+    const sub = this.subOf(this.tab);
+    return sub ? `${this.tab}/${sub}` : this.tab;
   }
 
   /** The sub-page shown on `tab`. */

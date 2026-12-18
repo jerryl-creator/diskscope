@@ -4453,3 +4453,12 @@
 
 = The copy keeps the same IDs (UUIDs), so /etc/fstab and the boot loader work on the new drive without changes.
 > 副本保留相同的識別碼（UUID），因此 /etc/fstab 和開機載入程式在新磁碟上無需修改即可使用。
+
+= Copying a drive needs administrator rights.
+> 複製磁碟需要系統管理員權限。
+
+= Copying a drive needs administrator rights. As administrator, DiskSight also reads each drive to find Windows and Linux.
+> 複製磁碟需要系統管理員權限。以系統管理員身分執行時，DiskSight 還會讀取每塊磁碟以找出 Windows 和 Linux。
+
+= No connected drive looks like it holds {}. If it is on one of these, pick it anyway.
+> 沒有已連接的磁碟看起來存放著 {}。如果它在下列磁碟之一上，仍可直接選擇。

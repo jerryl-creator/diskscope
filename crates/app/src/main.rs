@@ -236,6 +236,11 @@ async fn restart_as_admin(handle: tauri::AppHandle, tab: String) -> Result<(), S
     if !elevate::available() {
         return Err(i18n::tr_fmt("Needs administrator rights: {}", format!("Needs administrator rights: {}", elevate::manual_command(true))));
     }
+    // A page name like "recover/clone", nothing else: it goes on the
+    // elevated copy's command line.
+    if tab.is_empty() || tab.len() > 40 || !tab.chars().all(|c| c.is_ascii_lowercase() || c == '/' || c == '-') {
+        return Err(format!("bad page name: {tab}"));
+    }
     let args = vec!["--tab".to_string(), tab];
     let r = tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
         #[cfg(unix)]
