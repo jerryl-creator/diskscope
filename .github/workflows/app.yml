@@ -1,8 +1,9 @@
 name: App bundles
 
-# Installable builds of the Tauri app (crates/app), as workflow artifacts
-# to download and try: .deb, .rpm and AppImage for Linux, an installer
-# and an .msi for Windows. Not published as a release yet.
+# Installable builds of the Tauri app (crates/app) on every change, as
+# workflow artifacts to try: .deb, .rpm and AppImage for Linux, an
+# installer and an .msi for Windows. Releases (release.yml) publish the
+# Windows installer and the AppImage.
 on:
   push:
     branches: [main, tauri, "ci/**"]

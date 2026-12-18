@@ -6,17 +6,28 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **A new DiskSight app.** Rebuilt with a web interface (Tauri + Svelte):
+  drives on the left with their health and free space, the drive's pages
+  in the middle, and the details of whatever is selected on the right.
+  Every feature of the classic app, with the same safety checks. Released
+  as a Windows installer (`DiskSight-<ver>-windows-x64-setup.exe`) and a
+  Linux AppImage.
+- **Job tray.** Scans, tests, recoveries and clones that are running show
+  along the bottom of the window with their progress, on every page; a
+  click opens the job's page.
+
 ### Changed
+- **The egui app is now "DiskSight Classic"** and still ships in the
+  Windows zip and Linux tarball for this release. Its Start menu shortcut,
+  Installed apps entry and Linux menu entry are renamed so they don't
+  clash with the new app; installing this version replaces the old
+  shortcut and entry. Both apps share settings and health history.
 - **New default layout: drives on the left.** Each drive is listed with
   its health and free space; picking one shows its pages as tabs
   (Overview, Space, Health, Tests, Partitions, Recover). Folders, all
   drives and the recovery tools sit below the list. The icon rail, full
   sidebar and top tabs are still in Appearance.
-
-### Added
-- **Job tray.** Scans, tests, recoveries and clones that are running show
-  along the bottom of the window with their progress, on every page; a
-  click opens the job's page.
 
 ## [0.9.0] - 2026-12-17
 

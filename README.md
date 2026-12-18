@@ -9,25 +9,39 @@ first start, and the installers remove the old version.*
 
 Disk usage, drive health, speed tests, partition editing and data
 recovery for **Linux and Windows**, written in Rust.
-One core library, two front ends:
+One core library, three front ends:
 
 | binary          | what                                    |
 |-----------------|-----------------------------------------|
+| `disksight-app` | **DiskSight**, the desktop app (Tauri + Svelte): drives on the left, the drive's pages in the middle, details on the right |
+| `disksight-gui` | **DiskSight Classic**, the previous desktop app (egui); still shipped for this transition |
 | `disksight`     | terminal UI (ratatui), keyboard-driven  |
-| `disksight-gui` | desktop app (egui): Overview home, treemap of usage, 11 themes |
 
 ![DiskSight: treemap of a folder, with cleanup suggestions and a details panel](docs/images/usage.png)
 
 ## Download
 
 Prebuilt binaries are on the
-[Releases](https://github.com/jerryl-creator/disksight/releases) page:
+[Releases](https://github.com/jerryl-creator/disksight/releases) page.
+
+**DiskSight** (the new app):
+
+- **Windows:** `DiskSight-<ver>-windows-x64-setup.exe`. A per-user
+  installer, no admin needed. Needs the WebView2 runtime, which Windows 10
+  and 11 already have; the installer fetches it if it is missing.
+- **Linux:** `DiskSight-<ver>-linux-x86_64.AppImage`. Make it executable
+  (`chmod +x`) and run it.
+
+**DiskSight Classic and the terminal app** (for this transition):
 
 - **Windows:** `disksight-<ver>-windows-x64.zip`. Unzip and run
   `install.cmd` (per-user, no admin needed), or run the `.exe` files directly.
 - **Linux:** `disksight-<ver>-linux-x64.tar.gz`. Unpack and run
   `sh packaging/install-linux.sh`. Runs on distros with glibc 2.35 or newer
   (Ubuntu 22.04+, Debian 12+, Fedora 36+, current Arch and openSUSE).
+
+Both apps can be installed side by side; they share settings and health
+history.
 
 `SHA256SUMS.txt` lists the checksums. To build from source, see
 [Build & run](#build--run).
@@ -44,7 +58,7 @@ signed build-provenance attestation: proof that this repository's release
 workflow built it, and from which commit. With the GitHub CLI:
 
 ```bash
-gh attestation verify disksight-<ver>-windows-x64.zip -R jerryl-creator/disksight
+gh attestation verify DiskSight-<ver>-windows-x64-setup.exe -R jerryl-creator/disksight
 ```
 
 > **Read this first.** DiskSight can rewrite partition tables and fill a
