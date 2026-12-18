@@ -15,6 +15,11 @@ follow [Semantic Versioning](https://semver.org/).
   Every feature of the classic app, with the same safety checks. Released
   as a Windows installer (`DiskSight-<ver>-windows-x64-setup.exe`) and a
   Linux AppImage.
+- **Clone: "What do you want to clone?"** Pick Windows, Linux or
+  something else; DiskSight lists the drives that hold that system first
+  and shows what to do before copying (shut Windows down fully, have the
+  BitLocker key ready, copy from a live USB) and afterwards (unplug the
+  old drive, pick the new one in the boot menu). In the new app.
 - **Job tray.** Scans, tests, recoveries and clones that are running show
   along the bottom of the window with their progress, on every page; a
   click opens the job's page.
